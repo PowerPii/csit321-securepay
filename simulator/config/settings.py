@@ -44,6 +44,7 @@ INSTALLED_APPS = [
     "apps.network",
     "apps.issuing",
     "apps.threeds",
+    "apps.bank",
 ]
 
 MIDDLEWARE = [

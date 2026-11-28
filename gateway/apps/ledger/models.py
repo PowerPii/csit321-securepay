@@ -159,13 +159,15 @@ class JournalLine(AppendOnlyModel):
 class Payout(models.Model):
     """Money sent from a merchant's available balance to their bank account.
 
-    Thin slice (v2 Sprint 1): the transfer itself is simulated and counts as paid at once.
-    The ledger entry (Dr merchant_available, Cr network_clearing) is posted in the same
+    v2 bank sandbox (docs/v2/BANK.md): a payout is `pending` until SecurePay Bank credits the
+    merchant's business account, then `paid` with the bank's reference. Payouts from before
+    the bank sandbox are `paid` with no reference. The ledger entry (Dr merchant_available, Cr network_clearing) is posted in the same
     transaction, under a lock on the merchant's available account, so two payouts can never
     together take more than the balance.
     """
 
     class Status(models.TextChoices):
+        PENDING = "pending"  # the ledger has moved the money; the bank has not credited it yet
         PAID = "paid"
 
     public_id = models.CharField(max_length=32, unique=True, editable=False)  # po_...
@@ -176,6 +178,9 @@ class Payout(models.Model):
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.PAID)
     requested_by = models.CharField(max_length=32, blank=True)  # stf_... or "system"
     created_at = models.DateTimeField(default=timezone.now, editable=False)
+    bank_reference = models.CharField(max_length=16, blank=True, default="")  # SPB...
+    paid_at = models.DateTimeField(null=True, blank=True)
+    transfer_attempts = models.PositiveSmallIntegerField(default=0)
 
     class Meta:
         ordering = ["-created_at", "-id"]

@@ -58,10 +58,13 @@ def test_the_worker_runs_the_release_job():
 
 # --- payouts --------------------------------------------------------------------------------
 
-def test_payout_takes_from_available_and_posts_an_entry(shop, fake_sim):
+def test_payout_takes_from_available_and_posts_an_entry(shop, fake_sim,
+                                                       django_capture_on_commit_callbacks):
     captured_payment(shop)
-    payout = payouts.create(shop.merchant, 3000, actor_type="staff", actor_id="stf_x")
+    with django_capture_on_commit_callbacks(execute=True):
+        payout = payouts.create(shop.merchant, 3000, actor_type="staff", actor_id="stf_x")
     assert payout.public_id.startswith("po_") and payout.status == "paid"
+    assert payout.bank_reference.startswith("SPB") and payout.paid_at is not None
     entry = JournalEntry.objects.get(kind="payout", payout=payout)
     assert entry.payment is None and entry.source_id == payout.public_id
     assert {(line.account.kind, line.amount) for line in entry.lines.all()} == {
@@ -70,8 +73,10 @@ def test_payout_takes_from_available_and_posts_an_entry(shop, fake_sim):
     # Clearing now holds exactly what we owe: our fees plus the merchant's balances.
     clearing = LedgerAccount.objects.get(kind="network_clearing").balance()
     assert clearing == SPLIT.fee + SPLIT.reserve + SPLIT.net - 3000
-    assert AuditEvent.objects.filter(action="payout.paid", target_id=payout.public_id,
+    assert AuditEvent.objects.filter(action="payout.requested", target_id=payout.public_id,
                                      details__amount=3000).exists()
+    assert AuditEvent.objects.filter(action="payout.paid", target_id=payout.public_id,
+                                     details__bank_reference=payout.bank_reference).exists()
     assert checks.problems() == []
 
 
@@ -165,15 +170,18 @@ def test_operator_sees_own_balance_and_entries(staff_client, shop, other_shop, f
     assert operator.get("/internal/ledger/entries?kind=nope").status_code == 400
 
 
-def test_operator_pays_out_through_the_api(staff_client, shop, other_shop, fake_sim):
+def test_operator_pays_out_through_the_api(staff_client, shop, other_shop, fake_sim,
+                                          django_capture_on_commit_callbacks):
     captured_payment(shop)
     operator = staff_client("merchant_operator", merchant=shop.merchant)
-    r = operator.post("/internal/payouts", {"amount": 2500}, content_type="application/json")
+    with django_capture_on_commit_callbacks(execute=True):
+        r = operator.post("/internal/payouts", {"amount": 2500}, content_type="application/json")
     assert r.status_code == 201, r.content
-    assert (r.json()["amount"], r.json()["status"]) == (2500, "paid")
+    assert r.json()["amount"] == 2500  # pending in the reply here: the test holds the commit
     assert operator.get("/internal/balance").json()["available"] == SPLIT.net - 2500
     listed = operator.get("/internal/payouts").json()
     assert listed["count"] == 1 and listed["data"][0]["id"] == r.json()["id"]
+    assert listed["data"][0]["status"] == "paid"  # credited by SecurePay Bank on commit
 
     too_much = operator.post("/internal/payouts", {"amount": 10**6},
                              content_type="application/json")
@@ -220,3 +228,44 @@ def test_fraud_analyst_is_refused(staff_client):
 
 def test_signed_out_is_refused(client):
     assert client.get("/internal/balance").status_code == 401
+
+
+# --- v2 bank sandbox: payouts arrive at SecurePay Bank (docs/v2/BANK.md) --------------------
+
+def test_a_payout_waits_while_the_bank_is_down_and_the_worker_sends_it_once(
+        shop, fake_sim, django_capture_on_commit_callbacks):
+    from apps.events.management.commands import run_worker
+
+    captured_payment(shop)
+    fake_sim.bank_mode = "hang"
+    with django_capture_on_commit_callbacks(execute=True):
+        payout = payouts.create(shop.merchant, 2000, actor_type="staff", actor_id="stf_x")
+    payout.refresh_from_db()
+    assert (payout.status, payout.bank_reference, payout.transfer_attempts) == ("pending", "", 1)
+    assert posting.merchant_balances(shop.merchant)["available"] == SPLIT.net - 2000
+    assert payouts.send_pending(now=later(0)) == 0  # not due yet: 30 s after it was made
+    fake_sim.bank_mode = "normal"
+    assert payouts.send_pending(now=later(1)) == 1
+    payout.refresh_from_db()
+    assert payout.status == "paid" and payout.bank_reference.startswith("SPB")
+    assert payouts.send_pending(now=later(2)) == 0  # once paid, never sent again
+    assert len([p for _, p, _ in fake_sim.requests if p == "/sim/bank/transfers"]) == 2
+    assert len(fake_sim.bank) == 1  # one credit at the bank
+    assert run_worker.send_pending_payouts in run_worker.JOBS
+
+
+def test_the_operator_sees_the_payout_arrive_in_the_bank_account(
+        staff_client, shop, fake_sim, django_capture_on_commit_callbacks):
+    captured_payment(shop)
+    operator = staff_client("merchant_operator", merchant=shop.merchant)
+    assert operator.get("/internal/bank-account").json()["opened"] is False
+    with django_capture_on_commit_callbacks(execute=True):
+        operator.post("/internal/payouts", {"amount": 2500}, content_type="application/json")
+    account = operator.get("/internal/bank-account").json()
+    assert (account["bank"], account["opened"], account["balance"]) == ("SecurePay Bank", True,
+                                                                       2500)
+    [credit] = account["transactions"]
+    assert credit["amount"] == 2500 and credit["reference"].startswith("SPB")
+    assert staff_client("administrator").get("/internal/bank-account").status_code == 403
+    fake_sim.bank_mode = "hang"
+    assert operator.get("/internal/bank-account").status_code == 503

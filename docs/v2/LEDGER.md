@@ -89,7 +89,7 @@ audit log. Two payouts at once cannot together take more than the balance.
 | payout | `merchant_available` | + amount |
 | payout | `network_clearing` | − amount |
 
-The bank transfer itself is simulated: a payout is `paid` at once. Paying out of
+The bank transfer goes to SecurePay Bank (v2 bank sandbox, [BANK.md](BANK.md)): a payout is `pending` until the bank credits the merchant's business account, then `paid`. Paying out of
 `network_clearing` keeps one simple identity, checked on the administrator's Balance page:
 **clearing = fee revenue + every merchant's available + reserve**. A separate bank account,
 filled by the acquirer's settlement files, comes with the "settlement files" Could.

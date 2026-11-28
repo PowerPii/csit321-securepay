@@ -149,6 +149,13 @@ def release_reserves():
     release()
 
 
+def send_pending_payouts():
+    """v2 bank sandbox: try again for payouts SecurePay Bank has not credited yet."""
+    from apps.ledger.payouts import send_pending
+
+    send_pending()
+
+
 JOBS = [
     deliver_outbox,
     send_emails,
@@ -162,4 +169,5 @@ JOBS = [
     run_scheduled_checks,
     record_status_sample,
     release_reserves,
+    send_pending_payouts,
 ]

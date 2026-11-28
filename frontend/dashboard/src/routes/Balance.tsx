@@ -12,7 +12,7 @@ import { useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   api, post, query, type Balance, type GatewayBalance, type LedgerEntry, type LedgerEntryList, type LedgerRules,
-  type MerchantBalance, type Page, type Payout,
+  type BankAccount, type MerchantBalance, type Page, type Payout,
 } from "../api/client";
 import { useStaff } from "../auth";
 import { useMode } from "../mode";
@@ -194,6 +194,7 @@ function PayoutForm({ balance }: { balance: MerchantBalance }) {
       setText("");
       client.invalidateQueries({ queryKey: ["balance"] });
       client.invalidateQueries({ queryKey: ["payouts"] });
+      client.invalidateQueries({ queryKey: ["bank-account"] });
       client.invalidateQueries({ queryKey: ["ledger-entries"] });
     },
   });
@@ -234,23 +235,66 @@ function PayoutsSection() {
       <ErrorAlert error={list.error} />
       <ScrollBox label="Payouts table">
         <Table size="small" aria-label="Payouts">
-          <TableHead><TableRow><TableCell>When</TableCell><TableCell>Payout</TableCell><TableCell>Status</TableCell><TableCell align="right">Amount</TableCell></TableRow></TableHead>
+          <TableHead><TableRow><TableCell>When</TableCell><TableCell>Payout</TableCell><TableCell>Status</TableCell><TableCell>Bank reference</TableCell><TableCell align="right">Amount</TableCell></TableRow></TableHead>
           <TableBody>
             {list.data?.data.map((p) => (
               <TableRow key={p.id}>
                 <TableCell sx={{ whiteSpace: "nowrap" }}>{shortDate(p.created_at)}</TableCell>
                 <TableCell sx={{ fontFamily: "monospace", fontSize: 12 }}>{p.id}</TableCell>
-                <TableCell>Paid</TableCell>
+                <TableCell>{p.status === "paid" ? "Paid" : "On its way to the bank"}</TableCell>
+                <TableCell sx={{ fontFamily: "monospace", fontSize: 12 }}>{p.bank_reference ?? ""}</TableCell>
                 <TableCell align="right">{money(p.amount)}</TableCell>
               </TableRow>
             ))}
             {list.data && list.data.data.length === 0 && (
-              <TableRow><TableCell colSpan={4}><Typography color="text.secondary" textAlign="center" py={1}>No payouts yet.</Typography></TableCell></TableRow>
+              <TableRow><TableCell colSpan={5}><Typography color="text.secondary" textAlign="center" py={1}>No payouts yet.</Typography></TableCell></TableRow>
             )}
           </TableBody>
         </Table>
       </ScrollBox>
       <Pagination page={page} data={list.data} onChange={setPage} />
+    </Section>
+  );
+}
+
+// v2 bank sandbox (docs/v2/BANK.md): the business account at SecurePay Bank, read from the
+// bank itself, so the operator sees each payout arrive on the other side.
+function BankAccountSection() {
+  const q = useQuery({ queryKey: ["bank-account"], queryFn: () => api<BankAccount>("/bank-account"), refetchInterval: 10_000 });
+  const a = q.data;
+  return (
+    <Section title="Your bank account">
+      <ErrorAlert error={q.error} />
+      {a && !a.opened && (
+        <Typography variant="body2" color="text.secondary">
+          Your business account at {a.bank} opens with your first payout.
+        </Typography>
+      )}
+      {a && a.opened && (
+        <>
+          <Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" gap={1} mb={1}>
+            <Typography variant="body2"><strong>{a.bank}</strong> · Business account {a.account_number} · {a.name}</Typography>
+            <Typography variant="body2" fontWeight={700}>Balance {money(a.balance)}</Typography>
+          </Stack>
+          <ScrollBox label="Bank statement table">
+            <Table size="small" aria-label="Bank statement">
+              <TableHead><TableRow><TableCell>When</TableCell><TableCell>Description</TableCell><TableCell>Reference</TableCell>
+                <TableCell align="right">Money in</TableCell><TableCell align="right">Balance</TableCell></TableRow></TableHead>
+              <TableBody>
+                {a.transactions.map((t) => (
+                  <TableRow key={t.reference}>
+                    <TableCell sx={{ whiteSpace: "nowrap" }}>{shortDate(t.created_at)}</TableCell>
+                    <TableCell>{t.description}{t.livemode ? "" : " (test)"}</TableCell>
+                    <TableCell sx={{ fontFamily: "monospace", fontSize: 12 }}>{t.reference}</TableCell>
+                    <TableCell align="right">{money(t.amount)}</TableCell>
+                    <TableCell align="right">{money(t.balance_after)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </ScrollBox>
+        </>
+      )}
     </Section>
   );
 }
@@ -269,7 +313,8 @@ function MerchantView({ b }: { b: MerchantBalance }) {
         </Section>
       </Box>
       <Box mb={2}><EntriesSection admin={false} /></Box>
-      <PayoutsSection />
+      <Box mb={2}><PayoutsSection /></Box>
+      <BankAccountSection />
     </>
   );
 }

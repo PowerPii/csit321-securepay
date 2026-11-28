@@ -281,6 +281,7 @@ MATRIX: dict[tuple[str, str], set[str] | str] = {
     ("internal/ledger/entries", "get"): {OP, AD},
     ("internal/payouts", "get"): {OP, AD},
     ("internal/payouts", "post"): {OP},
+    ("internal/bank-account", "get"): {OP},
     ("internal/issuing/cards", "get"): {OP, AD},
     ("internal/issuing/cards", "post"): {OP},
     ("internal/issuing/cards/{id}", "get"): {OP, AD},

@@ -158,6 +158,8 @@ class FakeSimulator:
         self.cards = {}  # v2 issuing: card_id -> the bank's card
         self.threeds = {}  # v2 3-D Secure: three_ds_id -> the bank's authentication
         self.threeds_mode = "normal"  # "normal", "hang" (the bank does not answer)
+        self.bank = {}  # v2 bank sandbox: transfer_id -> credit
+        self.bank_mode = "normal"  # "normal", "hang"
 
     def record(self, body, status, reason=None):
         number = body["card"]["number"]
@@ -222,7 +224,41 @@ class FakeSimulator:
             return self.issuing(request, body)
         if request.url.path.startswith("/sim/3ds/"):
             return self.three_ds(request, body)
+        if request.url.path.startswith("/sim/bank/"):
+            return self.bank_api(request, body)
         raise AssertionError(f"unexpected call {request.url.path}")
+
+    def bank_api(self, request, body):
+        """v2 bank sandbox: SecurePay Bank's merchant accounts (simulator apps/bank)."""
+        import httpx
+
+        if self.bank_mode == "hang":
+            raise httpx.ReadTimeout("no reply", request=request)
+        if request.url.path == "/sim/bank/transfers":
+            if body["transfer_id"] in self.bank:
+                return self.reply(self.bank[body["transfer_id"]])
+            balance = sum(c["amount"] for c in self.bank.values()
+                          if c["merchant_id"] == body["merchant_id"]) + body["amount"]
+            credit = self.bank[body["transfer_id"]] = {
+                "object": "bank_transaction", "reference": f"SPB{len(self.bank):09d}",
+                "kind": "payout", "transfer_id": body["transfer_id"],
+                "merchant_id": body["merchant_id"], "amount": body["amount"],
+                "currency": "SGD", "balance_after": balance, "livemode": body["livemode"],
+                "description": f"SecurePay payout {body['transfer_id']}",
+                "created_at": "2026-11-28T05:00:00Z", "status": "credited",
+                "account_number": "•••• 4821"}
+            return self.reply(credit, 201)
+        merchant_id = request.url.path.rsplit("/", 1)[1]
+        credits = [c for c in self.bank.values() if c["merchant_id"] == merchant_id]
+        return self.reply({
+            "object": "bank_account", "bank": "SecurePay Bank", "merchant_id": merchant_id,
+            "opened": bool(credits), "account_id": "acct_" + "A" * 24 if credits else None,
+            "name": "Test Shop" if credits else None,
+            "account_number": "•••• 4821" if credits else None,
+            "balance": sum(c["amount"] for c in credits), "currency": "SGD",
+            "transactions": [{k: v for k, v in c.items()
+                              if k not in ("merchant_id", "status", "account_number")}
+                             for c in reversed(credits)]})
 
     THREE_DS_CODE = "135790"  # the code SecurePay Bank "texts" in this fake
 

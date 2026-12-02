@@ -94,7 +94,7 @@ flowchart LR
 | `merchant/` | Volt & Co., the demo store, in Django templates |
 | `frontend/checkout/` | Hosted checkout (Vite + React + TypeScript) |
 | `frontend/dashboard/` | Staff dashboard (Vite + React + TypeScript + MUI) |
-| `frontend/website/` | The public website, deployed on Vercel: product pages, developer guides and API explorer, status page, privacy policy and terms of use |
+| `frontend/website/` | The public website, served by the server's Caddy at `www.securepaysg.me`: product pages, developer guides and API explorer, status page, privacy policy and terms of use |
 | `frontend/brand/` | Logo, favicon and colour tokens ([`docs/BRAND.md`](docs/BRAND.md)) |
 | `research/` | Notebooks, shared feature definitions, model training and evaluation |
 | `contracts/` | OpenAPI files, event JSON Schemas, generated TypeScript types; `bundle_openapi.py` makes the public OpenAPI file |

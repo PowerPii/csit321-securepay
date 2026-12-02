@@ -22,8 +22,8 @@ for history; nothing merges into it any more.
 
 | Branch | What it holds | Where it runs | How it gets there | Email |
 | --- | --- | --- | --- | --- |
-| `main` | Production: v1.0.0 (plus v1 fixes and docs) until v2 ships | `securepaysg.me` (website on Vercel), `gateway.`, `shop.`, `mail.securepaysg.me` (server) | Automatic deploy after CI passes on `main` (while Actions minutes are used up: `bash ~/csit321-secure-pay/deploy/auto-deploy.sh`) | Real (Resend) for real addresses |
-| `dev` | v2, feature by feature | Your laptop (`deploy/compose.yaml`); the staging stack on the server, `gateway.`, `shop.`, `mail.staging.securepaysg.me`, deployed by hand; the website at `staging.securepaysg.me` (Vercel, newest `dev`) and a Vercel preview for every push | Merging pull requests | Staging: never leaves the server (staging inbox). Laptop: local Mailpit |
+| `main` | Production: v1.0.0 (plus v1 fixes and docs) until v2 ships | `www.securepaysg.me` (website), `gateway.`, `shop.`, `mail.securepaysg.me` (server) | Automatic deploy after CI passes on `main` (while Actions minutes are used up: `bash ~/csit321-secure-pay/deploy/auto-deploy.sh`) | Real (Resend) for real addresses |
+| `dev` | v2, feature by feature | Your laptop (`deploy/compose.yaml`; the website: `npm run dev` in `frontend/website`); the staging stack on the server, `gateway.`, `shop.`, `mail.staging.securepaysg.me` and the website at `staging.securepaysg.me`, deployed by hand | Merging pull requests | Staging: never leaves the server (staging inbox). Laptop: local Mailpit |
 
 Both only change through pull requests, and every pull request needs a green `ci-ok` check
 (or, while Actions minutes are used up until 1 Dec 2026, the same checks run locally and

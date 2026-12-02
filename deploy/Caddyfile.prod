@@ -3,6 +3,7 @@
 # Let's Encrypt certificates for the public names by itself.
 #
 # Public on 80/443:  gateway.{$DOMAIN}  shop.{$DOMAIN}  mail.{$DOMAIN} (basic auth)
+#                    www.{$DOMAIN} (marketing website)  {$DOMAIN} (redirects to www.)
 # Private on 8443:   simulator.securepay.internal, gateway.securepay.internal
 #   Port 8443 is never published, so only containers on the private Docker networks reach
 #   those two sites. They use Caddy's own internal CA, whose public root the apps trust.
@@ -100,6 +101,41 @@ mail.{$DOMAIN} {
 		{$MAIL_USER} {$MAIL_PASSWORD_HASH}
 	}
 	reverse_proxy mailpit:8025
+	import security_headers
+}
+
+# Marketing website (frontend/website), a static single-page app built into this image. It
+# was on Vercel until 2 Dec 2026 (Fifa: the Hobby plan's compute ran out); the headers are
+# the ones its vercel.json set.
+(website) {
+	root * /srv/website
+	encode zstd gzip
+	# Routes like /pricing are the app's, not files: unknown paths get index.html.
+	try_files {path} /index.html
+	file_server
+	header {
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+	}
+	# The hashed bundles under /assets never change; everything else (index.html) is checked
+	# again on every visit, so a deploy shows at once.
+	@assets path /assets/*
+	header @assets Cache-Control "public, max-age=31536000, immutable"
+	@pages not path /assets/*
+	header @pages Cache-Control no-cache
+}
+
+www.{$DOMAIN} {
+	import website
+	import security_headers
+}
+
+# The bare domain sends visitors to www., the site's own address (index.html og:url).
+# Staging serves the website on its bare name instead (deploy/caddy/staging-caddyfile.sh
+# swaps the next line for "import website").
+{$DOMAIN} {
+	redir https://www.{$DOMAIN}{uri} 308
 	import security_headers
 }
 

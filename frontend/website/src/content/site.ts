@@ -8,7 +8,8 @@ export const REPO_URL = "https://github.com/PowerPii/csit321-secure-pay";
 
 /**
  * The live demo gateway (Fifa hosts it at securepaysg.me since 19 Nov 2026; before that an sslip.io name).
- * Set VITE_GATEWAY_URL in Vercel when the server moves, and every link and code sample follows.
+ * The server's Caddy image sets VITE_GATEWAY_URL from its DOMAIN at build time (deploy/compose.prod.yaml), so
+ * every link and code sample follows the server.
  */
 export const GATEWAY_URL: string = (import.meta.env.VITE_GATEWAY_URL || "https://gateway.securepaysg.me").replace(/\/+$/, "");
 export const API_BASE = `${GATEWAY_URL}/v1`;
@@ -24,10 +25,10 @@ export const SDK_PACKAGE = "securepaysg";
 export const SDK_VERSION = "0.2.0";
 export const SDK_NPM_URL = `https://www.npmjs.com/package/${SDK_PACKAGE}`;
 
-/** The Volt & Co. demo store on the same server. Set VITE_SHOP_URL in Vercel when the server moves. */
+/** The Volt & Co. demo store on the same server. VITE_SHOP_URL is set the same way. */
 export const SHOP_URL: string = (import.meta.env.VITE_SHOP_URL || "https://shop.securepaysg.me").replace(/\/+$/, "");
 
-/** Optional: set VITE_CONTACT_EMAIL in Vercel to make the contact form open an email. */
+/** Optional: WEBSITE_CONTACT_EMAIL in the server's deploy/.env (VITE_CONTACT_EMAIL here) makes the contact form open an email. */
 export const CONTACT_EMAIL: string | undefined = import.meta.env.VITE_CONTACT_EMAIL || undefined;
 
 export const NAV = [

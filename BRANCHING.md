@@ -17,9 +17,9 @@ hotfix/* from main ──PR──> main, then main is merged back into staging a
 
 | Branch | What it holds | Where it runs | How it gets there | Email |
 | --- | --- | --- | --- | --- |
-| `main` | Production: v1.0.0 (plus v1 fixes and docs) until v2 ships | `securepaysg.me` (website on Vercel), `gateway.`, `shop.`, `mail.securepaysg.me` (server) | Automatic deploy after CI passes on `main` (while Actions minutes are used up: `bash ~/csit321-secure-pay/deploy/auto-deploy.sh`) | Real (Resend) for real addresses |
-| `staging` | The next release, being checked as a whole | `staging.securepaysg.me` (website, Vercel), `gateway.`, `shop.`, `mail.staging.securepaysg.me` (same server, separate stack) | By hand: `bash ~/securepay-staging/deploy/staging-deploy.sh` (`deploy/STAGING.md`) | Never leaves the server (staging inbox only) |
-| `dev` | Where v2 work lands, feature by feature | Your laptop (`deploy/compose.yaml`); the website gets a Vercel preview link for every push | Merging pull requests | Local Mailpit |
+| `main` | Production: v1.0.0 (plus v1 fixes and docs) until v2 ships | `www.securepaysg.me` (website), `gateway.`, `shop.`, `mail.securepaysg.me` (server) | Automatic deploy after CI passes on `main` (while Actions minutes are used up: `bash ~/csit321-secure-pay/deploy/auto-deploy.sh`) | Real (Resend) for real addresses |
+| `staging` | The next release, being checked as a whole | `staging.securepaysg.me` (website), `gateway.`, `shop.`, `mail.staging.securepaysg.me` (same server, separate stack) | By hand: `bash ~/securepay-staging/deploy/staging-deploy.sh` (`deploy/STAGING.md`) | Never leaves the server (staging inbox only) |
+| `dev` | Where v2 work lands, feature by feature | Your laptop (`deploy/compose.yaml`; the website: `npm run dev` in `frontend/website`) | Merging pull requests | Local Mailpit |
 
 Every one of them only changes through pull requests, and every pull request needs a green
 `ci-ok` check (or, while Actions minutes are used up until 1 Dec 2026, the same checks run

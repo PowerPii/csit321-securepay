@@ -30,7 +30,7 @@ const require = createRequire(import.meta.url);
 const pw = require("playwright");
 const SHOP = process.env.SHOP ?? "https://shop.localhost";
 const GATEWAY = process.env.GATEWAY ?? "https://gateway.localhost";
-const SITE = process.env.SITE ?? "https://csit321-secure-pay.vercel.app/";
+const SITE = process.env.SITE ?? "https://www.securepaysg.me/";
 const MAILPIT = process.env.MAILPIT ?? GATEWAY.replace("//gateway.", "//mail.");
 const MAIL_AUTH = process.env.MAILPIT_USER
   ? "Basic " + Buffer.from(`${process.env.MAILPIT_USER}:${process.env.MAILPIT_PASS ?? ""}`).toString("base64") : null;

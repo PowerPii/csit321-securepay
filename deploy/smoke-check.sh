@@ -56,6 +56,32 @@ else
   echo "ok    simulator not reachable through port 443"
 fi
 
+# The marketing website (on this server since 2 Dec 2026, before that on Vercel). Checked
+# only for the names whose DNS already points here, so a deploy before the DNS change (or a
+# sslip.io test name) does not fail on it.
+resolves_here() {  # name -> true if its IPv4 address is this server's
+  local got=""
+  if command -v getent >/dev/null 2>&1; then
+    got="$(getent ahostsv4 "$1" 2>/dev/null | awk 'NR==1{print $1}')"
+  fi
+  if [ -z "$got" ] && command -v dig >/dev/null 2>&1; then
+    got="$(dig +short A "$1" 2>/dev/null | grep -E '^[0-9.]+$' | tail -n1)"
+  fi
+  [ -n "$got" ] && [ "$got" = "$ip" ]
+}
+if resolves_here "www.$domain"; then
+  check "website home"                    200 "https://www.$domain/"
+  check "website page (app route)"        200 "https://www.$domain/pricing"
+else
+  echo "skip  website: www.$domain does not point at this server"
+fi
+if resolves_here "$domain"; then
+  # Production redirects it to www.; staging serves the website on it directly.
+  check "website at the bare domain"      200 -L "https://$domain/pricing"
+else
+  echo "skip  bare domain: $domain does not point at this server"
+fi
+
 hdrs="$(curl -sI --max-time 15 "https://gateway.$domain/pay/cs_test")"
 for h in strict-transport-security content-security-policy x-content-type-options; do
   if grep -qi "^$h:" <<<"$hdrs"; then echo "ok    header $h"; else echo "FAIL  header $h missing"; fail=1; fi

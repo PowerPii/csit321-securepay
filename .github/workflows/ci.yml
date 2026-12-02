@@ -85,7 +85,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: python tests/report/build_report.py --check
       # The public server's Compose file and Caddyfile parse with the example settings, and
-      # the production Caddy image (checkout + dashboard bundles) builds.
+      # the production Caddy image (checkout, dashboard and bank bundles) builds.
       - name: Deploy config
         if: ${{ !cancelled() && steps.paths.outputs.deploy == 'true' }}
         run: |
@@ -165,7 +165,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # Checkout, dashboard, website and the Node.js SDK (sdk/node), one after another in one job
+  # Checkout, dashboard, bank (v2 sandbox), website and the Node.js SDK (sdk/node), one after another in one job
   # (steps in .github/ci-frontend.sh).
   frontend:
     needs: changes

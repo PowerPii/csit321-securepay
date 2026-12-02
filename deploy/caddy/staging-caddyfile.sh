@@ -2,7 +2,7 @@
 # Writes the staging Caddy's config from the production Caddyfile (deploy/compose.staging.yaml
 # runs it when the staging Caddy starts), so staging always has exactly production's routes,
 # security headers and private :8443 sites. Four changes, nothing else:
-#   1. gateway., shop., mail., www. and the bare {$DOMAIN} listen on plain HTTP inside
+#   1. gateway., shop., mail., www., bank. and the bare {$DOMAIN} listen on plain HTTP inside
 #      Docker. The production Caddy in front holds the certificates and forwards each request
 #      here (deploy/caddy/staging.caddy.tmpl); browsers only ever see HTTPS.
 #   2. The production Caddy is a trusted proxy, so the visitor's address and "https" pass
@@ -18,7 +18,7 @@
 set -eu
 src="${1:?usage: staging-caddyfile.sh <Caddyfile.prod>}"
 awk '
-  /^(gateway|shop|mail|www)[.][{][$]DOMAIN[}] [{]$/ { print "http://" $0; sites++; next }
+  /^(gateway|shop|mail|www|bank)[.][{][$]DOMAIN[}] [{]$/ { print "http://" $0; sites++; next }
   /^[{][$]DOMAIN[}] [{]$/ { print "http://" $0; apex++; next }
   /^\tredir https:\/\/www[.][{][$]DOMAIN[}][{]uri[}] 308$/ { print "\timport website"; swap++; next }
   /^\temail [{][$]ACME_EMAIL[}]$/ {
@@ -32,8 +32,8 @@ awk '
   /^import \/etc\/caddy\/extra\// { extra++; next }
   { print }
   END {
-    if (sites != 4 || apex != 1 || swap != 1 || global != 1 || extra != 1) {
-      printf "staging-caddyfile.sh: %s changed shape (public sites %d of 4, bare domain %d of 1, www redirect %d of 1, email line %d of 1, extra import %d of 1); update this script\n", FILENAME, sites, apex, swap, global, extra > "/dev/stderr"
+    if (sites != 5 || apex != 1 || swap != 1 || global != 1 || extra != 1) {
+      printf "staging-caddyfile.sh: %s changed shape (public sites %d of 5, bare domain %d of 1, www redirect %d of 1, email line %d of 1, extra import %d of 1); update this script\n", FILENAME, sites, apex, swap, global, extra > "/dev/stderr"
       exit 1
     }
   }

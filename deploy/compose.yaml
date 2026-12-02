@@ -186,7 +186,9 @@ services:
       # (docs/v2/ISSUING.md). The acquirer container runs the migrations.
       POSTGRES_DB: simulator
       POSTGRES_USER: simulator
-      DJANGO_ALLOWED_HOSTS: network-issuer
+      # v2 bank sandbox: online banking at https://bank.localhost (docs/v2/BANK.md).
+      DJANGO_ALLOWED_HOSTS: network-issuer,bank.localhost
+      TRUSTED_PROXY_HOPS: "1"
     command: ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8001", "--workers", "2", "--timeout", "30"]
     secrets:
       - source: simulator_django_secret_key
@@ -234,6 +236,7 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ../frontend/checkout/dist:/srv/checkout:ro
       - ../frontend/dashboard/dist:/srv/dashboard:ro
+      - ../frontend/bank/dist:/srv/bank:ro
       - caddy_data:/data
       - caddy_ca:/ca
     # Caddy keeps its local CA under /data with owner-only permissions, so the app

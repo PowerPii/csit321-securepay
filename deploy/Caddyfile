@@ -72,6 +72,23 @@ shop.localhost {
 	header Content-Security-Policy "default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; frame-ancestors 'none'; base-uri 'none'"
 }
 
+# v2 SecurePay Bank sandbox (docs/v2/BANK.md): online banking for shoppers. The page is
+# frontend/bank's build; /api/* goes to the bank (the issuer node) as /bank/api/*.
+bank.localhost {
+	handle /api/* {
+		rewrite * /bank{uri}
+		reverse_proxy network-issuer:8001
+	}
+	handle {
+		root * /srv/bank
+		try_files {path} /index.html
+		file_server
+		header Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; font-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'"
+		header Referrer-Policy no-referrer
+		header Cache-Control no-store
+	}
+}
+
 mail.localhost {
 	reverse_proxy mailpit:8025
 }

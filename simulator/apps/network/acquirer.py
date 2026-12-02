@@ -52,7 +52,7 @@ def authorise(body: dict) -> Decision:
     request = iso.authorisation_request(
         pan=card["number"], expiry_month=card["expiry_month"], expiry_year=card["expiry_year"],
         amount=body["amount"], merchant_id=body["merchant_id"],
-        authentication=body.get("authentication"))
+        authentication=body.get("authentication"), merchant_name=body.get("merchant_name"))
     authentication = body.get("authentication")
     three_ds = ({"three_ds_id": authentication["three_ds_id"], "eci": authentication["eci"]}
                 if authentication else None)

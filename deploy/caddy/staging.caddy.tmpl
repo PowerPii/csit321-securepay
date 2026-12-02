@@ -10,7 +10,7 @@
 # The staging Caddy then applies exactly production's routes and headers
 # (deploy/caddy/staging-caddyfile.sh). If staging is stopped, these names answer 502 and
 # nothing else is affected.
-{$STAGING_DOMAIN}, gateway.{$STAGING_DOMAIN}, shop.{$STAGING_DOMAIN}, mail.{$STAGING_DOMAIN} {
+{$STAGING_DOMAIN}, gateway.{$STAGING_DOMAIN}, shop.{$STAGING_DOMAIN}, mail.{$STAGING_DOMAIN}, bank.{$STAGING_DOMAIN} {
 	reverse_proxy staging-front:80
 	header {
 		# A test copy: keep it out of search results.

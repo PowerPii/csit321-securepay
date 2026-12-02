@@ -1,5 +1,7 @@
 """SecurePay Bank: merchant business accounts and payout transfers (docs/v2/BANK.md).
 
+Personal accounts (online banking) are in personal.py, their debit cards in cards.py.
+
 `transfer` credits a merchant's account for a gateway payout. The merchant's account is
 opened on its first transfer. The payout ID is the transfer's identity: the same ID again
 returns the first credit, never a second one, and with a different amount it is refused.

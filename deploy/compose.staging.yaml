@@ -10,8 +10,8 @@
 #   - its own Compose project (`name:` below), so its own containers, networks and volumes:
 #     its own PostgreSQL data, Caddy CA and demo inbox. The staging clone has its own
 #     deploy/.env and deploy/secrets/ (deploy/staging-setup.sh makes them);
-#   - no published ports: the production Caddy holds the certificates for gateway., shop. and
-#     mail.<staging domain> and forwards to this Caddy over the securepay-staging-link network;
+#   - no published ports: the production Caddy holds the certificates for gateway., shop.,
+#     mail. and bank.<staging domain> and forwards to this Caddy over the securepay-staging-link network;
 #   - email never leaves the server: no mail provider, whatever deploy/.env says. Demo
 #     addresses (example.com, ...) land in the staging inbox; real addresses are not sent;
 #   - fewer gunicorn workers and a memory cap on every container, so staging cannot starve
@@ -59,8 +59,12 @@ services:
     mem_limit: 160m
 
   network-issuer:
+    environment:
+      # The bank's online banking (bank.<staging domain>): two proxies, as for the gateway.
+      TRUSTED_PROXY_HOPS: "2"
     command: ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8001", "--workers", "1", "--timeout", "30"]
-    mem_limit: 160m
+    # 256m, not 160m: a bank sign-in hashes the password with Argon2 (about 100 MB).
+    mem_limit: 256m
 
   merchant:
     command: ["sh", "-c", "python manage.py migrate --noinput && exec gunicorn config.wsgi:application --bind 0.0.0.0:8002 --workers 2 --timeout 30"]

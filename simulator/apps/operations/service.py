@@ -22,7 +22,10 @@ CARD_NUMBER = re.compile(r"^[0-9]{13,19}$")
 CVC = re.compile(r"^[0-9]{3,4}$")
 AUTHORISE_FIELDS = {"operation_id", "merchant_id", "payment_id", "amount", "currency", "card"}
 CARD_FIELDS = {"number", "expiry_month", "expiry_year", "cvc"}
-OPTIONAL_AUTHORISE_FIELDS = {"authentication"}  # v2 3-D Secure (docs/v2/THREE-DS.md)
+# v2: 3-D Secure proof (docs/v2/THREE-DS.md); the shop's name for the cardholder's
+# statement, sent in DE 43 (docs/v2/BANK.md).
+OPTIONAL_AUTHORISE_FIELDS = {"authentication", "merchant_name"}
+MERCHANT_NAME_MAX = 40  # DE 43, card acceptor name
 AUTHENTICATION_FIELDS = {"three_ds_id", "eci", "cavv"}
 THREE_DS_ID = re.compile(r"^3ds_[0-9A-Za-z]{24}$")
 ECI = re.compile(r"^[0-9]{2}$")
@@ -64,6 +67,11 @@ def parse_authorise(raw: bytes) -> dict:
             raise invalid("invalid_field", f"Unknown field '{name}'.", name)
     if "authentication" in body:
         _check_authentication(body["authentication"])
+    if "merchant_name" in body and (
+            not isinstance(body["merchant_name"], str)
+            or not 1 <= len(body["merchant_name"].strip()) <= MERCHANT_NAME_MAX):
+        raise invalid("invalid_field", "'merchant_name' must be 1 to 40 characters.",
+                      "merchant_name")
     if not isinstance(body["operation_id"], str) or not OPERATION_ID.match(body["operation_id"]):
         raise invalid("invalid_field", "'operation_id' must be op_ + 24 base62 characters.",
                    "operation_id")
@@ -105,8 +113,10 @@ def _check_authentication(value) -> None:
 
 
 def fingerprint(body: dict) -> str:
-    """Hash of the request without the card number and security code (section 3)."""
-    safe = {k: v for k, v in body.items() if k != "card"}
+    """Hash of the request without the card number and security code (section 3).
+
+    The shop's display name is left out too: renaming a shop does not make a retry new."""
+    safe = {k: v for k, v in body.items() if k not in {"card", "merchant_name"}}
     card = body.get("card") or {}
     safe["card"] = {"expiry_month": card.get("expiry_month"),
                     "expiry_year": card.get("expiry_year")}

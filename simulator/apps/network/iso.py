@@ -13,6 +13,7 @@ Data elements used (all strings, as in ISO 8583):
   41 terminal ID, 42 card acceptor (merchant) ID, 48 additional data (v2 3-D Secure: "3DS2"
   + ECI + three_ds_id + CAVV, the bank's proof that the cardholder passed its challenge),
   49 currency (numeric, 702 = SGD),
+  43 card acceptor name (v2 bank sandbox: the shop's name for the cardholder's statement),
   90 original data (follow-ups only: original MTI + STAN + RRN of the authorisation).
 
 Message types: 0100/0110 authorisation, 0220/0230 capture (completion advice), 0400/0410
@@ -91,7 +92,8 @@ def masked(pan: str) -> str:
 
 def authorisation_request(*, pan: str, expiry_month: int, expiry_year: int, amount: int,
                           merchant_id: str, now: datetime | None = None,
-                          authentication: dict | None = None) -> dict:
+                          authentication: dict | None = None,
+                          merchant_name: str | None = None) -> dict:
     now = (now or datetime.now(UTC)).astimezone(UTC)
     message = {
         "mti": AUTH_REQUEST,
@@ -109,6 +111,8 @@ def authorisation_request(*, pan: str, expiry_month: int, expiry_year: int, amou
             "49": SGD,
         },
     }
+    if merchant_name:
+        message["fields"]["43"] = merchant_name.strip()[:40]
     if authentication:
         message["fields"]["48"] = (f"3DS2{authentication['eci']}"
                                    f"{authentication['three_ds_id']}{authentication['cavv']}")

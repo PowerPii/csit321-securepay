@@ -229,7 +229,10 @@ services:
       # (docs/v2/ISSUING.md). The acquirer container runs the migrations.
       POSTGRES_DB: simulator
       POSTGRES_USER: simulator
-      DJANGO_ALLOWED_HOSTS: network-issuer
+      # v2 bank sandbox: the bank's online banking API, forwarded by Caddy from
+      # bank.<domain>/api/ (docs/v2/BANK.md). Caddy writes X-Forwarded-For once.
+      DJANGO_ALLOWED_HOSTS: network-issuer,bank.${DOMAIN}
+      TRUSTED_PROXY_HOPS: "1"
     command: ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8001", "--workers", "2", "--timeout", "30"]
     secrets:
       - source: simulator_django_secret_key

@@ -156,6 +156,11 @@ SIM_GATEWAY_CA_BUNDLE = env("SIM_GATEWAY_CA_BUNDLE", "")
 # runs and tests). In Compose each role is its own container; the URLs say where the next
 # node listens (empty = call it in-process).
 SIM_ROLE = env("SIM_ROLE", "all")
+# v2 bank sandbox: the issuer also serves SecurePay Bank's public online banking
+# (/bank/api, docs/v2/BANK.md) behind Caddy. How many proxies in front of it write
+# X-Forwarded-For (as the gateway's TRUSTED_PROXY_HOPS): 1 locally and in production, 2 on
+# staging. 0 = use the connecting address.
+TRUSTED_PROXY_HOPS = int(env("TRUSTED_PROXY_HOPS", "0"))
 if SIM_ROLE not in {"all", "acquirer", "switch", "issuer"}:
     raise ValueError("SIM_ROLE must be all, acquirer, switch or issuer")
 SIM_SWITCH_URL = env("SIM_SWITCH_URL", "")

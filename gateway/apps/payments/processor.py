@@ -133,6 +133,10 @@ def authorise(operation: Operation, payment: Payment, card,
         "card": {"number": card.number, "expiry_month": card.expiry_month,
                  "expiry_year": card.expiry_year, "cvc": card.cvc},
     }
+    # v2 bank sandbox: the shop's name, for the cardholder's bank statement (DE 43).
+    name = " ".join(payment.merchant.name.split())[:40]
+    if name:
+        body["merchant_name"] = name
     if authentication:
         body["authentication"] = authentication
     return _call(operation, "POST", "/sim/authorise", json=body)

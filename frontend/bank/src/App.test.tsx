@@ -1,0 +1,125 @@
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import axe from "axe-core";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import App from "./App";
+import type { Account } from "./api";
+import { signed, sgd } from "./format";
+
+const account: Account = {
+  account_id: "acct_x",
+  name: "Ana Tan",
+  email: "ana@example.com",
+  account_number: "123-45678-9",
+  balance: 100_000,
+  pending: 4_590,
+  available: 95_410,
+  card: { brand: "visa", type: "debit", last4: "4242", expiry_month: 12, expiry_year: 2030 },
+  transactions: [
+    {
+      reference: "SPB000000001",
+      kind: "card_payment",
+      status: "pending",
+      amount: -4_590,
+      balance_after: null,
+      description: "Demo Shop",
+      created_at: "2026-12-02T08:00:00Z",
+      posted_at: null,
+    },
+    {
+      reference: "SPB000000000",
+      kind: "deposit",
+      status: "posted",
+      amount: 100_000,
+      balance_after: 100_000,
+      description: "Sandbox money to start with",
+      created_at: "2026-12-02T07:00:00Z",
+      posted_at: "2026-12-02T07:00:00Z",
+    },
+  ],
+};
+
+function reply(status: number, body?: object) {
+  return Promise.resolve(new Response(body ? JSON.stringify(body) : null, { status }));
+}
+
+let fetchMock: ReturnType<typeof vi.fn>;
+
+beforeEach(() => {
+  fetchMock = vi.fn();
+  vi.stubGlobal("fetch", fetchMock);
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe("format", () => {
+  it("shows Singapore dollars with a sign for statement lines", () => {
+    expect(sgd(123456)).toBe("S$1,234.56");
+    expect(signed(-4590)).toBe("−S$45.90");
+    expect(signed(100)).toBe("+S$1.00");
+  });
+});
+
+describe("SecurePay Bank", () => {
+  it("offers sign-in when signed out and opens an account", async () => {
+    fetchMock.mockImplementationOnce(() => reply(401, { error: { code: "not_signed_in", message: "Please sign in." } }));
+    render(<App />);
+    expect(await screen.findByRole("heading", { name: "Sign in to online banking" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: "Open an account" }));
+    fireEvent.change(screen.getByLabelText("Your name"), { target: { value: "Ana Tan" } });
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "ana@example.com" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "correct horse battery" } });
+    fetchMock.mockImplementationOnce(() => reply(201, account));
+    fireEvent.click(screen.getByRole("button", { name: "Open my account" }));
+    expect(await screen.findByText("Hello, Ana")).toBeTruthy();
+    const [url, init] = fetchMock.mock.calls[1];
+    expect(url).toBe("/api/signup");
+    expect(JSON.parse(init.body)).toEqual({ name: "Ana Tan", email: "ana@example.com", password: "correct horse battery" });
+  });
+
+  it("shows a field error from the bank", async () => {
+    fetchMock.mockImplementationOnce(() => reply(401, {}));
+    render(<App />);
+    fireEvent.click(await screen.findByRole("tab", { name: "Open an account" }));
+    fetchMock.mockImplementationOnce(() =>
+      reply(400, { error: { code: "weak_password", message: "This password is too short.", param: "password" } }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Open my account" }));
+    expect(await screen.findByText("This password is too short.")).toBeTruthy();
+    expect(screen.getByLabelText("Password").getAttribute("aria-invalid")).toBe("true");
+  });
+
+  it("shows balances, the hold and the statement, and reveals the card with the password", async () => {
+    fetchMock.mockImplementationOnce(() => reply(200, account));
+    const { container } = render(<App />);
+    expect(await screen.findByText("S$954.10")).toBeTruthy(); // available
+    expect(screen.getByText("On hold")).toBeTruthy();
+    expect(screen.getByText("−S$45.90")).toBeTruthy();
+    expect(screen.getByText("•••• •••• •••• 4242")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Show card details" }));
+    fireEvent.change(screen.getByLabelText(/Enter your password/), { target: { value: "correct horse battery" } });
+    fetchMock.mockImplementationOnce(() =>
+      reply(200, { ...account.card, number: "4571301234567890", cvc: "123" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Show" }));
+    expect(await screen.findByText("4571 3012 3456 7890")).toBeTruthy();
+    expect(screen.getByText(/CVC 123/)).toBeTruthy();
+    const results = await axe.run(container, { rules: { "color-contrast": { enabled: false } } });
+    expect(results.violations.map((v) => v.id)).toEqual([]);
+  });
+
+  it("goes back to sign-in when the session has ended", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    fetchMock.mockImplementationOnce(() => reply(200, account));
+    render(<App />);
+    await screen.findByText("Hello, Ana");
+    fetchMock.mockImplementationOnce(() => reply(401, { error: { code: "not_signed_in", message: "Please sign in." } }));
+    await act(async () => {
+      vi.advanceTimersByTime(10_000);
+    });
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Sign in to online banking" })).toBeTruthy());
+    vi.useRealTimers();
+  });
+});

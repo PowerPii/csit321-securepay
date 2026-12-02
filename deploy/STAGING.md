@@ -8,6 +8,7 @@ Staging runs the `dev` branch (BRANCHING.md; changed from a separate `staging` b
 | `https://gateway.staging.securepaysg.me` | Gateway, checkout, dashboard, status data |
 | `https://shop.staging.securepaysg.me` | Demo shop |
 | `https://mail.staging.securepaysg.me` | Staging demo inbox (its own password) |
+| `https://bank.staging.securepaysg.me` | v2 SecurePay Bank sandbox: shoppers' online banking (docs/v2/BANK.md) |
 
 It is on the production VM but kept apart from production:
 
@@ -16,7 +17,7 @@ It is on the production VM but kept apart from production:
 - **Own clone** at `~/securepay-staging` (branch `dev`) with its own `deploy/.env` and
   fresh `deploy/secrets/`: none of production's keys, passwords or API keys.
 - **No published ports.** Production's Caddy owns ports 80 and 443. When `STAGING_DOMAIN` is
-  set in production's `deploy/.env`, it gets certificates for the three staging names and
+  set in production's `deploy/.env`, it gets certificates for the staging names and
   passes their requests to the staging Caddy over one private network
   (`securepay-staging-link`, `deploy/caddy/staging.caddy.tmpl`). Only the two Caddy
   containers are on it. The staging Caddy then applies exactly production's routes and
@@ -75,7 +76,7 @@ sudo growpart /dev/sda 1 && sudo resize2fs /dev/sda1 && df -h /
 
 ### 1. DNS (Namecheap, about 5 minutes to take effect)
 
-Domain List > `securepaysg.me` > **Manage** > **Advanced DNS** > **Add new record**, four times
+Domain List > `securepaysg.me` > **Manage** > **Advanced DNS** > **Add new record**, five times
 (the `staging` record was a CNAME to Vercel until 2 Dec 2026):
 
 | Type | Host | Value | TTL |
@@ -84,6 +85,7 @@ Domain List > `securepaysg.me` > **Manage** > **Advanced DNS** > **Add new recor
 | A Record | `shop.staging` | `35.213.144.96` | 5 min |
 | A Record | `mail.staging` | `35.213.144.96` | 5 min |
 | A Record | `staging` | `35.213.144.96` | 5 min |
+| A Record | `bank.staging` | `35.213.144.96` | 5 min (v2 bank sandbox, added 2 Dec 2026) |
 
 Check from a laptop: `dig +short gateway.staging.securepaysg.me` prints `35.213.144.96`.
 
@@ -125,7 +127,7 @@ docker compose -f ~/csit321-secure-pay/deploy/compose.prod.yaml up -d caddy
 docker compose -f ~/csit321-secure-pay/deploy/compose.prod.yaml logs --tail 30 caddy
 ```
 
-The log shows "certificate obtained successfully" for the three staging names once DNS
+The log shows "certificate obtained successfully" for the five staging names once DNS
 (step 1) has taken effect. To undo: delete the line and run the same `up -d caddy`.
 
 ### 5. Start staging and register its demo shop

@@ -11,7 +11,7 @@
 set -euo pipefail
 
 ALL_PYTHON="gateway simulator merchant"
-ALL_FRONTEND="checkout dashboard website sdk"
+ALL_FRONTEND="checkout dashboard bank website sdk"
 out="${GITHUB_OUTPUT:-/dev/stdout}"
 summary="${GITHUB_STEP_SUMMARY:-/dev/null}"
 
@@ -43,12 +43,12 @@ else
     && python="$python gateway"
   touches '^simulator/' && python="$python simulator"
   touches '^merchant/' && python="$python merchant"
-  for app in checkout dashboard website; do
+  for app in checkout dashboard bank website; do
     touches "^frontend/$app/" && frontend="$frontend $app"
   done
   # The Node.js SDK (sdk/node) generates its types from the bundled contract.
   touches '^(sdk/node|contracts)/' && frontend="$frontend sdk"
-  touches '^deploy/|^frontend/(checkout|dashboard)/|^\.dockerignore$' && deploy=true
+  touches '^deploy/|^frontend/(checkout|dashboard|bank|website)/|^\.dockerignore$' && deploy=true
   python="${python# }"; frontend="${frontend# }"
 fi
 

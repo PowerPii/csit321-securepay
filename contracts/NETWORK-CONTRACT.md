@@ -63,6 +63,7 @@ ISO 8583 vocabulary carried as JSON, so a trace reads without a decoder:
 | 39 | Response code | 0110 | Section 6 |
 | 41 | Terminal ID | both | `SPGW0001` (the gateway) |
 | 42 | Card acceptor ID | both | Last 15 characters of the gateway merchant ID |
+| 43 | Card acceptor name | 0100, v2 bank sandbox | The shop's name (up to 40 characters) when `/sim/authorise` had `merchant_name`; the cardholder's bank statement shows it (section 11) |
 | 48 | Additional data | 0100, v2 3-D Secure only | `3DS2` + ECI (2) + `three_ds_id` (28) + CAVV (28): the bank's proof that the cardholder passed its challenge (section 10) |
 | 49 | Currency | both | `702` (SGD) |
 | 90 | Original data | follow-ups | `0100` + the authorisation's STAN + RRN (22 characters; our short form of ISO's 42) |
@@ -77,18 +78,20 @@ The security code (CVC) never leaves the acquirer: there is no data element for 
   reply at all (an approval nobody signed is not an approval).
 - The key is SHA-256 of `"network|" + simulator_signing_secret`, so no new secret file is
   needed, and a signed simulator reply can never pass as a network message.
-- The switch and the issuer are only on the private `simulator` Docker network: no Caddy
-  route, no published port. Messages there are plain HTTP (signed, not encrypted). This is
+- The switch and the issuer are only on the private `simulator` Docker network: no published
+  port. The one Caddy route is v2's online banking: `bank.<domain>/api/*` reaches only the
+  issuer's `/bank/api/*` (section 11), never `/net/*`. Messages there are plain HTTP (signed, not encrypted). This is
   acceptable only because the network carries test card numbers; TLS between the nodes is a
   follow-up if it ever carries anything else.
-- The switch has no database. The issuer reads and writes only its issued cards (section 9),
-  in the simulator database.
+- The switch has no database. The issuer reads and writes only its issued cards (section 9)
+  and the bank's personal accounts (section 11), in the simulator database.
 
 ## 4. Transport and timeouts
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| `SIM_ROLE` | `all` | `all`, `acquirer`, `switch` or `issuer`; decides which routes the container serves (`/sim/*` or `/net/switch` or `/net/issuer`) |
+| `SIM_ROLE` | `all` | `all`, `acquirer`, `switch` or `issuer`; decides which routes the container serves (`/sim/*` or `/net/switch` or `/net/issuer` and `/bank/api/*`) |
+| `TRUSTED_PROXY_HOPS` | `0` | v2 online banking: proxies in front of the issuer that write X-Forwarded-For (1 locally and in production, 2 on staging) |
 | `SIM_SWITCH_URL` | empty | Where the acquirer sends a 0100. Empty = in-process |
 | `SIM_ISSUER_URL` | empty | Where the switch sends a 0100. Empty = in-process |
 | `SIM_NETWORK_TIMEOUT` | `3` | Seconds per hop, well inside the gateway's 10 s reply timeout |
@@ -225,3 +228,33 @@ card and amount, or if that proof was already used. A good proof is used up. The
 `network` then has `three_ds {three_ds_id, eci}` (never the CAVV). A 0100 with no DE 48 is
 decided as before, so a card that is enrolled can still be paid without a challenge.
 
+## 11. Debit cards of personal accounts (v2 bank sandbox)
+
+Shoppers can open a personal account on SecurePay Bank's own site (`docs/v2/BANK.md`). Each
+account has S$1,000 of sandbox money to start with and one Visa debit card.
+
+| | |
+| --- | --- |
+| Range | `4571 30xx xxxx xxxx`: 16-digit, Luhn-valid Visa numbers. The switch routes them to the issuer like any 4 card |
+| Number and security code | Derived from the account ID with the bank's key (from `simulator_signing_secret`), never stored. The bank keeps a keyed SHA-256 of the number to find the account, and the last 4 digits. The signed-in account holder sees the number after typing the password again |
+| Expiry | The month opened, 4 years on |
+
+The issuer answers a `0100` on a number in this range, after the 3-D Secure check, in this
+order:
+
+1. No account has this card: `14`.
+2. DE 14 is not the card's own expiry, or it has passed: `54`.
+3. DE 4 is more than the available balance (posted balance less amounts on hold): `51`.
+4. Otherwise `00`, and the amount is held: a `pending` card payment on the statement, named
+   after DE 43 (or the acceptor ID in DE 42 without it), stored with the STAN and RRN.
+
+On the follow-ups, found through DE 90:
+
+- **Capture (`0220`)**: the captured amount is taken from the balance and the payment is
+  `posted`; the rest of the hold is released.
+- **Cancel (`0400`)**: the hold is released (`cancelled`).
+- **Refund (`0200`)**: the amount is credited back as a posted `card_refund`. The same refund
+  message again (its own STAN and RRN) is not a second credit.
+
+Holds have no expiry in the sandbox: the gateway cancels an authorisation it does not capture
+within 7 days, which releases the hold.

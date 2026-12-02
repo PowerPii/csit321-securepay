@@ -234,7 +234,8 @@ GATEWAY_RULES = {
     # 180 days (the chargeback window); 7 keeps a release visible within a sprint and a demo.
     "RESERVE_HOLD_DAYS": 7,
     "PAYOUT_MIN_CENTS": 100,  # S$1.00, the smallest payout a merchant can ask for
-    # v2 chargebacks (docs/v2/CHARGEBACKS.md). The fee each chargeback costs the merchant,
+    # v2 chargebacks (docs/v2/CHARGEBACKS.md), fee and days confirmed by Fifa 2 Dec 2026.
+    # The fee each chargeback costs the merchant,
     # kept even when the merchant wins (as Stripe does); real fees are about S$15 to S$25.
     "DISPUTE_FEE_CENTS": 1500,
     # Days a merchant has to accept or challenge; then the worker accepts for it. Real

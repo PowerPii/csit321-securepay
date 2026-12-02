@@ -47,7 +47,7 @@ At the bank (the issuer):
 - If the shop wins, the credit is taken back as a **Dispute closed for the shop** line. The
   balance can go below zero in the sandbox.
 
-At the gateway (`GATEWAY_RULES`; the fee and the deadline are proposed values, to be confirmed by Fifa):
+At the gateway (`GATEWAY_RULES`; the fee and the deadline confirmed by Fifa, 2 Dec 2026):
 
 | Rule | Value | Why |
 | --- | --- | --- |

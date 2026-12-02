@@ -1,0 +1,13 @@
+"""SecurePay Bank's public online banking (/bank/api, docs/v2/BANK.md slice 2)."""
+from django.urls import path
+
+from apps.bank import public_views as views
+
+urlpatterns = [
+    path("signup", views.sign_up, name="bank-signup"),
+    path("login", views.sign_in, name="bank-login"),
+    path("logout", views.sign_out, name="bank-logout"),
+    path("account", views.account, name="bank-account"),
+    path("card/reveal", views.reveal_card, name="bank-card-reveal"),
+    path("top-up", views.top_up, name="bank-top-up"),
+]

@@ -6,8 +6,8 @@ the merchant's bank account. It is built in three slices:
 
 | Slice | What it shows | Status |
 | --- | --- | --- |
-| 1. Merchant business account | Each payout arrives in the merchant's account at SecurePay Bank, with the bank's reference | This PR |
-| 2. Shopper online banking | A bank site with demo sign-ins: the card account's balance, a payment *pending* when it is authorised and *posted* when it is captured, refunds as credits | Next |
+| 1. Merchant business account | Each payout arrives in the merchant's account at SecurePay Bank, with the bank's reference | PR #110 |
+| 2. Shopper online banking | The bank's own site, bank.<domain>: open an account, get sandbox money and a debit card, and watch a payment *on hold* when it is authorised, *posted* when it is captured, and refunds come back | This PR |
 | 3. 3-D Secure texts in the bank app | The 3-D Secure code ([THREE-DS.md](THREE-DS.md)) arrives in the bank app's phone inbox, not only in the checkout | After 2 |
 
 ## Slice 1: payouts arrive at the bank
@@ -37,9 +37,57 @@ Rules:
 - Test and live payouts go into the same simulated account; the statement marks test ones.
 - Payouts made before this slice stay `paid`, with no bank reference.
 
+## Slice 2: shoppers bank at SecurePay Bank
+
+```
+shopper --opens an account--> bank.<domain>  (S$1,000 sandbox money + Visa debit 4571 30..)
+shopper --pays with that card--> SecurePay checkout --0100--> switch --> issuer (the bank)
+            issuer: enough available? -> 00 and a HOLD on the account ("On hold")
+merchant --captures--> 0220 -> the hold is POSTED (the rest released)   ("Posted")
+merchant --refunds---> 0200 -> a CREDIT back to the account             ("Card refund")
+merchant --cancels---> 0400 -> the hold is released                     ("Released")
+```
+
+| Part | Where | What it does |
+| --- | --- | --- |
+| Accounts | Simulator `apps/bank/personal.py` | Personal accounts with email and password (Argon2, 12+ characters), S$1,000 to start with, top-ups of up to S$1,000 to a S$10,000 cap |
+| Debit cards | `apps/bank/cards.py` | One Visa debit card per account in the range `4571 30`. Number and security code derived from the account with the bank's key, never stored (a keyed hash finds the account) |
+| Card payments | Issuer node (`apps/network/nodes.py`) | `14` unknown card, `54` wrong or past expiry, `51` more than the available balance, else `00` and a hold. Capture posts, cancel releases, refund credits (NETWORK-CONTRACT.md section 11) |
+| Shop name | `/sim/authorise` `merchant_name`, DE 43 | The gateway sends the shop's name, so the statement says *Demo Shop*, not an ID |
+| Public API | `/bank/api/*` on the issuer (`signup`, `login`, `logout`, `account`, `card/reveal`, `top-up`) | The only public part of the simulator. Caddy forwards `bank.<domain>/api/*` to it |
+| Site | `frontend/bank`, served at `bank.<domain>` | Sign in or open an account; balances (available, balance, on hold); the card, with its full number after the password again; add sandbox money; the statement, refreshed every 10 seconds |
+
+Security of the online banking:
+
+- The session is a random token in an HttpOnly, Secure, SameSite=Strict cookie; the bank
+  keeps only its SHA-256 hash. It ends after 30 minutes idle or on sign-out.
+- Every POST must be JSON and carry the bank site's own `Origin`.
+- Five wrong passwords lock the account for 15 minutes (the card-number check counts too). An
+  unknown email takes as long as a wrong password and gets the same answer.
+- At most five new accounts an hour from one address (kept as a keyed hash).
+- The site's CSP allows only its own script, styles and API; no framing, no referrer.
+- The bank is a different company from SecurePay, so it has its own look (green and gold).
+
+Existing test cards (4242..., the demo ranges, issued cards) are unchanged and have no bank
+account: only cards of accounts opened on the bank site have balances.
+
+Running it: `bank.localhost` in the local Compose stack (build `frontend/bank` first, as for
+the checkout); `npm run dev` in `frontend/bank` with the simulator on port 8001. On staging,
+`bank.staging.securepaysg.me` needs a DNS A record to the server and the production Caddy to
+forward the name (`deploy/caddy/staging.caddy.tmpl`, then `up -d caddy` on production).
+
 ## Demo
 
 1. Sign in to the dashboard as the merchant operator and open **Balance**.
 2. Pay out S$50. The payout shows **Paid** with a reference such as `SPB7K2Q9X1MZ`.
 3. **Your bank account** shows SecurePay Bank, the business account ending in 4 digits, and
    the S$50 credit with the same reference and the new balance.
+
+Slice 2, the shopper's side:
+
+1. Open bank.<domain>, choose **Open an account** and sign up. The account has S$1,000.
+2. **Show card details** (password again) and copy the card number, expiry and CVC.
+3. Pay S$45.90 with that card at the demo shop. Back at the bank, the payment is **On hold**
+   and *Available to spend* is S$954.10, while *Balance* is still S$1,000.00.
+4. Capture the payment in the dashboard: the bank shows it **Posted** and the balance drops.
+5. Refund part of it: a **Card refund** credit appears with the shop's name.

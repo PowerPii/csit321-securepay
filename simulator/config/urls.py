@@ -14,6 +14,8 @@ if settings.SIM_ROLE in {"all", "switch"}:
     urlpatterns.append(path("net/", include(network_urls.switch_urls)))
 if settings.SIM_ROLE in {"all", "issuer"}:
     urlpatterns.append(path("net/", include(network_urls.issuer_urls)))
+    # v2: the bank's public online banking, forwarded by Caddy from bank.<domain>/api/
+    urlpatterns.append(path("bank/api/", include("apps.bank.urls")))
 
 if settings.ADMIN_ENABLED and settings.SIM_ROLE in {"all", "acquirer"}:
     urlpatterns.insert(0, path("admin/", admin.site.urls))

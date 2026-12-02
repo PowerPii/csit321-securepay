@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # One front-end app's CI checks (.github/workflows/ci.yml, job `frontend`): clean install,
-# type check, lint (checkout and dashboard), tests (JUnit for the test report; the website's
+# type check, lint (checkout, dashboard and bank), tests (JUnit for the test report; the website's
 # public-site journey too), the website's build, and the audit.
-# Usage: bash .github/ci-frontend.sh checkout|dashboard|website|sdk
+# Usage: bash .github/ci-frontend.sh checkout|dashboard|bank|website|sdk
 # `sdk` is the Node.js SDK in sdk/node (published to npm as securepaysg).
 set -euo pipefail
 app="$1"

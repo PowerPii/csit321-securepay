@@ -149,6 +149,8 @@ def test_s2_risky_attempt_verified_by_code_then_authorised(browser, make_payment
     data = browser.post(url(payment, "/verify"), {"code": code}, format="json").json()
     assert (data["status"], data["result"]) == ("authorised", "approved")
     assert len(authorisations(fake_sim)) == 1
+    # v2 bank sandbox: the shop's name goes with it, for the shopper's bank statement.
+    assert authorisations(fake_sim)[0][2]["merchant_name"] == payment.merchant.name[:40]
     assert not StoredCard.objects.using("vault").exists()
     assert events(payment) == ["payment.verification_required", "payment.processing",
                                "payment.authorised"]

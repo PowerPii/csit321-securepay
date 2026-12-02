@@ -94,11 +94,15 @@ class JournalEntry(AppendOnlyModel):
         REFUND = "refund"
         RESERVE_RELEASE = "reserve_release"  # source: the capture entry (jrn_...)
         PAYOUT = "payout"  # source: the payout (po_...)
+        # v2 chargebacks (docs/v2/CHARGEBACKS.md); source: the dispute (dp_...)
+        DISPUTE = "dispute"  # the network took the payment back, plus our dispute fee
+        DISPUTE_WON = "dispute_won"  # the merchant won: the amount (not the fee) came back
 
     public_id = models.CharField(max_length=32, unique=True, editable=False)  # jrn_...
     kind = models.CharField(max_length=16, choices=Kind.choices)
     # The object that caused it (pay_... for a capture, rfd_... for a refund, the capture's
-    # jrn_... for a reserve release, po_... for a payout). One entry per cause and kind, so a
+    # jrn_... for a reserve release, po_... for a payout, dp_... for a dispute). One entry
+    # per cause and kind, so a
     # repeated or late answer can never post twice.
     source_id = models.CharField(max_length=32)
     payment = models.ForeignKey("payments.Payment", on_delete=models.PROTECT, null=True,

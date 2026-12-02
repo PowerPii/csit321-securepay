@@ -14,7 +14,7 @@ from django.http import HttpResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 
-from apps.bank import personal
+from apps.bank import disputes, personal
 from apps.common.http import ApiError
 from apps.common.ids import new_id
 
@@ -108,5 +108,25 @@ def reveal_card(request):
 def top_up(request):
     account = personal.session_account(request)
     personal.top_up(account, request.json)
+    account.refresh_from_db()
+    return _reply(personal.overview(account))
+
+
+@require_POST
+@public
+def open_dispute(request):
+    """v2 chargebacks: dispute a posted card payment (docs/v2/CHARGEBACKS.md)."""
+    account = personal.session_account(request)
+    disputes.open_dispute(account, request.json)
+    account.refresh_from_db()
+    return _reply(personal.overview(account), 201)
+
+
+@require_POST
+@public
+def decide_dispute(request, case_id: str):
+    """v2 chargebacks: after the shop's answer, the holder says who is right."""
+    account = personal.session_account(request)
+    disputes.decide(account, case_id, request.json)
     account.refresh_from_db()
     return _reply(personal.overview(account))

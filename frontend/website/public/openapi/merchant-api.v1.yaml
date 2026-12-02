@@ -744,7 +744,8 @@ paths:
 webhooks:
   paymentOrRefundEvent:
     post:
-      summary: Status change notification sent to the merchant's approved HTTPS address
+      summary: Status change notification sent to the merchant's approved HTTPS address; v2 adds dispute
+        events
       description: 'Sent by the gateway worker from the outbox. Verify `SecurePay-Signature` over the
         raw
 
@@ -1505,6 +1506,90 @@ components:
               created_at:
                 type: string
                 format: date-time
+    Dispute:
+      title: Dispute
+      description: A payment the cardholder's bank charged back (v2 chargebacks, docs/v2/CHARGEBACKS.md).
+        The amount and the fee leave the merchant's available balance when it opens; if the merchant wins,
+        the amount comes back and the fee does not.
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - object
+      - livemode
+      - payment_id
+      - payment_reference
+      - amount
+      - currency
+      - fee
+      - reason
+      - status
+      - evidence
+      - respond_by
+      - created_at
+      - updated_at
+      - closed_at
+      properties:
+        id:
+          type: string
+          pattern: ^dp_[0-9A-Za-z]{24}$
+        object:
+          const: dispute
+        livemode:
+          type: boolean
+          description: true for a live-mode key (sp_live_...), false for test mode (sp_test_...). The
+            two modes never mix (v2).
+        payment_id:
+          type: string
+          pattern: ^pay_[0-9A-Za-z]{24}$
+        payment_reference:
+          type: string
+        amount:
+          type: integer
+          minimum: 1
+          description: 'SGD cents taken back: the captured amount less what was already refunded.'
+        currency:
+          const: SGD
+        fee:
+          type: integer
+          minimum: 0
+          description: SGD cents, the dispute fee (GATEWAY_RULES DISPUTE_FEE_CENTS). Kept whatever the
+            outcome.
+        reason:
+          enum:
+          - fraudulent
+          - product_not_received
+          - product_unacceptable
+          - other
+        status:
+          enum:
+          - needs_response
+          - under_review
+          - won
+          - lost
+          description: 'needs_response: accept or challenge by respond_by (after it, the dispute is accepted).
+            under_review: challenged; the cardholder''s bank decides. won: the amount came back. lost:
+            accepted, not answered in time, or decided for the cardholder.'
+        evidence:
+          type:
+          - string
+          - 'null'
+          maxLength: 1000
+          description: The merchant's challenge, as sent to the bank.
+        respond_by:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        closed_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
     FxRates:
       title: FxRates
       description: 'v2: the published FX rate sheet (docs/v2/FX.md). SGD per one unit of each other currency.'
@@ -1603,6 +1688,9 @@ components:
           - refund.completed
           - refund.failed
           - refund.unresolved
+          - dispute.created
+          - dispute.updated
+          - dispute.closed
         created_at:
           type: string
           format: date-time
@@ -1611,12 +1699,12 @@ components:
         payment_id:
           type: string
           pattern: ^pay_[0-9A-Za-z]{24}$
-          description: The payment this event belongs to, also for refund events.
+          description: The payment this event belongs to, also for refund and dispute events.
         sequence:
           type: integer
           minimum: 1
-          description: Per-payment order shared by payment and refund events. Ignore an event whose sequence
-            is not higher than the one you stored.
+          description: Per-payment order shared by payment, refund and dispute events. Ignore an event
+            whose sequence is not higher than the one you stored.
         data:
           type: object
           additionalProperties: false
@@ -1624,10 +1712,11 @@ components:
           - object
           properties:
             object:
-              description: Snapshot of the payment or refund at the moment of the change.
+              description: Snapshot of the payment, refund or (v2) dispute at the moment of the change.
               oneOf:
               - $ref: '#/components/schemas/Payment'
               - $ref: '#/components/schemas/Refund'
+              - $ref: '#/components/schemas/Dispute'
     Error:
       title: Error
       description: Body of every 4xx and 5xx response from the merchant API and the guest status API.
@@ -1851,7 +1940,8 @@ components:
     Conflict:
       description: 'Codes: idempotency_key_reused, idempotency_request_in_progress (with Retry-After),
         payment_not_authorised, payment_already_captured, payment_already_cancelled, authorisation_expired,
-        operation_in_progress, processor_rejected, operation_not_processed, payment_not_captured.'
+        operation_in_progress, processor_rejected, operation_not_processed, payment_not_captured, payment_disputed
+        (v2).'
       headers:
         SecurePay-Signature:
           $ref: '#/components/headers/Signature'

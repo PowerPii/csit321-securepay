@@ -127,7 +127,8 @@ def authorise(fields: dict, today: tuple[int, int]) -> str:
             account=account, kind=BankTransaction.Kind.CARD_PAYMENT,
             status=BankTransaction.Status.PENDING, reference=new_reference(),
             amount=-amount, authorised_amount=amount, description=_shop(fields),
-            stan=fields.get("11", ""), rrn=fields.get("37", ""))
+            stan=fields.get("11", ""), rrn=fields.get("37", ""),
+            three_ds=str(fields.get("48", "")).startswith("3DS2"))
     return iso.APPROVED
 
 
@@ -162,7 +163,8 @@ def follow_up(mti: str, fields: dict) -> None:
                 account=account, kind=BankTransaction.Kind.CARD_REFUND,
                 status=BankTransaction.Status.POSTED, reference=new_reference(),
                 amount=amount, balance_after=account.balance, posted_at=now,
-                description=f"Refund: {hold.description}"[:140], stan=own[0], rrn=own[1])
+                description=f"Refund: {hold.description}"[:140], stan=own[0], rrn=own[1],
+                original=hold)
         else:
             return
         hold.save(update_fields=["amount", "status", "balance_after", "posted_at"])

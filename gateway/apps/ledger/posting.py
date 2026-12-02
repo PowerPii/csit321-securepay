@@ -158,6 +158,46 @@ def post_payout(payout) -> JournalEntry:
         ])
 
 
+def post_dispute(dispute) -> JournalEntry:
+    """v2 chargebacks: the cardholder's bank took the payment back through the network, and
+    the merchant pays our dispute fee. The merchant's available balance can go below zero.
+
+    Dr merchant_available amount + fee
+    Cr network_clearing   amount
+    Cr fee_revenue        fee
+    """
+    m, cur, live = dispute.merchant, dispute.currency, dispute.livemode
+    available = account(Kind.MERCHANT_AVAILABLE, m, cur, livemode=live)
+    lines = [(available, dispute.amount, "dispute"),
+             (account(Kind.NETWORK_CLEARING, currency=cur, livemode=live), -dispute.amount,
+              "dispute")]
+    if dispute.fee:
+        lines += [(available, dispute.fee, "dispute_fee"),
+                  (account(Kind.FEE_REVENUE, currency=cur, livemode=live), -dispute.fee,
+                   "dispute_fee")]
+    return post(kind=JournalEntry.Kind.DISPUTE, source_id=dispute.public_id,
+                payment=dispute.payment, merchant=m, livemode=live,
+                description=f"Dispute {dispute.payment.reference}",
+                occurred_at=dispute.created_at, lines=lines)
+
+
+def post_dispute_won(dispute) -> JournalEntry:
+    """v2 chargebacks: the merchant won, so the network pays the amount back. Fee kept.
+
+    Dr network_clearing   amount
+    Cr merchant_available amount
+    """
+    m, cur, live = dispute.merchant, dispute.currency, dispute.livemode
+    return post(kind=JournalEntry.Kind.DISPUTE_WON, source_id=dispute.public_id,
+                payment=dispute.payment, merchant=m, livemode=live,
+                description=f"Dispute won {dispute.payment.reference}",
+                occurred_at=dispute.closed_at, lines=[
+                    (account(Kind.NETWORK_CLEARING, currency=cur, livemode=live),
+                     dispute.amount, "dispute_won"),
+                    (account(Kind.MERCHANT_AVAILABLE, m, cur, livemode=live),
+                     -dispute.amount, "dispute_won")])
+
+
 def merchant_balances(merchant, currency: str = "SGD", *, livemode: bool = False) -> dict:
     """{'available': cents, 'reserve': cents} for one merchant in one mode, from the ledger
     alone."""

@@ -10,6 +10,8 @@ urlpatterns = [path("healthz", lambda r: JsonResponse({"status": "ok"}))]
 # Which API this container serves depends on its network role (SIM_ROLE, settings.py).
 if settings.SIM_ROLE in {"all", "acquirer"}:
     urlpatterns.append(path("sim/", include("apps.operations.urls")))
+    # v2 chargebacks: issuer-originated messages arrive from the switch
+    urlpatterns.append(path("net/", include(network_urls.acquirer_urls)))
 if settings.SIM_ROLE in {"all", "switch"}:
     urlpatterns.append(path("net/", include(network_urls.switch_urls)))
 if settings.SIM_ROLE in {"all", "issuer"}:

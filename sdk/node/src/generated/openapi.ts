@@ -296,7 +296,7 @@ export interface webhooks {
         get?: never;
         put?: never;
         /**
-         * Status change notification sent to the merchant's approved HTTPS address
+         * Status change notification sent to the merchant's approved HTTPS address; v2 adds dispute events
          * @description Sent by the gateway worker from the outbox. Verify `SecurePay-Signature` over the raw
          *     body, reject timestamps older than 5 minutes, deduplicate on the event `id`, ignore an
          *     event whose `sequence` is not higher than the stored one, then reply 2xx within 10
@@ -611,6 +611,42 @@ export interface components {
             }[];
         };
         /**
+         * Dispute
+         * @description A payment the cardholder's bank charged back (v2 chargebacks, docs/v2/CHARGEBACKS.md). The amount and the fee leave the merchant's available balance when it opens; if the merchant wins, the amount comes back and the fee does not.
+         */
+        Dispute: {
+            id: string;
+            /** @constant */
+            object: "dispute";
+            /** @description true for a live-mode key (sp_live_...), false for test mode (sp_test_...). The two modes never mix (v2). */
+            livemode: boolean;
+            payment_id: string;
+            payment_reference: string;
+            /** @description SGD cents taken back: the captured amount less what was already refunded. */
+            amount: number;
+            /** @constant */
+            currency: "SGD";
+            /** @description SGD cents, the dispute fee (GATEWAY_RULES DISPUTE_FEE_CENTS). Kept whatever the outcome. */
+            fee: number;
+            /** @enum {unknown} */
+            reason: "fraudulent" | "product_not_received" | "product_unacceptable" | "other";
+            /**
+             * @description needs_response: accept or challenge by respond_by (after it, the dispute is accepted). under_review: challenged; the cardholder's bank decides. won: the amount came back. lost: accepted, not answered in time, or decided for the cardholder.
+             * @enum {unknown}
+             */
+            status: "needs_response" | "under_review" | "won" | "lost";
+            /** @description The merchant's challenge, as sent to the bank. */
+            evidence: string | null;
+            /** Format: date-time */
+            respond_by: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            /** Format: date-time */
+            closed_at: string | null;
+        };
+        /**
          * FxRates
          * @description v2: the published FX rate sheet (docs/v2/FX.md). SGD per one unit of each other currency.
          */
@@ -648,19 +684,19 @@ export interface components {
             /** @description true for a live-mode key (sp_live_...), false for test mode (sp_test_...). The two modes never mix (v2). */
             livemode: boolean;
             /** @enum {unknown} */
-            type: "payment.processing" | "payment.verification_required" | "payment.authorised" | "payment.declined" | "payment.blocked" | "payment.unresolved" | "payment.captured" | "payment.cancelled" | "payment.expired" | "refund.completed" | "refund.failed" | "refund.unresolved";
+            type: "payment.processing" | "payment.verification_required" | "payment.authorised" | "payment.declined" | "payment.blocked" | "payment.unresolved" | "payment.captured" | "payment.cancelled" | "payment.expired" | "refund.completed" | "refund.failed" | "refund.unresolved" | "dispute.created" | "dispute.updated" | "dispute.closed";
             /**
              * Format: date-time
              * @description When the status change was committed. Not the signature timestamp, which is fresh on every attempt.
              */
             created_at: string;
-            /** @description The payment this event belongs to, also for refund events. */
+            /** @description The payment this event belongs to, also for refund and dispute events. */
             payment_id: string;
-            /** @description Per-payment order shared by payment and refund events. Ignore an event whose sequence is not higher than the one you stored. */
+            /** @description Per-payment order shared by payment, refund and dispute events. Ignore an event whose sequence is not higher than the one you stored. */
             sequence: number;
             data: {
-                /** @description Snapshot of the payment or refund at the moment of the change. */
-                object: components["schemas"]["Payment"] | components["schemas"]["Refund"];
+                /** @description Snapshot of the payment, refund or (v2) dispute at the moment of the change. */
+                object: components["schemas"]["Payment"] | components["schemas"]["Refund"] | components["schemas"]["Dispute"];
             };
         };
         /**
@@ -781,7 +817,7 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
-        /** @description Codes: idempotency_key_reused, idempotency_request_in_progress (with Retry-After), payment_not_authorised, payment_already_captured, payment_already_cancelled, authorisation_expired, operation_in_progress, processor_rejected, operation_not_processed, payment_not_captured. */
+        /** @description Codes: idempotency_key_reused, idempotency_request_in_progress (with Retry-After), payment_not_authorised, payment_already_captured, payment_already_cancelled, authorisation_expired, operation_in_progress, processor_rejected, operation_not_processed, payment_not_captured, payment_disputed (v2). */
         Conflict: {
             headers: {
                 "SecurePay-Signature": components["headers"]["Signature"];

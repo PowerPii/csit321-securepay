@@ -160,6 +160,8 @@ class FakeSimulator:
         self.threeds_mode = "normal"  # "normal", "hang" (the bank does not answer)
         self.bank = {}  # v2 bank sandbox: transfer_id -> credit
         self.bank_mode = "normal"  # "normal", "hang"
+        self.dispute_events = []  # v2 chargebacks: the acquirer's feed
+        self.disputes_mode = "normal"  # "normal", "hang"
 
     def record(self, body, status, reason=None):
         number = body["card"]["number"]
@@ -226,7 +228,53 @@ class FakeSimulator:
             return self.three_ds(request, body)
         if request.url.path.startswith("/sim/bank/"):
             return self.bank_api(request, body)
+        if request.url.path.startswith("/sim/disputes/"):
+            return self.dispute_api(request, body)
         raise AssertionError(f"unexpected call {request.url.path}")
+
+    def chargeback(self, payment, amount=None, reason="product_not_received", **extra):
+        """v2 chargebacks: the bank charges `payment` back; the feed gets dispute.created."""
+        n = len({e["dispute"]["dispute_id"] for e in self.dispute_events}) + 1
+        snapshot = {"object": "simulator_dispute", "dispute_id": f"dp_{n:024d}",
+                    "case_id": f"CASE{n:06d}", "merchant_id": payment.merchant.public_id,
+                    "payment_id": payment.public_id, "authorisation_id": "op_x",
+                    "amount": amount or payment.captured_settlement_amount, "currency": "SGD",
+                    "reason": reason, "reason_code": "1301", "status": "needs_response",
+                    "evidence": None, "created_at": "2026-12-02T09:00:00Z",
+                    "updated_at": "2026-12-02T09:00:00Z", "closed_at": None, "network": {},
+                    **extra}
+        self.dispute_event("dispute.created", snapshot)
+        return snapshot
+
+    def dispute_event(self, kind, snapshot):
+        self.dispute_events.append({"sequence": len(self.dispute_events) + 1, "type": kind,
+                                    "created_at": "2026-12-02T09:00:00Z",
+                                    "dispute": dict(snapshot)})
+
+    def latest_dispute(self, dispute_id):
+        return next(e["dispute"] for e in reversed(self.dispute_events)
+                    if e["dispute"]["dispute_id"] == dispute_id)
+
+    def dispute_api(self, request, body):
+        import httpx
+
+        if self.disputes_mode == "hang":
+            raise httpx.ReadTimeout("no reply", request=request)
+        if request.url.path == "/sim/disputes/events":
+            after = int(request.url.params.get("after", 0))
+            return self.reply({"data": [e for e in self.dispute_events
+                                        if e["sequence"] > after], "has_more": False})
+        dispute_id = request.url.path.split("/")[3]
+        current = dict(self.latest_dispute(dispute_id))
+        if current["status"] != "needs_response":
+            return self.reply({"error": {"code": "dispute_not_open"}, "dispute": current}, 409)
+        if body["action"] == "accept":
+            current.update(status="lost", closed_at="2026-12-02T10:00:00Z")
+            self.dispute_event("dispute.closed", current)
+        else:
+            current.update(status="under_review", evidence=body["evidence"])
+            self.dispute_event("dispute.updated", current)
+        return self.reply(current)
 
     def bank_api(self, request, body):
         """v2 bank sandbox: SecurePay Bank's merchant accounts (simulator apps/bank)."""

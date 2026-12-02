@@ -87,6 +87,11 @@ def start(payment_id: str, merchant, body: dict, actor: Actor, request_key: str 
             raise ApiError(409, "payment_not_captured",
                            f"Only a captured payment can be refunded; this one is "
                            f"{payment.status}.")
+        # v2 chargebacks: the cardholder's bank already took the money back.
+        if payment.disputes.exists():
+            raise ApiError(409, "payment_disputed",
+                           "This payment was disputed by the cardholder's bank, which "
+                           "already returned the money. It can't be refunded as well.")
         # SIMULATOR-CONTRACT.md section 3 rule 5: nothing new while an operation is unresolved.
         if payment.operations.filter(status=Operation.Status.UNRESOLVED).exists():
             raise ApiError(409, "operation_in_progress",

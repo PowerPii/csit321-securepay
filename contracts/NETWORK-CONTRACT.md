@@ -1,4 +1,4 @@
-# SecurePay Network contract (v2, Sprints 1 and 2)
+# SecurePay Network contract (v2, Sprints 1 to 3)
 
 v1 had one simulator that "stood in for the card network and issuer" (SIMULATOR-CONTRACT.md
 section 1). In v2 that stand-in is split into the three parties a real card payment crosses,
@@ -29,7 +29,7 @@ and the staff dashboard shows each operation's path (section 8).
 | --- | --- | --- | --- |
 | Acquirer | `simulator` | `acquirer` | The `/sim` API for the gateway. Builds the 0100, sends it to the switch, records the 0110 with its ledger hold, as in v1. The only node with a database. |
 | Switch | `network-switch` | `switch` | Routes an authorisation by the card's first digit: 4 (Visa), 5 or 2 (Mastercard) go to the issuer, anything else is answered `15`. A capture, cancel or refund has no card number and goes to the issuer of the authorisation its DE 90 names; one without a valid DE 90 is answered `15`. |
-| Issuer | `network-issuer` | `issuer` | Holds the cardholder accounts and approves or declines. For the test cards of SIMULATOR-CONTRACT.md section 5 it keeps no state, so every v1 test card behaves the same. Its own virtual cards (section 9) are kept in the simulator database. |
+| Issuer | `network-issuer` | `issuer` | Holds the cardholder accounts and approves or declines. For the test cards of SIMULATOR-CONTRACT.md section 5 it keeps no state, so every v1 test card behaves the same. Its own virtual cards (section 9) are kept in the simulator database. Since v2 chargebacks it also starts messages, through the switch, to the acquirer (section 12). |
 
 All three run the same simulator image. `SIM_ROLE=all` (the default, used by local runs and
 every test) runs the three nodes in one process and they call each other directly.
@@ -258,3 +258,34 @@ On the follow-ups, found through DE 90:
 
 Holds have no expiry in the sandbox: the gateway cancels an authorisation it does not capture
 within 7 days, which releases the hold.
+
+## 12. Chargebacks (v2)
+
+A cardholder can dispute a posted payment of their debit card at SecurePay Bank
+(`docs/v2/CHARGEBACKS.md`). The issuer then starts messages of its own, so the network now
+carries traffic in both directions. As in ISO 8583, the last digit of the MTI says who
+started the message (`0` acquirer, `2` issuer), and the switch routes on it: a `0422` or
+`0622` goes to the acquirer (`SIM_ACQUIRER_URL`, its `net/acquirer` endpoint), a `0620` to
+the issuer like a follow-up. All three point at the authorisation through DE 90 and carry
+the bank's case in DE 48 (two letters, then the 10-character case ID).
+
+| MTI | From, to | DE 48 | Other fields | Meaning |
+| --- | --- | --- | --- | --- |
+| `0422` / `0432` | issuer to acquirer | `CB` + case | DE 4 amount, DE 25 reason code | Chargeback: the bank takes the amount back from the merchant |
+| `0620` / `0630` | acquirer to issuer | `AC` + case | | The merchant accepts: the cardholder keeps the money |
+| `0620` / `0630` | acquirer to issuer | `RP` + case | DE 72 the merchant's evidence (up to 1,000 characters) | Representment: the merchant challenges |
+| `0622` / `0632` | issuer to acquirer | `WN` or `LS` + case | | After a challenge: the merchant won (the money goes back to it) or lost |
+
+DE 25 (message reason code) carries the cardholder's reason as a Visa-style code:
+`1040` fraud (10.4), `1301` not received (13.1), `1303` not as described (13.3).
+
+The acquirer answers a `0422` with `00` (recorded, or the same case again), `25` (no
+approved authorisation with that STAN and RRN: a v1 payment, or another acquirer's), or `05`
+(not captured, already disputed, or more than was captured less refunds). The issuer only
+sends a chargeback once it has the `00`; anything else and the cardholder's dispute is not
+opened. The acquirer refuses a refund of a charged-back authorisation (`declined`,
+`authorisation_disputed`), because the bank already gave the money back.
+
+**Liability shift.** The issuer does not raise a fraud chargeback (`1040`) on a payment that
+was approved with its own 3-D Secure proof in DE 48 (section 10): the cardholder proved it
+was them. Other reasons are still allowed.

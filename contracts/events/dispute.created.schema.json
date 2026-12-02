@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.securepay.local/events/dispute.created.schema.json",
+  "title": "dispute.created",
+  "description": "The cardholder's bank charged the payment back. The amount and the fee left the available balance. v2 chargebacks (docs/v2/CHARGEBACKS.md).",
+  "allOf": [
+    {
+      "$ref": "../schemas/event.schema.json"
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "dispute.created"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "object": {
+              "$ref": "../schemas/dispute.schema.json",
+              "properties": {
+                "status": {
+                  "const": "needs_response"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

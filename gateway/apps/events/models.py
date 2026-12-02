@@ -25,6 +25,10 @@ class EventType(models.TextChoices):
     REFUND_COMPLETED = "refund.completed"
     REFUND_FAILED = "refund.failed"
     REFUND_UNRESOLVED = "refund.unresolved"
+    # v2 chargebacks (docs/v2/CHARGEBACKS.md): the data object is the dispute
+    DISPUTE_CREATED = "dispute.created"
+    DISPUTE_UPDATED = "dispute.updated"
+    DISPUTE_CLOSED = "dispute.closed"
 
 
 class OutboxEvent(models.Model):

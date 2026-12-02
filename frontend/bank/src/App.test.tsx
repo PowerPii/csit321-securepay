@@ -136,3 +136,78 @@ describe("SecurePay Bank", () => {
     vi.useRealTimers();
   });
 });
+
+describe("disputes (v2 chargebacks)", () => {
+  const posted = {
+    reference: "SPB000000002",
+    kind: "card_payment" as const,
+    status: "posted" as const,
+    amount: -4_590,
+    balance_after: 95_410,
+    description: "Demo Shop",
+    created_at: "2026-12-02T08:00:00Z",
+    posted_at: "2026-12-02T08:05:00Z",
+    approved_with_code: true,
+    disputable: true,
+  };
+
+  it("disputes a posted payment, and fraud is not offered after the bank's own code", async () => {
+    fetchMock.mockImplementationOnce(() => reply(200, { ...account, transactions: [posted], messages: [] }));
+    const { container } = render(<App />);
+    await screen.findByText("Hello, Ana");
+    fireEvent.click(screen.getByRole("button", { name: /Dispute the payment to Demo Shop/ }));
+    const fraud = screen.getByLabelText(/I didn't make this payment/) as HTMLInputElement;
+    expect(fraud.disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Dispute payment" }));
+    expect(await screen.findByText("Choose what went wrong.")).toBeTruthy();
+    fireEvent.click(screen.getByLabelText("I paid but never got it"));
+    const dispute = {
+      case_id: "7K2Q9X1MZ4",
+      reference: posted.reference,
+      shop: "Demo Shop",
+      reason: "product_not_received",
+      details: "",
+      amount: 4_590,
+      status: "open",
+      shop_answer: null,
+      created_at: "2026-12-02T09:00:00Z",
+      closed_at: null,
+    };
+    fetchMock.mockImplementationOnce(() =>
+      reply(201, { ...account, transactions: [{ ...posted, disputable: false }], messages: [], disputes: [dispute] }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Dispute payment" }));
+    expect(await screen.findByText(/We gave you the money back/)).toBeTruthy();
+    const [path, init] = fetchMock.mock.calls[1];
+    expect(path).toBe("/api/disputes");
+    expect(JSON.parse(init.body)).toEqual({ reference: posted.reference, reason: "product_not_received", details: "" });
+    const results = await axe.run(container, { rules: { "color-contrast": { enabled: false } } });
+    expect(results.violations.map((v) => v.id)).toEqual([]);
+  });
+
+  it("shows the shop's answer and sends the holder's decision", async () => {
+    const answered = {
+      case_id: "7K2Q9X1MZ4",
+      reference: posted.reference,
+      shop: "Demo Shop",
+      reason: "product_not_received",
+      details: "",
+      amount: 4_590,
+      status: "shop_answered",
+      shop_answer: "Delivered on 3 Dec, signed for by A. Tan.",
+      created_at: "2026-12-02T09:00:00Z",
+      closed_at: null,
+    };
+    fetchMock.mockImplementationOnce(() => reply(200, { ...account, messages: [], disputes: [answered] }));
+    render(<App />);
+    expect(await screen.findByText("Delivered on 3 Dec, signed for by A. Tan.")).toBeTruthy();
+    fetchMock.mockImplementationOnce(() =>
+      reply(200, { ...account, messages: [], disputes: [{ ...answered, status: "resolved_for_you" }] }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Keep my dispute" }));
+    expect(await screen.findByText("Closed: you keep the money.")).toBeTruthy();
+    const [path, init] = fetchMock.mock.calls[1];
+    expect(path).toBe("/api/disputes/7K2Q9X1MZ4/decide");
+    expect(JSON.parse(init.body)).toEqual({ decision: "keep_dispute" });
+  });
+});

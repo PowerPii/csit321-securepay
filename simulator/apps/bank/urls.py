@@ -10,4 +10,6 @@ urlpatterns = [
     path("account", views.account, name="bank-account"),
     path("card/reveal", views.reveal_card, name="bank-card-reveal"),
     path("top-up", views.top_up, name="bank-top-up"),
+    path("disputes", views.open_dispute, name="bank-disputes"),
+    path("disputes/<str:case_id>/decide", views.decide_dispute, name="bank-dispute-decide"),
 ]

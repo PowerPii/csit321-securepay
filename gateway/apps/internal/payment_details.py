@@ -238,6 +238,12 @@ def allowed_actions(staff: StaffAccount, payment: Payment, ops: list[Operation],
     }
 
 
+def dispute_to_dict(dispute) -> dict:
+    from apps.disputes.service import to_dict
+
+    return to_dict(dispute)
+
+
 def payment_detail(staff: StaffAccount, payment: Payment) -> dict:
     data = payment_to_dict(payment)
     ops = list(payment.operations.order_by("created_at", "id"))
@@ -256,6 +262,8 @@ def payment_detail(staff: StaffAccount, payment: Payment) -> dict:
         "three_d_secure": three_d_secure(payment),
         "operations": [operation_to_dict(op) for op in ops],
         "refunds": refund_rows,
+        # v2 chargebacks (docs/v2/CHARGEBACKS.md)
+        "disputes": [dispute_to_dict(d) for d in payment.disputes.select_related("payment")],
         "webhooks": hooks,
         "timeline": timeline(payment, merchant_view=staff.is_operator),
         "correlation_id": payment.public_id,

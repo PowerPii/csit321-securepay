@@ -12,13 +12,33 @@ export type Card = {
 
 export type Transaction = {
   reference: string;
-  kind: "deposit" | "card_payment" | "card_refund" | "payout";
+  kind: "deposit" | "card_payment" | "card_refund" | "payout" | "dispute_credit" | "dispute_reversal";
   status: "pending" | "posted" | "cancelled";
   amount: number;
   balance_after: number | null;
   description: string;
   created_at: string;
   posted_at: string | null;
+  /** v2 chargebacks: approved with the bank's 3-D Secure code (no fraud disputes then). */
+  approved_with_code?: boolean;
+  /** v2 chargebacks: a posted card payment the holder can still dispute. */
+  disputable?: boolean;
+};
+
+export type DisputeReason = "fraudulent" | "product_not_received" | "product_unacceptable";
+
+/** A disputed card payment (v2 chargebacks). */
+export type Dispute = {
+  case_id: string;
+  reference: string;
+  shop: string;
+  reason: DisputeReason;
+  details: string;
+  amount: number;
+  status: "open" | "shop_answered" | "resolved_for_you" | "resolved_for_shop";
+  shop_answer: string | null;
+  created_at: string;
+  closed_at: string | null;
 };
 
 /** A text message the bank "sent" to the account holder: a 3-D Secure code (slice 3). */
@@ -42,6 +62,7 @@ export type Account = {
   card: Card;
   transactions: Transaction[];
   messages: Message[];
+  disputes?: Dispute[];
 };
 
 export class BankError extends Error {
@@ -89,4 +110,8 @@ export const bank = {
   signOut: () => call<void>("POST", "logout"),
   revealCard: (password: string) => call<Card>("POST", "card/reveal", { password }),
   topUp: (amount: number) => call<Account>("POST", "top-up", { amount }),
+  dispute: (reference: string, reason: DisputeReason, details: string) =>
+    call<Account>("POST", "disputes", { reference, reason, details }),
+  decide: (caseId: string, decision: "shop_is_right" | "keep_dispute") =>
+    call<Account>("POST", `disputes/${encodeURIComponent(caseId)}/decide`, { decision }),
 };

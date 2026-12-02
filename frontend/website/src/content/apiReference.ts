@@ -527,7 +527,7 @@ export const EVENT_FIELDS: Field[] = [
   { name: "created_at", type: "timestamp", text: "When the change was committed, not when this attempt was sent." },
   { name: "payment_id", type: "string", text: "The payment it is about, also for refund events." },
   { name: "sequence", type: "integer", text: "The payment's `sequence` at that moment. Ignore an event whose sequence is not higher than the one you stored." },
-  { name: "data.object", type: "object", text: "A full Payment or Refund snapshot." },
+  { name: "data.object", type: "object", text: "A full Payment, Refund or Dispute snapshot." },
 ];
 
 export const EVENTS: { type: string; object: string; when: string }[] = [
@@ -543,6 +543,9 @@ export const EVENTS: { type: string; object: string; when: string }[] = [
   { type: "refund.completed", object: "Refund", when: "Refund confirmed." },
   { type: "refund.failed", object: "Refund", when: "Refund declined, or the bank never got it. The reservation is released." },
   { type: "refund.unresolved", object: "Refund", when: "The bank did not answer the refund. A final event follows." },
+  { type: "dispute.created", object: "Dispute", when: "The shopper's bank charged the payment back. The amount and the dispute fee left your available balance." },
+  { type: "dispute.updated", object: "Dispute", when: "You challenged it; the shopper's bank is deciding." },
+  { type: "dispute.closed", object: "Dispute", when: "Won (the amount came back; the fee did not) or lost." },
 ];
 
 export const WEBHOOK_HEADERS: [string, string][] = [

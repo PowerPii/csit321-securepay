@@ -35,6 +35,12 @@ always add up to the gross. Example, S$120.00: fee S$3.78, reserve S$12.00, net 
 **Completed refund** (in `apps/refunds/service.py`, same transaction as `refund.completed`):
 `merchant_available` + amount, `network_clearing` − amount. The fee is not given back.
 
+**Chargeback** (v2 chargebacks, `apps/disputes/service.py`, same transaction as
+`dispute.created`; [CHARGEBACKS.md](CHARGEBACKS.md)): `merchant_available` + amount + dispute
+fee, `network_clearing` − amount, `fee_revenue` − fee (`DISPUTE_FEE_CENTS`). If the merchant
+wins (`dispute.closed`, won): `network_clearing` + amount, `merchant_available` − amount; the
+fee stays ours. The available balance can go below zero, as at a real processor.
+
 A declined, failed or unresolved capture or refund posts nothing. If posting fails, the whole
 state change rolls back with it; the simulator's answer is then settled later by
 reconciliation, which posts the entry, as for a lost answer.

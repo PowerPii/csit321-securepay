@@ -185,9 +185,10 @@
         "authorisation_not_captured",
         "capture_exceeds_authorised",
         "refund_exceeds_captured",
+        "authorisation_disputed",
         "issuer_unavailable"
       ],
-      "description": "insufficient_funds, card_declined, expired_card and issuer_unavailable come from the issuer's response code (authorise; NETWORK-CONTRACT.md section 6). The rest are the simulator's own checks on capture, cancel and refund; the gateway checks the same rules first, so seeing one means the two records disagree and reconciliation should flag it."
+      "description": "insufficient_funds, card_declined, expired_card and issuer_unavailable come from the issuer's response code (authorise; NETWORK-CONTRACT.md section 6). The rest are the simulator's own checks on capture, cancel and refund (authorisation_disputed, v2: a refund of a payment the bank charged back, docs/v2/CHARGEBACKS.md); the gateway checks the same rules first, so seeing one means the two records disagree and reconciliation should flag it."
     }
   }
 }

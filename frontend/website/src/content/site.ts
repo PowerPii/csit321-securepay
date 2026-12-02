@@ -121,6 +121,9 @@ export const WEBHOOK_EVENTS = [
   "refund.completed",
   "refund.failed",
   "refund.unresolved",
+  "dispute.created",
+  "dispute.updated",
+  "dispute.closed",
 ];
 
 export const TEAM = [

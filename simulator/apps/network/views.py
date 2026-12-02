@@ -35,7 +35,7 @@ def switch(request):
     message = _message(request)
     if message is None:
         return HttpResponse(status=401)
-    return _signed(nodes.switch(message, transport.to_issuer))
+    return _signed(nodes.switch(message, transport.to_issuer, transport.to_acquirer))
 
 
 @csrf_exempt
@@ -45,3 +45,13 @@ def issuer(request):
     if message is None:
         return HttpResponse(status=401)
     return _signed(nodes.issuer(message))
+
+
+@csrf_exempt
+@require_POST
+def acquirer(request):
+    """v2 chargebacks: issuer-originated messages, passed on by the switch."""
+    message = _message(request)
+    if message is None:
+        return HttpResponse(status=401)
+    return _signed(nodes.acquirer(message))

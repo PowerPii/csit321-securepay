@@ -45,6 +45,7 @@ INSTALLED_APPS = [
     "apps.issuing",
     "apps.threeds",
     "apps.bank",
+    "apps.disputes",
 ]
 
 MIDDLEWARE = [
@@ -165,5 +166,7 @@ if SIM_ROLE not in {"all", "acquirer", "switch", "issuer"}:
     raise ValueError("SIM_ROLE must be all, acquirer, switch or issuer")
 SIM_SWITCH_URL = env("SIM_SWITCH_URL", "")
 SIM_ISSUER_URL = env("SIM_ISSUER_URL", "")
+# v2 chargebacks: where the switch sends issuer-originated messages (the acquirer's net/).
+SIM_ACQUIRER_URL = env("SIM_ACQUIRER_URL", "")
 # Per hop. Well under the gateway's 2 s connect / 10 s reply timeouts.
 SIM_NETWORK_TIMEOUT = float(env("SIM_NETWORK_TIMEOUT", "3"))

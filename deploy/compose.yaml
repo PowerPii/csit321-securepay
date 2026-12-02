@@ -166,6 +166,8 @@ services:
       <<: *django-env
       SIM_ROLE: switch
       SIM_ISSUER_URL: http://network-issuer:8001/net/issuer
+      # v2 chargebacks: issuer-originated messages go on to the acquirer (docs/v2/CHARGEBACKS.md)
+      SIM_ACQUIRER_URL: http://simulator:8001/net/acquirer
       DJANGO_ALLOWED_HOSTS: network-switch
     command: ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8001", "--workers", "2", "--timeout", "30"]
     secrets:
@@ -183,6 +185,8 @@ services:
     environment:
       <<: *django-env
       SIM_ROLE: issuer
+      # v2 chargebacks: the bank sends chargebacks and outcomes to the switch
+      SIM_SWITCH_URL: http://network-switch:8001/net/switch
       # v2 issuing: the bank keeps its issued cards in the simulator database
       # (docs/v2/ISSUING.md). The acquirer container runs the migrations.
       POSTGRES_DB: simulator

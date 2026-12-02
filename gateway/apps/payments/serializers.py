@@ -53,7 +53,8 @@ def payment_to_dict(payment: Payment) -> dict:
     refunded, reserved = refund_totals(payment) if payment.captured_amount else (0, 0)
     refundable = (
         payment.captured_amount - refunded - reserved
-        if payment.status == PaymentStatus.CAPTURED else 0
+        # v2 chargebacks: a disputed payment was already returned by the cardholder's bank
+        if payment.status == PaymentStatus.CAPTURED and not payment.disputes.exists() else 0
     )
     card = None
     if payment.card_token:

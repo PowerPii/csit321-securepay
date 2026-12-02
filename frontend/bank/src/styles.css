@@ -128,3 +128,17 @@ tr.cancelled td.num:nth-child(4) { text-decoration: line-through; color: var(--m
   .phone-only { display: inline; }
   td, th { padding: 8px 6px; }
 }
+
+/* v2 chargebacks: disputes and the dispute form */
+.cases { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.case { display: flex; flex-direction: column; gap: 6px; background: var(--soft); border-radius: 14px; padding: 12px 14px; }
+.case.live { background: #FFF6E0; border: 1px solid var(--gold); }
+.answer { margin: 4px 0; padding: 8px 12px; border-left: 3px solid var(--gold); background: #fff; white-space: pre-wrap; overflow-wrap: anywhere; }
+.dispute-form { margin-bottom: 16px; }
+.dispute-form h3 { margin: 0 0 8px; font-size: 1.05rem; }
+.dispute-form fieldset { border: 0; padding: 0; margin: 0; }
+.dispute-form legend { font-weight: 600; margin-bottom: 6px; }
+.choice { display: block; padding: 6px 0; }
+.choice input { margin-right: 8px; }
+.dispute-form textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 8px; border-radius: 8px; border: 1px solid var(--field); }
+td .link.tiny { display: inline-block; margin-top: 4px; font-size: 0.8rem; }

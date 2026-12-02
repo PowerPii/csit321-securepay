@@ -89,5 +89,6 @@ cat <<EOF
 Done: the stack answers on https://gateway.$new, https://shop.$new and https://mail.$new.
 $( [ $keep_old -eq 1 ] && echo "The old names (*.$old) redirect there. Drop them in a few weeks: set OLD_DOMAIN= in deploy/.env, then ${C[*]} up -d" )
 Next (RUNBOOK.md 13a, step 4): bash deploy/demo.sh preflight, then change the uptime
-monitors and Vercel's VITE_GATEWAY_URL / VITE_SHOP_URL to the new names.
+monitors to the new names. The website (www.$new) is rebuilt with the new names already;
+point the DNS records for $new and www.$new here too (RUNBOOK.md section 15).
 EOF

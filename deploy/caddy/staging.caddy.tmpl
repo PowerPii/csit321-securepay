@@ -4,12 +4,13 @@
 # STAGING_DOMAIN is set in deploy/.env; remove STAGING_DOMAIN there (and `up -d caddy`) to
 # drop it.
 #
-# This (production) Caddy holds the certificates for the three staging names and passes each
+# This (production) Caddy holds the certificates for the four staging names (the bare one is
+# the staging website, moved here from Vercel on 2 Dec 2026) and passes each
 # request, unchanged, to the staging Caddy over the private securepay-staging-link network.
 # The staging Caddy then applies exactly production's routes and headers
 # (deploy/caddy/staging-caddyfile.sh). If staging is stopped, these names answer 502 and
 # nothing else is affected.
-gateway.{$STAGING_DOMAIN}, shop.{$STAGING_DOMAIN}, mail.{$STAGING_DOMAIN} {
+{$STAGING_DOMAIN}, gateway.{$STAGING_DOMAIN}, shop.{$STAGING_DOMAIN}, mail.{$STAGING_DOMAIN} {
 	reverse_proxy staging-front:80
 	header {
 		# A test copy: keep it out of search results.

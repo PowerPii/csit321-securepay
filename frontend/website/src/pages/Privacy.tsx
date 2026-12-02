@@ -10,7 +10,7 @@ import { usePageTitle } from "../components/usePageTitle";
    PRIVACY_NOTICE_VERSION (gateway settings + frontend/checkout/src/Privacy.tsx) when the short
    notice on the payment page changes. */
 
-export const PRIVACY_UPDATED = "20 November 2026";
+export const PRIVACY_UPDATED = "2 December 2026";
 
 const contact = (
   <Link component={RouterLink} to="/contact">
@@ -118,9 +118,8 @@ const SECTIONS: LegalSection[] = [
         <LegalTable
           head={["Provider", "What it does", "Where"]}
           rows={[
-            ["Google Cloud", "Runs the server with the gateway, databases, demo shop and emails", "Singapore"],
+            ["Google Cloud", "Runs the server with this website, the gateway, databases, demo shop and emails", "Singapore"],
             ["Resend", "Delivers emails such as receipts and verification codes to real inboxes", "Outside Singapore (Japan region)"],
-            ["Vercel", "Hosts this marketing website and its server logs", "Global network"],
             ["GitHub", "Hosts our public source code repository", "United States"],
           ]}
         />

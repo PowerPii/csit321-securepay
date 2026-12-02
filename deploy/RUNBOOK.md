@@ -3,8 +3,9 @@
 Sprint 9: the whole stack on one Ubuntu server in Fifa's account: a Google Cloud VM (chosen
 16 Nov 2026; it stays there through M6, switching from the free trial to paid billing before
 the trial ends, Fifa's decision of 19 Nov 2026), with Let's Encrypt certificates for its names:
-first free `sslip.io` names, since 19 Nov 2026 the domain `securepaysg.me` (section 13a). The marketing website stays on
-Vercel and does not link here (decided 14 Nov 2026). Share the addresses with the team and
+first free `sslip.io` names, since 19 Nov 2026 the domain `securepaysg.me` (section 13a). The marketing website was on
+Vercel until 2 Dec 2026 and is now served by this same server's Caddy (section 15); it does
+not link here (decided 14 Nov 2026). Share the addresses with the team and
 assessors directly.
 
 **Current server (19 Nov 2026):** Google Cloud project `securepay-demo`, VM `securepay`
@@ -610,7 +611,7 @@ parkingpage.namecheap.com` and the `URL Redirect @` record), then add:
 
 Wait until `dig +short gateway.securepaysg.me` (and `shop.`, `mail.`) prints `35.213.144.96`
 from a laptop; Namecheap usually takes 5 to 30 minutes. The bare `securepaysg.me` and `www`
-are not used (the website stays on Vercel). The mail records come in section 13b.
+were left on Vercel then; since 2 Dec 2026 they point here too (section 15). The mail records come in section 13b.
 
 **2. Code.** Merge the pull request that adds `change-domain.sh`, then on the server
 `bash ~/csit321-secure-pay/deploy/auto-deploy.sh` (while GitHub Actions minutes are used up).
@@ -637,9 +638,8 @@ links already shared (and the old webhook URL of any other merchant) keep workin
 - `bash deploy/demo.sh preflight` on the server: one real payment, receipt in
   `https://mail.securepaysg.me`.
 - UptimeRobot: change the two monitor URLs (section 9a).
-- Vercel project settings > Environment Variables: `VITE_GATEWAY_URL=https://gateway.securepaysg.me`
-  and `VITE_SHOP_URL=https://shop.securepaysg.me`, then redeploy (the code's fallback is the
-  new name already).
+- Nothing for the website: since 2 Dec 2026 it is built into the Caddy image with
+  `VITE_GATEWAY_URL` and `VITE_SHOP_URL` taken from `DOMAIN` (section 15).
 - Claude cloud environment: add `gateway.securepaysg.me`, `shop.securepaysg.me` and
   `mail.securepaysg.me` to the allowed domains, so Claude sessions can test the live server.
 - Tell the team and update shared links and bookmarks. Automatic deploys need nothing: they
@@ -828,9 +828,9 @@ the backup and its weekly restore test (step 9) and the watchdog (section 9a); t
 settings came across in `deploy/.env`, so `bash deploy/watchdog.sh --test-alert` should reach
 the team chat. Change the two uptime monitor URLs to the new domain.
 
-**7. Tidy up:** update the "Current server" line at the top of this file and the website's
-`VITE_GATEWAY_URL` (Vercel project settings; `frontend/website/src/content/site.ts` holds the
-fallback). Delete the move file from the laptop and both servers. Keep the old server stopped
+**7. Tidy up:** update the "Current server" line at the top of this file, and point the DNS
+records for the bare domain and `www` at the new IP too (section 15; the website moves with
+the stack). Delete the move file from the laptop and both servers. Keep the old server stopped
 (`docker compose -f deploy/compose.prod.yaml down`, no `-v`) for a few days as a fallback,
 then delete the old VM and release its static IP so it stops being billed.
 
@@ -848,3 +848,54 @@ done by hand: `deploy/STAGING.md`. The branch model: `BRANCHING.md`.
 Before a demo, stop staging as part of the freeze (section 10a):
 `bash ~/securepay-staging/deploy/staging-deploy.sh --stop`. Staging deploys refuse to run
 while `deploy/freeze.sh` is on.
+
+## 15. The marketing website on this server (from 2 Dec 2026)
+
+The website (`frontend/website`) was on Vercel until 2 Dec 2026, when the Hobby plan's compute
+allowance ran out. It is now built into the Caddy image (`deploy/caddy/Dockerfile`) and served
+by this Caddy at `www.securepaysg.me`; the bare `securepaysg.me` redirects there (308). Staging
+serves its own copy at `staging.securepaysg.me`. Each deploy rebuilds it, so it always matches
+the branch the server runs. The smoke check tests it once DNS points here.
+
+The move, done once (Fifa):
+
+**1. Deploy the code.** Merge the pull request, then on the server:
+
+```bash
+bash ~/csit321-secure-pay/deploy/auto-deploy.sh
+```
+
+Caddy now has the website, but DNS still sends visitors to Vercel; its certificate requests
+for `securepaysg.me` and `www` fail until step 2, which is harmless. Optional, the contact
+form address: add `WEBSITE_CONTACT_EMAIL=...` to `deploy/.env` (the value of
+`VITE_CONTACT_EMAIL` in Vercel, if one was set) before deploying.
+
+**2. DNS (Namecheap).** Domain List > `securepaysg.me` > **Manage** > **Advanced DNS**. Delete
+the records that point at Vercel for `@`, `www` and `staging` (an `A` record such as
+`76.76.21.21` and `CNAME` records such as `cname.vercel-dns.com.`), then add:
+
+| Type | Host | Value | TTL |
+| --- | --- | --- | --- |
+| A Record | `@` | `35.213.144.96` | 5 min |
+| A Record | `www` | `35.213.144.96` | 5 min |
+| A Record | `staging` | `35.213.144.96` | 5 min (only once `dev` has this change and staging is redeployed; until then staging's Caddy has no website) |
+
+Leave every other record (`gateway`, `shop`, `mail`, the `*.staging` ones, and the mail
+records `MX`/`TXT` from section 13b) as it is. Wait until `dig +short www.securepaysg.me`,
+`dig +short securepaysg.me` and `dig +short staging.securepaysg.me` all print `35.213.144.96`.
+
+**3. Certificates now, then check:**
+
+```bash
+cd ~/csit321-secure-pay
+docker compose -f deploy/compose.prod.yaml restart caddy   # asks Let's Encrypt again at once
+bash deploy/smoke-check.sh securepaysg.me                    # "website" lines now run, not skip
+bash ~/securepay-staging/deploy/staging-deploy.sh            # staging's website, once dev has this change
+```
+
+**4. Vercel.** In the website's Vercel project, **Settings > Domains**: remove
+`securepaysg.me`, `www.securepaysg.me` and `staging.securepaysg.me`. Then **Settings > Git >
+Disconnect** (or delete the project), so pushes stop building there.
+
+To go back: put the Vercel DNS records back and re-add the domains in Vercel. Nothing on the
+server needs undoing.

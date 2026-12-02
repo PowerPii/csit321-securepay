@@ -273,6 +273,13 @@ services:
       dockerfile: deploy/caddy/Dockerfile
       labels:
         org.opencontainers.image.revision: "${GIT_REVISION:-unknown}"
+      # The marketing website's links (frontend/website/src/content/site.ts), baked in at
+      # build time: this server's own gateway and shop, so staging's website uses staging.
+      args:
+        VITE_GATEWAY_URL: https://gateway.${DOMAIN}
+        VITE_SHOP_URL: https://shop.${DOMAIN}
+        # Optional: the contact form then opens an email to this address.
+        VITE_CONTACT_EMAIL: ${WEBSITE_CONTACT_EMAIL:-}
     restart: unless-stopped
     logging: *logging
     ports: ["80:80", "443:443", "443:443/udp"]

@@ -36,6 +36,16 @@ const account: Account = {
       posted_at: "2026-12-02T07:00:00Z",
     },
   ],
+  messages: [
+    {
+      three_ds_id: "3ds_x",
+      from: "SecurePay Bank",
+      sent_at: "2026-12-02T08:00:00Z",
+      code: "482913",
+      status: "pending",
+      text: "SecurePay Bank: 482913 is your code to approve S$600.00 at Demo Shop with your card ending 4242.",
+    },
+  ],
 };
 
 function reply(status: number, body?: object) {
@@ -98,6 +108,9 @@ describe("SecurePay Bank", () => {
     expect(screen.getByText("On hold")).toBeTruthy();
     expect(screen.getByText("−S$45.90")).toBeTruthy();
     expect(screen.getByText("•••• •••• •••• 4242")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Messages" })).toBeTruthy();
+    expect(screen.getByLabelText("Code 4 8 2 9 1 3")).toBeTruthy();
+    expect(screen.getByText("Waiting for this code")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Show card details" }));
     fireEvent.change(screen.getByLabelText(/Enter your password/), { target: { value: "correct horse battery" } });
     fetchMock.mockImplementationOnce(() =>

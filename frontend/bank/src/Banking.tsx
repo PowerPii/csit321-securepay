@@ -1,5 +1,5 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
-import { Account, bank, BankError, Card, Transaction } from "./api";
+import { Account, bank, BankError, Card, Message, Transaction } from "./api";
 import { expiry, grouped, sgd, signed, when } from "./format";
 
 const REFRESH_MS = 10_000;
@@ -65,6 +65,8 @@ export default function Banking({ account, onChange, onSignedOut }: Props) {
           {problem}
         </p>
       )}
+
+      <Messages messages={account.messages} />
 
       <section className="balances" aria-label="Balances">
         <div className="box stat main">
@@ -245,5 +247,41 @@ function Statement({ transactions }: { transactions: Transaction[] }) {
         </tbody>
       </table>
     </div>
+  );
+}
+
+const MESSAGE_STATUS: Record<Message["status"], string> = {
+  pending: "Waiting for this code",
+  authenticated: "Code used: payment approved",
+  failed: "Too many wrong codes",
+  expired: "Expired",
+};
+
+/** The bank's text messages, as a phone would show them: 3-D Secure codes for card payments
+ * at a SecurePay checkout. A code still waiting to be used comes first and stands out. */
+function Messages({ messages }: { messages: Message[] }) {
+  if (messages.length === 0) return null;
+  return (
+    <section className="box messages" aria-labelledby="messages-title">
+      <h2 id="messages-title">Messages</h2>
+      <p className="muted tiny">Text messages from SecurePay Bank. There is no real phone in the sandbox, so they arrive here.</p>
+      <ul className="texts">
+        {messages.slice(0, 5).map((m) => (
+          <li key={m.three_ds_id} className={m.status === "pending" ? "text live" : "text"}>
+            <span className="text-head">
+              <strong>{m.from}</strong>
+              <span className="muted tiny">{when(m.sent_at)}</span>
+            </span>
+            <span>{m.text}</span>
+            {m.status === "pending" ? (
+              <span className="code" aria-label={`Code ${m.code.split("").join(" ")}`}>
+                {m.code}
+              </span>
+            ) : null}
+            <span className="muted tiny">{MESSAGE_STATUS[m.status]}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

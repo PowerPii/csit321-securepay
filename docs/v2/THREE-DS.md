@@ -52,8 +52,9 @@ gateway --/sim/authorise + authentication--> acquirer --0100 with DE 48--> switc
   ask the bank, and the authorisation takes it as before. The security code is never sent to
   the ACS.
 - **No phone in the sandbox.** The bank's text message is shown on the bank's screen in the
-  checkout, marked as simulated. The SecurePay Bank sandbox will move it to the bank app's
-  phone inbox.
+  checkout, marked as simulated. For a debit card of an account opened at the SecurePay Bank
+  sandbox (`4571 30`), the text arrives in the bank app's **Messages** instead, and the
+  checkout links there ([BANK.md](BANK.md), slice 3).
 
 ## Demo
 

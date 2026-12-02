@@ -25,9 +25,15 @@ export function BankChallenge({ session, challenge, code, setCode, error, busy, 
         <span className="bank-badge">3-D Secure</span>
       </div>
       <h1 id="bank-title">Confirm this payment</h1>
-      <p className="muted">
-        Your bank wants to check it's you. We sent a 6-digit code by text message to your phone ending {challenge.phone_hint.replace(/[^0-9]/g, "")}.
-      </p>
+      {challenge.delivery === "bank_app" ? (
+        <p className="muted">
+          Your bank wants to check it's you. We sent a 6-digit code to the Messages in your {challenge.bank} app.
+        </p>
+      ) : (
+        <p className="muted">
+          Your bank wants to check it's you. We sent a 6-digit code by text message to your phone ending {challenge.phone_hint.replace(/[^0-9]/g, "")}.
+        </p>
+      )}
       <dl className="bank-facts">
         <div><dt>Merchant</dt><dd>{session.merchant.name}</dd></div>
         <div><dt>Amount</dt><dd>{money(session.amount, session.currency)}</dd></div>
@@ -38,6 +44,11 @@ export function BankChallenge({ session, challenge, code, setCode, error, busy, 
           <p className="tiny muted">Simulated text message (there is no real phone in the sandbox)</p>
           <p>{challenge.bank}: your code to approve {money(session.amount, session.currency)} at {session.merchant.name} is <strong>{challenge.simulated_text_code}</strong>. Never share it.</p>
         </div>
+      )}
+      {challenge.delivery === "bank_app" && challenge.bank_app_url && (
+        <a className="btn bank-app-link" href={challenge.bank_app_url} target="_blank" rel="noopener noreferrer">
+          Open {challenge.bank} (new tab)
+        </a>
       )}
       <Field label="Code from your bank" error={error} id="code">
         <input id="code" inputMode="numeric" autoComplete="one-time-code" placeholder="123456"

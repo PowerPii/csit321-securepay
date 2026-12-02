@@ -13,7 +13,12 @@ The gateway asks the bank to authenticate a risky payment before it authorises i
    right card, the same amount, a CAVV the bank made, and used once. Anything else is 05.
 
 Enrolled: SecurePay Bank's issued cards (4571 20), the 3-D Secure test card
-4000 0000 0000 3220 and the demo range 4000 3220 (SIMULATOR-CONTRACT.md section 5).
+4000 0000 0000 3220 and the demo range 4000 3220 (SIMULATOR-CONTRACT.md section 5), and
+(v2 bank sandbox) the debit cards of personal accounts (4571 30).
+
+Where the text goes (`delivery`): a debit card's account has the bank app, so the code
+arrives in its inbox (bank.<domain>, Messages) and the reply carries no `test_code`. Every
+other enrolled card has no phone at all, so the reply still carries the simulated text.
 """
 import base64
 import hashlib
@@ -25,6 +30,8 @@ from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
+from apps.bank import cards as bank_cards
+from apps.bank.models import BankAccount
 from apps.common.http import ApiError, rfc3339
 from apps.common.ids import new_id
 from apps.common.validation import is_integer
@@ -37,6 +44,7 @@ MERCHANT_ID = re.compile(r"^mer_[0-9A-Za-z]{24}$")
 PAYMENT_ID = re.compile(r"^pay_[0-9A-Za-z]{24}$")
 CARD_NUMBER = re.compile(r"^[0-9]{13,19}$")
 FIELDS = {"payment_id", "merchant_id", "amount", "card"}
+OPTIONAL_FIELDS = {"merchant_name"}  # v2 bank sandbox: named in the bank app's text
 CARD_FIELDS = {"number", "expiry_month", "expiry_year"}
 MAX_ATTEMPTS = 3
 LIFETIME = timedelta(minutes=10)
@@ -45,10 +53,23 @@ DE48_PREFIX = "3DS2"  # DE 48 = "3DS2" + ECI (2) + three_ds_id (28) + CAVV (28)
 BANK = "SecurePay Bank"
 
 
+def bank_account_for(pan: str) -> str:
+    """The personal account whose debit card this is, or "" (v2 bank sandbox)."""
+    digits = digits_only(pan)
+    if not bank_cards.is_debit(digits):
+        return ""
+    account = (BankAccount.objects.filter(card_pan_hash=bank_cards.pan_hash(digits),
+                                          kind=BankAccount.Kind.PERSONAL)
+               .values_list("account_id", flat=True).first())
+    return account or ""
+
+
 def enrolled(pan: str) -> bool:
     digits = digits_only(pan)
     if digits == THREE_DS_CARD or issuing.is_issued(digits):
         return True
+    if bank_cards.is_debit(digits):
+        return bool(bank_account_for(digits))
     return len(digits) == 16 and digits.startswith(THREE_DS_PREFIX) and luhn_ok(digits)
 
 
@@ -88,8 +109,12 @@ def parse(body) -> dict:
         if name not in body:
             raise ApiError(400, "missing_field", f"'{name}' is required.", name)
     for name in body:
-        if name not in FIELDS:
+        if name not in FIELDS | OPTIONAL_FIELDS:
             raise ApiError(400, "invalid_field", f"Unknown field '{name}'.", name)
+    if "merchant_name" in body and (not isinstance(body["merchant_name"], str)
+                                    or not 1 <= len(body["merchant_name"].strip()) <= 40):
+        raise ApiError(400, "invalid_field", "'merchant_name' must be 1 to 40 characters.",
+                       "merchant_name")
     if not PAYMENT_ID.match(str(body["payment_id"])):
         raise ApiError(400, "invalid_field", "'payment_id' is not a payment ID.", "payment_id")
     if not MERCHANT_ID.match(str(body["merchant_id"])):
@@ -124,8 +149,9 @@ def to_dict(auth: Authentication) -> dict:
         "attempts_remaining": max(0, MAX_ATTEMPTS - auth.wrong_attempts),
         "expires_at": rfc3339(auth.expires_at),
         "eci": None, "cavv": None, "test_code": None,
+        "delivery": "bank_app" if auth.bank_account_id else "simulated_text",
     }
-    if status == Authentication.Status.PENDING:
+    if status == Authentication.Status.PENDING and not auth.bank_account_id:
         data["test_code"] = one_time_code(auth.three_ds_id)  # the simulated text message
     elif status == Authentication.Status.AUTHENTICATED:
         data["eci"], data["cavv"] = ECI_AUTHENTICATED, cavv(auth)
@@ -147,7 +173,9 @@ def authenticate(body: dict) -> tuple[dict, bool]:
                     three_ds_id=new_id("3ds"), merchant_id=body["merchant_id"],
                     payment_id=body["payment_id"], pan_hash=hashed,
                     last4=digits_only(card["number"])[-4:], amount=body["amount"],
-                    expires_at=timezone.now() + LIFETIME)
+                    expires_at=timezone.now() + LIFETIME,
+                    bank_account_id=bank_account_for(card["number"]),
+                    merchant_name=" ".join(str(body.get("merchant_name", "")).split())[:40])
             return to_dict(auth), True
         except IntegrityError:
             existing = Authentication.objects.get(payment_id=body["payment_id"])
@@ -217,3 +245,29 @@ def check_proof(fields: dict) -> bool:
         auth.used_at = timezone.now()
         auth.save(update_fields=["used_at"])
     return True
+
+
+# --- the bank app's inbox (v2 bank sandbox, slice 3) ----------------------------------
+
+def text_message(auth: Authentication) -> dict:
+    """The text the bank "sent" for a challenge, as the account's inbox shows it.
+
+    The code is derived again here, never stored. Like a real text it stays in the inbox
+    after the challenge has finished; `status` says whether it can still be used.
+    """
+    amount = f"S${auth.amount / 100:,.2f}"
+    shop = auth.merchant_name or "an online shop"
+    status = "expired" if _expired(auth) else auth.status
+    return {
+        "three_ds_id": auth.three_ds_id, "from": BANK, "sent_at": rfc3339(auth.created_at),
+        "code": one_time_code(auth.three_ds_id), "status": status,
+        "text": (f"{BANK}: {one_time_code(auth.three_ds_id)} is your code to approve "
+                 f"{amount} at {shop} with your card ending {auth.last4}. It expires in "
+                 f"10 minutes. Never share this code, not even with us."),
+    }
+
+
+def inbox(account_id: str, limit: int = 20) -> list[dict]:
+    rows = (Authentication.objects.filter(bank_account_id=account_id)
+            .order_by("-created_at", "-id")[:limit])
+    return [text_message(a) for a in rows]

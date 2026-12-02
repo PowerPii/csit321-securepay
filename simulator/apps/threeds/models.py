@@ -25,6 +25,10 @@ class Authentication(models.Model):
     expires_at = models.DateTimeField()
     authenticated_at = models.DateTimeField(null=True, blank=True)
     used_at = models.DateTimeField(null=True, blank=True)  # the 0100 that carried its CAVV
+    # v2 bank sandbox (docs/v2/BANK.md, slice 3): a card of a personal account gets its text
+    # message in the bank app's inbox, not on the checkout page.
+    bank_account_id = models.CharField(max_length=32, blank=True, default="", db_index=True)
+    merchant_name = models.CharField(max_length=40, blank=True, default="")
 
     def __str__(self):
         return f"{self.three_ds_id} *{self.last4} {self.status}"

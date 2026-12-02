@@ -185,3 +185,47 @@ def test_merchant_name_is_checked_and_does_not_change_the_fingerprint(gw):
     again = gw.post_json("/sim/authorise", body(merchant_name="Shop B"))
     assert again.status_code == 200 and again.json()["operation_id"] == first.json()[
         "operation_id"]
+
+
+# ---- slice 3: 3-D Secure texts arrive in the bank app's inbox ------------------------
+
+def challenge(gw, card, amount=60_000, **extra):
+    return gw.post_json("/sim/3ds/authenticate", {
+        "payment_id": "pay_" + "T" * 24, "merchant_id": "mer_" + "B" * 24, "amount": amount,
+        "card": {"number": card["number"], "expiry_month": card["expiry_month"],
+                 "expiry_year": card["expiry_year"]}, **extra})
+
+
+def test_a_debit_cards_3ds_code_arrives_in_the_bank_app(gw, browser):
+    sign_up(browser)
+    card = card_of(browser)
+    started = challenge(gw, card, merchant_name="Demo Shop").json()
+    assert (started["status"], started["delivery"], started["test_code"]) == (
+        "pending", "bank_app", None)  # nothing for the checkout to show
+    messages = browser.get("/bank/api/account").json()["messages"]
+    assert len(messages) == 1
+    text = messages[0]
+    assert text["status"] == "pending" and text["from"] == "SecurePay Bank"
+    assert text["code"] in text["text"] and "S$600.00 at Demo Shop" in text["text"]
+    assert card["number"][-4:] in text["text"] and card["number"] not in text["text"]
+    done = gw.post_json(f"/sim/3ds/{started['three_ds_id']}/challenge",
+                        {"code": text["code"]}).json()
+    assert done["status"] == "authenticated"
+    assert browser.get("/bank/api/account").json()["messages"][0]["status"] == "authenticated"
+
+
+def test_only_cards_with_an_account_are_enrolled_and_texts_stay_private(gw, browser):
+    unknown = {"number": cards.card_number("acct_" + "Z" * 24), "expiry_month": 12,
+               "expiry_year": 2030}
+    assert challenge(gw, unknown).json()["status"] == "not_enrolled"
+    sign_up(browser)
+    challenge(gw, card_of(browser))
+    other = Client(HTTP_HOST=HOST)
+    sign_up(other, email="ben@example.com")
+    assert other.get("/bank/api/account").json()["messages"] == []
+    other_card = {"number": "4000000000003220", "expiry_month": 12, "expiry_year": 2030}
+    started = gw.post_json("/sim/3ds/authenticate", {
+        "payment_id": "pay_" + "U" * 24, "merchant_id": "mer_" + "B" * 24, "amount": 500,
+        "card": other_card}).json()
+    assert started["delivery"] == "simulated_text" and len(started["test_code"]) == 6
+    assert challenge(gw, card_of(browser), merchant_name="").status_code == 400

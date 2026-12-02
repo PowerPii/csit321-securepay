@@ -60,8 +60,13 @@ export interface IssuerChallenge {
   bank: string;
   card_last4: string;
   phone_hint: string;
+  /** v2 bank sandbox: where the bank's text went. `bank_app`: the card has an account at
+   * SecurePay Bank, so the text is in its online banking inbox (docs/v2/BANK.md). */
+  delivery?: "simulated_text" | "bank_app";
   /** The simulator has no phone, so the bank's text message is shown on the page. */
   simulated_text_code: string | null;
+  /** v2 bank sandbox: the bank's online banking, where the code is (bank_app only). */
+  bank_app_url?: string | null;
 }
 
 export interface CardInput {

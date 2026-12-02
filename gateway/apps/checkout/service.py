@@ -643,8 +643,13 @@ def verification_to_dict(payment: Payment) -> dict | None:
             "issuer_challenge": {
                 "bank": "SecurePay Bank", "card_last4": payment.card_last4,
                 "phone_hint": challenge.three_ds_phone_hint,
-                # No phone in the simulator: the checkout shows the bank's text message.
+                # No phone in the simulator: the checkout shows the bank's text message, unless
+                # the card has an account at the bank (v2 bank sandbox, docs/v2/BANK.md): then
+                # the text arrives in the bank app's inbox and the bank sends no test code.
+                "delivery": "simulated_text" if challenge.three_ds_test_code else "bank_app",
                 "simulated_text_code": challenge.three_ds_test_code or None,
+                "bank_app_url": (settings.BANK_APP_URL or None)
+                if not challenge.three_ds_test_code else None,
             },
         }
     by_passkey = passkey_available(payment)

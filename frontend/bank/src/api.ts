@@ -21,6 +21,16 @@ export type Transaction = {
   posted_at: string | null;
 };
 
+/** A text message the bank "sent" to the account holder: a 3-D Secure code (slice 3). */
+export type Message = {
+  three_ds_id: string;
+  from: string;
+  sent_at: string;
+  code: string;
+  status: "pending" | "authenticated" | "failed" | "expired";
+  text: string;
+};
+
 export type Account = {
   account_id: string;
   name: string;
@@ -31,6 +41,7 @@ export type Account = {
   available: number;
   card: Card;
   transactions: Transaction[];
+  messages: Message[];
 };
 
 export class BankError extends Error {

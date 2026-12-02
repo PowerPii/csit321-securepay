@@ -31,9 +31,11 @@ def test_the_bank_challenges_a_risky_payment_and_its_proof_goes_with_the_authori
     v = data["verification"]
     assert v["method"] == "three_ds" and v["passkey"] is False and v["resend_available_at"] is None
     assert v["issuer_challenge"] == {"bank": "SecurePay Bank", "card_last4": "3220",
-                                     "phone_hint": "•••• 21", "simulated_text_code": "135790"}
+                                     "phone_hint": "•••• 21", "delivery": "simulated_text",
+                                     "simulated_text_code": "135790", "bank_app_url": None}
     assert len(mailoutbox) == 0  # the bank texts the code; we send no email
     sent = fake_sim.requests[0][2]
+    assert sent["merchant_name"] == payment.merchant.name[:40]
     assert paths(fake_sim) == ["/sim/3ds/authenticate"]
     assert sent["amount"] == BIG and "cvc" not in sent["card"]
     assert browser.post(url(payment, "/verify/resend"), {}, format="json").status_code == 409
@@ -105,3 +107,17 @@ def test_the_dashboard_shows_the_banks_challenge(browser, make_payment, fake_sim
     detail = operator.get(f"/internal/payments/{payment.public_id}").json()
     assert detail["three_d_secure"] == {"bank": "SecurePay Bank", "status": "authenticated",
                                         "eci": "05", "wrong_codes": 0}
+
+
+def test_a_bank_account_card_gets_its_code_in_the_bank_app(
+        browser, make_payment, fake_sim, mailoutbox, settings):
+    """v2 bank sandbox (docs/v2/BANK.md, slice 3): no code on the page, a link to the app."""
+    settings.BANK_APP_URL = "https://bank.example.test"
+    payment = make_payment(amount=BIG)
+    data = pay(browser, payment, "4571300000000005").json()
+    challenge = data["verification"]["issuer_challenge"]
+    assert challenge["delivery"] == "bank_app" and challenge["simulated_text_code"] is None
+    assert challenge["bank_app_url"] == "https://bank.example.test"
+    browser.post(url(payment, "/verify"), {"code": "135790"}, format="json")
+    passed = VerificationChallenge.objects.get(payment=payment)
+    assert (passed.three_ds_status, passed.three_ds_eci) == ("authenticated", "05")

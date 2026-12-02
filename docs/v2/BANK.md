@@ -6,9 +6,9 @@ the merchant's bank account. It is built in three slices:
 
 | Slice | What it shows | Status |
 | --- | --- | --- |
-| 1. Merchant business account | Each payout arrives in the merchant's account at SecurePay Bank, with the bank's reference | PR #110 |
-| 2. Shopper online banking | The bank's own site, bank.<domain>: open an account, get sandbox money and a debit card, and watch a payment *on hold* when it is authorised, *posted* when it is captured, and refunds come back | This PR |
-| 3. 3-D Secure texts in the bank app | The 3-D Secure code ([THREE-DS.md](THREE-DS.md)) arrives in the bank app's phone inbox, not only in the checkout | After 2 |
+| 1. Merchant business account | Each payout arrives in the merchant's account at SecurePay Bank, with the bank's reference | Done (#110) |
+| 2. Shopper online banking | The bank's own site, bank.<domain>: open an account, get sandbox money and a debit card, and watch a payment *on hold* when it is authorised, *posted* when it is captured, and refunds come back | Done (#114) |
+| 3. 3-D Secure texts in the bank app | The 3-D Secure code ([THREE-DS.md](THREE-DS.md)) for a bank-account card arrives in the bank app's **Messages**, not on the checkout page | This PR |
 
 ## Slice 1: payouts arrive at the bank
 
@@ -76,6 +76,24 @@ the checkout); `npm run dev` in `frontend/bank` with the simulator on port 8001.
 `bank.staging.securepaysg.me` needs a DNS A record to the server and the production Caddy to
 forward the name (`deploy/caddy/staging.caddy.tmpl`, then `up -d caddy` on production).
 
+## Slice 3: 3-D Secure codes arrive in the bank app
+
+```
+shopper --pays S$600 with a 4571 30 card--> checkout --Verify--> gateway --authenticate--> ACS
+ACS: the card has an account -> "texts" the code to the account's Messages (no test_code)
+checkout: "We sent a code to the Messages in your SecurePay Bank app" + Open SecurePay Bank
+shopper --reads the code at bank.<domain>, types it at the checkout--> authenticated -> 00
+```
+
+| Part | Where | What it does |
+| --- | --- | --- |
+| Enrolment | Simulator `apps/threeds/service.py` | A `4571 30` card is enrolled when an account has it. The challenge remembers the account and the shop's name |
+| Inbox | `personal.overview` `messages`, `threeds.inbox` | The account's latest 20 texts, newest first. The code is derived again when read, never stored. A text stays after use, marked used, failed or expired |
+| ACS reply | `/sim/3ds/authenticate` | `delivery: bank_app` and no `test_code`, so the checkout has nothing to show. Other enrolled cards keep `delivery: simulated_text` |
+| Gateway | `threeds.py`, `service.py` | Sends `merchant_name`. The checkout's `issuer_challenge` gets `delivery` and `bank_app_url` (setting `BANK_APP_URL`, `https://bank.<domain>` in Compose) |
+| Checkout | `BankChallenge.tsx` | Says the code is in the bank app, with an **Open SecurePay Bank** link (new tab) |
+| Bank site | `Banking.tsx` | A **Messages** box at the top: the waiting code large, older texts below |
+
 ## Demo
 
 1. Sign in to the dashboard as the merchant operator and open **Balance**.
@@ -91,3 +109,13 @@ Slice 2, the shopper's side:
    and *Available to spend* is S$954.10, while *Balance* is still S$1,000.00.
 4. Capture the payment in the dashboard: the bank shows it **Posted** and the balance drops.
 5. Refund part of it: a **Card refund** credit appears with the shop's name.
+
+Slice 3, the bank's own 3-D Secure text:
+
+1. With the bank account from slice 2, add items worth more than S$500 at the demo shop and
+   pay with the account's card. Screening asks for a check, and the bank's screen says the
+   code was sent to the SecurePay Bank app.
+2. Click **Open SecurePay Bank**. **Messages** shows the bank's text with the code, the
+   amount and the shop.
+3. Type the code at the checkout. The payment is approved, the bank shows it **On hold**, and
+   the text is marked as used.

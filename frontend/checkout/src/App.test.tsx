@@ -259,6 +259,25 @@ describe("checkout page", () => {
     expect(calls.filter((c) => c.url.endsWith("/verify")).map((c) => c.body)).toEqual([{ code: "135790" }]);
   });
 
+  it("sends a bank-account card's shopper to the bank app for the code (v2 bank sandbox)", async () => {
+    mockFetch({
+      [SID]: () => json(session({
+        status: "verification_required", result: "verification_required", reference: "SP-AAAA-BBBB",
+        card: { brand: "visa", last4: "9501" },
+        verification: { method: "three_ds", passkey: false, code_sent: true, sent_to: null,
+          code_expires_at: new Date(Date.now() + 600_000).toISOString(), attempts_remaining: 3, resend_available_at: null,
+          issuer_challenge: { bank: "SecurePay Bank", card_last4: "9501", phone_hint: "•••• 07", delivery: "bank_app",
+            simulated_text_code: null, bank_app_url: "https://bank.localhost" } },
+      })),
+    });
+    render(<App path={`/pay/${SID}`} />);
+    expect(await screen.findByText(/Messages in your SecurePay Bank app/)).toBeTruthy();
+    expect(screen.queryByRole("note", { name: "Simulated text message" })).toBeNull();
+    const link = screen.getByRole("link", { name: "Open SecurePay Bank (new tab)" });
+    expect(link.getAttribute("href")).toBe("https://bank.localhost");
+    expect(link.getAttribute("rel")).toContain("noopener");
+  });
+
   it("lets a signed-in shopper approve with a passkey instead of the code (v2)", async () => {
     stubPasskeyDevice({ get: assertion });
     const calls = mockFetch({

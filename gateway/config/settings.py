@@ -364,6 +364,10 @@ WORKER_BATCH_SIZE = int(env("WORKER_BATCH_SIZE", "50"))
 WEBHOOK_LEASE_SECONDS = 60
 # Public address of the hosted checkout; the payment's checkout_url is this + "/cs_...".
 CHECKOUT_BASE_URL = env("CHECKOUT_BASE_URL", "https://localhost:8443/pay")
+# v2 bank sandbox (docs/v2/BANK.md): SecurePay Bank's online banking. A 3-D Secure code for
+# one of its debit cards arrives in the app's inbox, and the checkout links there. Empty =
+# no link (the checkout still says where the code went).
+BANK_APP_URL = env("BANK_APP_URL", "").rstrip("/")
 # Public address of the guest status page (screen C9). Receipts link to it with ?ref=SP-...
 # (API-CONTRACT.md section 8: the link only fills in the reference; it is not a credential).
 GUEST_STATUS_URL = env("GUEST_STATUS_URL", "https://localhost:8443/guest/status")

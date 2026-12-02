@@ -271,7 +271,8 @@ class FakeSimulator:
         parts = request.url.path.split("/")[3:]  # after /sim/3ds
         if parts == ["authenticate"]:
             number = body["card"]["number"]
-            if not (number == "4000000000003220" or number.startswith(("40003220", "457120"))):
+            if not (number == "4000000000003220"
+                    or number.startswith(("40003220", "457120", "457130"))):
                 return self.reply({"object": "three_ds", "payment_id": body["payment_id"],
                                    "status": "not_enrolled"})
             existing = next((a for a in self.threeds.values()
@@ -285,7 +286,9 @@ class FakeSimulator:
                 "acs": "SecurePay Bank", "phone_hint": "•••• 21", "last4": number[-4:],
                 "amount": body["amount"], "attempts_remaining": 3,
                 "expires_at": "2099-01-01T00:00:00Z", "eci": None, "cavv": None,
-                "test_code": self.THREE_DS_CODE}
+                "test_code": self.THREE_DS_CODE, "delivery": "simulated_text"}
+            if number.startswith("457130"):  # v2 bank sandbox: the text goes to the bank app
+                auth.update(test_code=None, delivery="bank_app")
             return self.reply(auth, 201)
         auth = self.threeds[parts[0]]
         if parts[1:] == ["challenge"] and auth["status"] == "pending":

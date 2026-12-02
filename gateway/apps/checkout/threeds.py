@@ -55,6 +55,9 @@ def authenticate(payment, card) -> dict:
     data = _call("POST", "/sim/3ds/authenticate", json={
         "payment_id": payment.public_id, "merchant_id": payment.merchant.public_id,
         "amount": payment.settlement_amount,
+        # v2 bank sandbox: the shop named in the bank app's text message
+        **({"merchant_name": name} if (name := " ".join(payment.merchant.name.split())[:40])
+           else {}),
         "card": {"number": card.number, "expiry_month": card.expiry_month,
                  "expiry_year": card.expiry_year}})
     if data.get("payment_id") != payment.public_id:

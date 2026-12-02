@@ -296,7 +296,9 @@ paths:
         `not_enrolled` (200) if the card is not enrolled: the gateway then uses its own check. Otherwise a
         `pending` challenge (201); the same `payment_id` again answers 200 with the same challenge, and with a
         different card or amount 409 `payment_id_conflict`. The simulator has no phone, so a pending challenge
-        carries `test_code`, the text message the bank would send. Signed.
+        carries `test_code`, the text message the bank would send (`delivery` simulated_text). v2 bank sandbox:
+        a debit card of a personal account (4571 30) is enrolled, and its text goes to the bank app's inbox
+        instead (`delivery` bank_app, no `test_code`). Signed.
       requestBody:
         required: true
         content:
@@ -308,6 +310,7 @@ paths:
               properties:
                 payment_id: { type: string, pattern: '^pay_[0-9A-Za-z]{24}$' }
                 merchant_id: { type: string, pattern: '^mer_[0-9A-Za-z]{24}$' }
+                merchant_name: { type: string, minLength: 1, maxLength: 40, description: "v2 bank sandbox. The shop named in the bank app's text message." }
                 amount: { $ref: '#/components/schemas/Amount' }
                 card:
                   type: object
@@ -447,7 +450,7 @@ components:
         application/json:
           schema: { type: object }
     ThreeDS:
-      description: A 3-D Secure authentication, signed (`object` three_ds; `status` not_enrolled, pending, authenticated, failed or expired; `trans_status` Y or N once finished; `eci` and `cavv` once authenticated; `test_code` while pending).
+      description: A 3-D Secure authentication, signed (`object` three_ds; `status` not_enrolled, pending, authenticated, failed or expired; `trans_status` Y or N once finished; `eci` and `cavv` once authenticated; `test_code` while pending, unless `delivery` is bank_app).
       headers:
         Simulator-Signature: { $ref: '#/components/headers/Simulator-Signature' }
       content:

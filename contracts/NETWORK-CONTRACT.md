@@ -215,9 +215,9 @@ signed.
 
 | | |
 | --- | --- |
-| Enrolled | Issued cards (`4571 20`), `4000 0000 0000 3220` and the demo range `4000 3220`. Any other card is `not_enrolled`, and the gateway uses its own email code or passkey |
+| Enrolled | Issued cards (`4571 20`), `4000 0000 0000 3220`, the demo range `4000 3220` and (v2 bank sandbox) debit cards of personal accounts (`4571 30`, section 11). Any other card is `not_enrolled`, and the gateway uses its own email code or passkey |
 | Start | `POST /sim/3ds/authenticate {payment_id, merchant_id, amount, card{number, expiry_month, expiry_year}}`: a `pending` challenge. One per payment; the same payment again gets the same challenge |
-| Code | Six digits, derived from the challenge ID with the bank's key (from `simulator_signing_secret`), so it is never stored. The bank "texts" it; with no phone in the simulator, a pending challenge carries it as `test_code` |
+| Code | Six digits, derived from the challenge ID with the bank's key (from `simulator_signing_secret`), so it is never stored. The bank "texts" it; with no phone in the simulator, a pending challenge carries it as `test_code` (`delivery: simulated_text`). For a debit card of a personal account the text goes to the bank app's inbox instead (`delivery: bank_app`, no `test_code`), and `merchant_name`, if sent, names the shop in it |
 | Answer | `POST /sim/3ds/{three_ds_id}/challenge {code}`: right, `authenticated` (transStatus `Y`), ECI `05` and a CAVV, a keyed MAC of the challenge, the card's hash and the amount (28 base64 characters). Three wrong codes: `failed` (`N`). After 10 minutes: `expired` |
 | Stored | A keyed hash of the card number, the last 4 digits, the amount, the status and the attempts. Never the number or the code |
 

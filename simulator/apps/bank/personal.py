@@ -2,7 +2,8 @@
 
 A shopper opens a personal account on the bank's own site (bank.<domain>). It opens with
 S$1,000 of sandbox money and a Visa debit card (apps/bank/cards.py). Signing in shows the
-balance, what is held for authorised payments, and the statement.
+balance, what is held for authorised payments, the statement, and (slice 3) the inbox of
+text messages the bank "sent" to the account holder: the 3-D Secure codes.
 
 Security, kept close to the gateway's own sign-in:
 - passwords hashed with Argon2 and checked by Django's validators (12+ characters);
@@ -34,6 +35,7 @@ from apps.bank.service import BANK, _account_number, transaction_to_dict
 from apps.common.http import ApiError, rfc3339
 from apps.common.ids import new_id
 from apps.common.validation import is_integer
+from apps.threeds import service as threeds
 
 OPENING_DEPOSIT = 100_000  # S$1,000.00
 TOP_UP_MAX = 100_000  # one sandbox top-up, S$1,000.00
@@ -217,6 +219,8 @@ def overview(account: BankAccount) -> dict:
         "account_number": account.account_number, "currency": "SGD",
         "balance": account.balance, "pending": pending, "available": account.balance - pending,
         "card": card_to_dict(account), "created_at": rfc3339(account.created_at),
+        # slice 3: the bank's 3-D Secure texts, as the app's phone inbox
+        "messages": threeds.inbox(account.account_id),
         "transactions": [{**transaction_to_dict(t), "status": t.status,
                           "posted_at": rfc3339(t.posted_at)}
                          for t in account.transactions.all()[:100]],

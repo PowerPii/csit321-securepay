@@ -63,6 +63,7 @@ services:
       CHECKOUT_BASE_URL: https://gateway.${DOMAIN}/pay
       GUEST_STATUS_URL: https://gateway.${DOMAIN}/guest/status
       DASHBOARD_URL: https://gateway.${DOMAIN}/dashboard  # reset, verification and notice links
+      BANK_APP_URL: https://bank.${DOMAIN}  # v2: the checkout links 3-D Secure texts there
       SIMULATOR_URL: https://simulator.securepay.internal:8443
       SIMULATOR_CA_BUNDLE: *internal-ca
       TRUSTED_PROXY_HOPS: "1"

@@ -47,6 +47,7 @@ services:
       CHECKOUT_BASE_URL: https://gateway.localhost/pay
       GUEST_STATUS_URL: https://gateway.localhost/guest/status  # receipts link here (FR-CHK-15)
       DASHBOARD_URL: https://gateway.localhost/dashboard  # reset, verification and notice links
+      BANK_APP_URL: https://bank.localhost  # v2: the checkout links 3-D Secure texts there
       SIMULATOR_URL: https://simulator.localhost
       SIMULATOR_CA_BUNDLE: &caddy-root /caddy-ca/root.crt
       # Screening: client IP from Caddy's X-Forwarded-For; verification codes to Mailpit

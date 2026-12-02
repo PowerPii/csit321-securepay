@@ -4,7 +4,7 @@ Staging runs the `staging` branch (BRANCHING.md) at:
 
 | Name | What |
 | --- | --- |
-| `https://staging.securepaysg.me` | The marketing website from the `staging` branch (Vercel) |
+| `https://staging.securepaysg.me` | The marketing website from the `staging` branch (staging Caddy; Vercel until 2 Dec 2026) |
 | `https://gateway.staging.securepaysg.me` | Gateway, checkout, dashboard, status data |
 | `https://shop.staging.securepaysg.me` | Demo shop |
 | `https://mail.staging.securepaysg.me` | Staging demo inbox (its own password) |
@@ -75,14 +75,15 @@ sudo growpart /dev/sda 1 && sudo resize2fs /dev/sda1 && df -h /
 
 ### 1. DNS (Namecheap, about 5 minutes to take effect)
 
-Domain List > `securepaysg.me` > **Manage** > **Advanced DNS** > **Add new record**, four times:
+Domain List > `securepaysg.me` > **Manage** > **Advanced DNS** > **Add new record**, four times
+(the `staging` record was a CNAME to Vercel until 2 Dec 2026):
 
 | Type | Host | Value | TTL |
 | --- | --- | --- | --- |
 | A Record | `gateway.staging` | `35.213.144.96` | 5 min |
 | A Record | `shop.staging` | `35.213.144.96` | 5 min |
 | A Record | `mail.staging` | `35.213.144.96` | 5 min |
-| CNAME Record | `staging` | the value Vercel shows in step 6 (for example `cname.vercel-dns.com.`) | 5 min |
+| A Record | `staging` | `35.213.144.96` | 5 min |
 
 Check from a laptop: `dig +short gateway.staging.securepaysg.me` prints `35.213.144.96`.
 
@@ -152,25 +153,13 @@ Staff sign in at `https://gateway.staging.securepaysg.me/dashboard/`; their emai
 `https://mail.staging.securepaysg.me`. Use demo addresses (`@example.com`, `@securepay.sg`)
 for every staging account.
 
-### 6. The website's staging copy (Vercel)
+### 6. The website's staging copy
 
-Vercel already builds a preview of the website for every branch. To give `staging` its own
-address and point it at the staging server, in the website's Vercel project:
-
-1. **Settings > Domains > Add Domain**: `staging.securepaysg.me`. Choose **Connect to an
-   environment: Preview**, and Git branch **`staging`**. Vercel shows the CNAME value for
-   step 1.
-2. **Settings > Environment Variables > Add**:
-   `VITE_GATEWAY_URL` = `https://gateway.staging.securepaysg.me` and
-   `VITE_SHOP_URL` = `https://shop.staging.securepaysg.me`, environment **Preview** only
-   (all preview branches, so `dev` previews use staging too and never production's server).
-   Leave the Production values as they are.
-3. **Settings > Git**: check that **Production Branch** is `main`.
-4. **Deployments**: redeploy the newest `staging` deployment so it picks up the variables.
-
-`dev` then has a preview link on every push (shown on its pull requests and under
-Deployments), and `staging.securepaysg.me` always shows the newest `staging`. Production
-(`www.securepaysg.me`) still deploys from `main` only.
+Since 2 Dec 2026 the staging Caddy serves the website too, built from the same clone, at
+`https://staging.securepaysg.me` (it was a Vercel preview before). Its links point at
+`gateway.` and `shop.staging.securepaysg.me` by themselves: the Caddy image takes them from
+staging's `DOMAIN`. Nothing to set by hand beyond the `staging` A record in step 1; each
+staging deploy rebuilds it.
 
 ### 7. Branch protection
 

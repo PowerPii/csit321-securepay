@@ -94,7 +94,7 @@ bash deploy/demo.sh preflight     # READY
   Certification Authorities. Restart the browser. Remove it after the demo.
 - `*.localhost` names resolve to the laptop on macOS and recent Windows; if not, add
   `127.0.0.1 gateway.localhost shop.localhost mail.localhost simulator.localhost` to the hosts file.
-- The marketing site (scene 1) is on Vercel; offline, show the slide with its screenshot.
+- The marketing site (scene 1) is on the public server (`www.securepaysg.me`); offline, show the slide with its screenshot.
 - Leave the stack running from 30 minutes before; starting it takes about a minute.
 
 ## 5. Fallback 2: the backup video

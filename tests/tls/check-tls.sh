@@ -12,13 +12,13 @@
 #
 # Entry points checked:
 #   gateway., shop., mail.<domain>  Caddy on the Google Cloud VM, ports 443 (TLS) and 80
-#   <domain>, www.<domain>          the marketing website on Vercel
+#   <domain>, www.<domain>          the marketing website (Caddy on the same VM since 2 Dec 2026)
 #   gateway.<domain>:8443           the private simulator hop: must not answer from outside
 #
 # A network that intercepts TLS (a company or ISP filter, an antivirus "web shield") answers with
 # its own certificate and its own HTTP redirects, so the results describe that filter, not our
 # server. The script checks every certificate's issuer against EXPECT_ISSUER (default: the CAs
-# Caddy and Vercel use) and every HTTP redirect's target host; on a mismatch it stops with
+# Caddy uses; Vercel's until 2 Dec 2026) and every HTTP redirect's target host; on a mismatch it stops with
 # INVALID (exit 2) and records nothing as a pass. Use another network (a phone hotspot) then.
 set -u
 D="${1:-securepaysg.me}"

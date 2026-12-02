@@ -74,6 +74,7 @@ urlpatterns = [
     path("balance", ledger.BalanceView.as_view(), name="ledger-balance"),
     path("ledger/entries", ledger.EntryListView.as_view(), name="ledger-entries"),
     path("payouts", ledger.PayoutListView.as_view(), name="payouts"),
+    path("bank-account", ledger.BankAccountView.as_view(), name="bank-account"),
     path("issuing/cards", issuing.CardListView.as_view(), name="issuing-cards"),
     path("issuing/cards/<str:card_id>", issuing.CardDetailView.as_view(), name="issuing-card"),
     path("issuing/cards/<str:card_id>/cancel", issuing.CardCancelView.as_view(),

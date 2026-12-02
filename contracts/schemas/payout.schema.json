@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://contracts.securepay.local/schemas/payout.schema.json",
   "title": "Payout",
-  "description": "Money sent from the merchant's available balance to its bank account (v2 ledger). The transfer is simulated, so a payout is `paid` at once.",
+  "description": "Money sent from the merchant's available balance to its business account at SecurePay Bank (v2 ledger, bank sandbox). `pending` until the bank credits it, then `paid` with the bank's reference (docs/v2/BANK.md).",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -12,6 +12,8 @@
     "amount",
     "currency",
     "status",
+    "bank_reference",
+    "arrived_at",
     "merchant_id",
     "created_at"
   ],
@@ -36,8 +38,26 @@
     },
     "status": {
       "enum": [
+        "pending",
         "paid"
-      ]
+      ],
+      "description": "pending: the balance has moved and the transfer is on its way to the bank (retried until it is credited). paid: SecurePay Bank credited the merchant's account."
+    },
+    "bank_reference": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^SPB[0-9A-Z]{9}$",
+      "description": "The bank's reference for the credit; null while pending, and for payouts made before the bank sandbox."
+    },
+    "arrived_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "description": "When the bank credited it; null while pending, and for payouts made before the bank sandbox."
     },
     "merchant_id": {
       "type": "string",

@@ -193,7 +193,7 @@ export interface paths {
          * Pay out from the available balance to the merchant's bank (v2)
          * @description The gateway locks the merchant's available account, checks the balance and posts the
          *     payout to the ledger in one transaction, so two payouts at once can never take more
-         *     than is available. The transfer is simulated: the payout is `paid` at once.
+         *     than is available. The reply is `pending`; SecurePay Bank then credits the merchant's business account and the payout is `paid` with the bank's `bank_reference` (docs/v2/BANK.md).
          */
         post: operations["createPayout"];
         delete?: never;
@@ -537,7 +537,7 @@ export interface components {
         };
         /**
          * Payout
-         * @description Money sent from the merchant's available balance to its bank account (v2 ledger). The transfer is simulated, so a payout is `paid` at once.
+         * @description Money sent from the merchant's available balance to its business account at SecurePay Bank (v2 ledger, bank sandbox). `pending` until the bank credits it, then `paid` with the bank's reference (docs/v2/BANK.md).
          */
         Payout: {
             id: string;
@@ -548,8 +548,18 @@ export interface components {
             amount: number;
             /** @constant */
             currency: "SGD";
-            /** @enum {unknown} */
-            status: "paid";
+            /**
+             * @description pending: the balance has moved and the transfer is on its way to the bank (retried until it is credited). paid: SecurePay Bank credited the merchant's account.
+             * @enum {unknown}
+             */
+            status: "pending" | "paid";
+            /** @description The bank's reference for the credit; null while pending, and for payouts made before the bank sandbox. */
+            bank_reference: string | null;
+            /**
+             * Format: date-time
+             * @description When the bank credited it; null while pending, and for payouts made before the bank sandbox.
+             */
+            arrived_at: string | null;
             merchant_id: string;
             /** Format: date-time */
             created_at: string;

@@ -26,6 +26,7 @@ const operator = {
   id: "stf_1", email: "aisha@voltco.sg", name: "Aisha Rahman", role: "merchant_operator",
   role_label: "Merchant operator", merchant: { id: "mer_1", name: "Volt & Co.", status: "active" },
 };
+const noBank = { bank: "SecurePay Bank", opened: false, name: null, account_number: null, balance: 0, currency: "SGD", transactions: [] };
 const admin = { id: "stf_9", email: "admin@securepay.sg", name: "Admin", role: "administrator",
   role_label: "Administrator", merchant: null };
 const analyst = { id: "stf_5", email: "an@securepay.sg", name: "Analyst", role: "fraud_analyst",
@@ -70,6 +71,7 @@ describe("Balance", () => {
       "GET /balance": () => json(merchantBalance),
       "GET /ledger/entries": () => json(entries),
       "GET /payouts": () => json(noPayouts),
+      "GET /bank-account": () => json(noBank),
     });
     at("/balance");
     expect(await screen.findByText(/^Test mode\. /)).toBeTruthy();
@@ -91,6 +93,7 @@ describe("Balance", () => {
       "GET /balance": () => json(merchantBalance),
       "GET /ledger/entries": () => json(entries),
       "GET /payouts": () => json(noPayouts),
+      "GET /bank-account": () => json(noBank),
     });
     at("/balance");
     expect(await screen.findByRole("heading", { name: "Balance" })).toBeTruthy();
@@ -116,6 +119,7 @@ describe("Balance", () => {
       "GET /balance": () => json({ ...merchantBalance, available }),
       "GET /ledger/entries": () => json(entries),
       "GET /payouts": () => json(noPayouts),
+      "GET /bank-account": () => json(noBank),
       "POST /payouts": (body) => {
         const amount = (body as { amount: number }).amount;
         available -= amount;
@@ -135,6 +139,30 @@ describe("Balance", () => {
     expect(await screen.findByText("Paid out S$ 50.00 to your bank account.")).toBeTruthy();
     expect(calls.filter((c) => c.method === "POST").map((c) => c.body)).toEqual([{ amount: 5000, mode: "test" }]);
     await waitFor(() => expect(screen.getByText("S$ 54.22")).toBeTruthy());
+  });
+
+  it("shows payouts arriving in the merchant's SecurePay Bank account (v2 bank sandbox)", async () => {
+    mockFetch({
+      "GET /me": () => json(operator),
+      "GET /balance": () => json(merchantBalance),
+      "GET /ledger/entries": () => json(entries),
+      "GET /payouts": () => json({ ...noPayouts, count: 2, data: [
+        { id: "po_2", object: "payout", amount: 3000, currency: "SGD", status: "pending", bank_reference: null,
+          arrived_at: null, merchant_id: "mer_1", created_at: "2026-11-28T05:01:00Z" },
+        { id: "po_1", object: "payout", amount: 5000, currency: "SGD", status: "paid", bank_reference: "SPB00000000A",
+          arrived_at: "2026-11-28T05:00:01Z", merchant_id: "mer_1", created_at: "2026-11-28T05:00:00Z" }] }),
+      "GET /bank-account": () => json({ ...noBank, opened: true, name: "Volt & Co.", account_number: "•••• 4821", balance: 5000,
+        transactions: [{ reference: "SPB00000000A", kind: "payout", transfer_id: "po_1", amount: 5000, balance_after: 5000,
+          livemode: false, description: "SecurePay payout po_1", created_at: "2026-11-28T05:00:01Z" }] }),
+    });
+    at("/balance");
+    const statement = await screen.findByRole("table", { name: "Bank statement" });
+    expect(within(statement).getByText("SPB00000000A")).toBeTruthy();
+    expect(screen.getByText(/Business account •••• 4821/)).toBeTruthy();
+    const payouts = screen.getByRole("table", { name: "Payouts" });
+    expect(within(payouts).getByText("On its way to the bank")).toBeTruthy();
+    expect(within(payouts).getByText("SPB00000000A")).toBeTruthy();
+    await expectAccessible();
   });
 
   it("shows administrators the gateway books without a payout form", async () => {

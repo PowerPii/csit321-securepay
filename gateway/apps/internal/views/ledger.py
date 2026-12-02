@@ -153,3 +153,20 @@ class PayoutListView(StaffAPIView):
                                 request_id=getattr(request, "request_id", ""),
                                 livemode=parse_mode(body.get("mode")))
         return Response(payouts.to_dict(payout), status=status.HTTP_201_CREATED)
+
+
+class BankAccountView(StaffAPIView):
+    """v2 bank sandbox: the merchant's business account at SecurePay Bank, as the bank
+    reports it, so the operator sees each payout arrive (docs/v2/BANK.md)."""
+
+    roles = (Role.MERCHANT_OPERATOR,)
+
+    def get(self, request):
+        from apps.ledger import bank
+        from apps.ledger.payouts import unavailable
+
+        try:
+            data = bank.account(self.staff.merchant)
+        except bank.BankUnavailable:
+            raise unavailable() from None
+        return Response(data)

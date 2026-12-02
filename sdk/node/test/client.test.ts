@@ -133,7 +133,7 @@ test("balance and payouts call the right method and path", async () => {
   assert.equal(calls[1]!.headers["idempotency-key"], "payout-2026-11-27-1");
   assert.equal(balance.available, 10422);
   assert.equal(balance.next_release?.amount, 1200);
-  assert.equal(made.status, "paid");
+  assert.equal(made.status, "pending");
   assert.equal(listed.data[0]!.amount, 5000);
 });
 

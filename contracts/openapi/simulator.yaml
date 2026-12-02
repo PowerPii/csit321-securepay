@@ -354,6 +354,47 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorised' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /sim/bank/transfers:
+    post:
+      operationId: bankTransfer
+      summary: SecurePay Bank credits a merchant payout to its business account (v2 bank sandbox, docs/v2/BANK.md)
+      description: Opens the merchant's business account with its first payout. One credit per `transfer_id` (the gateway's payout ID); the same ID again answers 200 with the first credit, and with another amount 409 `transfer_id_conflict`. Signed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [transfer_id, merchant_id, merchant_name, amount, currency, livemode]
+              properties:
+                transfer_id: { type: string, pattern: '^po_[0-9A-Za-z]{24}$' }
+                merchant_id: { type: string, pattern: '^mer_[0-9A-Za-z]{24}$' }
+                merchant_name: { type: string, minLength: 1, maxLength: 120 }
+                amount: { type: integer, minimum: 1, maximum: 100000000 }
+                currency: { const: SGD }
+                livemode: { type: boolean }
+      responses:
+        '201': { $ref: '#/components/responses/BankCredit' }
+        '200': { $ref: '#/components/responses/BankCredit' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorised' }
+  /sim/bank/accounts/{merchant_id}:
+    get:
+      operationId: getBankAccount
+      summary: The merchant's business account, its balance and latest 50 credits (opened false before the first payout)
+      parameters:
+        - { name: merchant_id, in: path, required: true, schema: { type: string, pattern: '^mer_[0-9A-Za-z]{24}$' } }
+      responses:
+        '200':
+          description: The account (`object` bank_account; the account number shows its last 4 digits only), signed.
+          headers:
+            Simulator-Signature: { $ref: '#/components/headers/Simulator-Signature' }
+          content:
+            application/json:
+              schema: { type: object }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorised' }
 webhooks:
   operationRecorded:
     post:
@@ -398,6 +439,13 @@ components:
       required: true
       schema: { type: string, pattern: '^req_[0-9A-Za-z]{24}$' }
   responses:
+    BankCredit:
+      description: The credit, signed (`object` bank_transaction, `status` credited, `reference` SPB + 9, `balance_after`, `account_number` last 4 digits).
+      headers:
+        Simulator-Signature: { $ref: '#/components/headers/Simulator-Signature' }
+      content:
+        application/json:
+          schema: { type: object }
     ThreeDS:
       description: A 3-D Secure authentication, signed (`object` three_ds; `status` not_enrolled, pending, authenticated, failed or expired; `trans_status` Y or N once finished; `eci` and `cavv` once authenticated; `test_code` while pending).
       headers:

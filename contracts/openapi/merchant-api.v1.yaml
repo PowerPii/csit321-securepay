@@ -306,7 +306,7 @@ paths:
       description: |
         The gateway locks the merchant's available account, checks the balance and posts the
         payout to the ledger in one transaction, so two payouts at once can never take more
-        than is available. The transfer is simulated: the payout is `paid` at once.
+        than is available. The reply is `pending`; SecurePay Bank then credits the merchant's business account and the payout is `paid` with the bank's `bank_reference` (docs/v2/BANK.md).
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:

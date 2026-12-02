@@ -6,6 +6,7 @@ test-control API (SIMULATOR-CONTRACT.md section 8), present only with SIM_TEST_C
 """
 from django.urls import path
 
+from apps.bank import views as bank_views
 from apps.faults import views as fault_views
 from apps.issuing import views as issuing_views
 from apps.operations import views
@@ -25,6 +26,8 @@ urlpatterns = [
     path("3ds/authenticate", threeds_views.authenticate, name="sim-3ds-authenticate"),
     path("3ds/<str:three_ds_id>", threeds_views.detail, name="sim-3ds"),
     path("3ds/<str:three_ds_id>/challenge", threeds_views.challenge, name="sim-3ds-challenge"),
+    path("bank/transfers", bank_views.transfer, name="sim-bank-transfer"),
+    path("bank/accounts/<str:merchant_id>", bank_views.account, name="sim-bank-account"),
     path("faults", fault_views.faults, name="sim-faults"),
     path("faults/<str:fault_id>", fault_views.fault, name="sim-fault"),
 ]

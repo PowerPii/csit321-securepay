@@ -701,7 +701,22 @@ export interface Payout {
   id: string;
   amount: number;
   currency: string;
-  status: "paid";
+  /** v2 bank sandbox: pending until SecurePay Bank credits it (docs/v2/BANK.md). */
+  status: "pending" | "paid";
+  bank_reference?: string | null;
+  arrived_at?: string | null;
   merchant_id: string;
   created_at: string;
+}
+
+/** v2 bank sandbox: the merchant's business account, as SecurePay Bank reports it. */
+export interface BankAccount {
+  bank: string;
+  opened: boolean;
+  name: string | null;
+  account_number: string | null;
+  balance: number;
+  currency: string;
+  transactions: { reference: string; kind: string; transfer_id: string; amount: number; balance_after: number;
+    livemode: boolean; description: string; created_at: string }[];
 }

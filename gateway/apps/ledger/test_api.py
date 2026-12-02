@@ -40,14 +40,20 @@ def test_balance_is_signed_and_matches_the_schema(shop, fake_sim):
     assert data["next_release"]["payment_id"] == payment.public_id
 
 
-def test_payout_create_list_and_read(shop, fake_sim):
+def test_payout_create_list_and_read(shop, fake_sim, django_capture_on_commit_callbacks):
     captured_payment(shop)
-    r = pay_out(shop, 2000)
+    with django_capture_on_commit_callbacks(execute=True):
+        r = pay_out(shop, 2000)
     assert r.status_code == 201, r.content
     payout = r.json()
     schema("payout.schema.json").validate(payout)
     assert signing.verify(r.content, r["SecurePay-Signature"], shop.secret)
-    assert (payout["amount"], payout["status"]) == (2000, "paid")
+    # v2 bank sandbox: on its way to the bank in the reply, then credited (docs/v2/BANK.md)
+    assert (payout["amount"], payout["status"], payout["bank_reference"]) == (2000, "pending",
+                                                                              None)
+    paid = shop.get(f"/v1/payouts/{payout['id']}").json()
+    schema("payout.schema.json").validate(paid)
+    assert paid["status"] == "paid" and paid["bank_reference"].startswith("SPB")
     assert payout["merchant_id"] == shop.merchant.public_id
     assert shop.get("/v1/balance").json()["available"] == SPLIT.net - 2000
 
@@ -56,7 +62,7 @@ def test_payout_create_list_and_read(shop, fake_sim):
     assert listed["object"] == "list" and listed["has_more"] is True
     assert [p["amount"] for p in listed["data"]] == [1000]  # newest first
     assert len(shop.get("/v1/payouts").json()["data"]) == 2
-    assert shop.get(f"/v1/payouts/{payout['id']}").json() == payout
+    assert shop.get(f"/v1/payouts/{payout['id']}").json() == paid
 
 
 def test_payout_is_idempotent(shop, fake_sim):

@@ -27,6 +27,7 @@ class AlertKind(models.TextChoices):
     INTEGRITY_MISMATCH = "integrity_mismatch", "Integrity check found changed records"
     KEY_AGE = "key_age", "Encryption key due for rotation"
     SELF_CHECK_FAILED = "self_check_failed", "Card data self-check failed"
+    PROCESSOR_DISAGREED = "processor_disagreed", "Processor refused a capture or cancel"
 
 
 class SecurityAlert(models.Model):

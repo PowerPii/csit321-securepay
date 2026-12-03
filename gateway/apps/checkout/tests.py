@@ -66,8 +66,35 @@ def test_session_summary_shows_order_but_never_lets_browser_set_it(browser, paym
     assert data["email_required"] is False
     assert data["return_url"].endswith(f"?payment_id={payment.public_id}")
     # Extra fields in the card body cannot change the amount.
-    r = browser.post(url(payment, "/card"), card(amount=1), format="json")
+    r = browser.post(url(payment, "/card"), card(merchant="mer_x"), format="json")
     assert r.status_code == 400 and r.json()["error"]["code"] == "invalid_field"
+
+
+# --- amount check (UC-10, FR-CHK-03) ----------------------------------------------------------
+
+@pytest.mark.parametrize(("field", "value"), [("amount", 1), ("amount", "4590"),
+                                              ("currency", "USD")])
+def test_amount_that_differs_is_rejected_and_logged(browser, payment, field, value):
+    r = browser.post(url(payment, "/card"), card(**{field: value}), format="json")
+    assert r.status_code == 400
+    error = r.json()["error"]
+    assert error["code"] == "amount_mismatch" and error["param"] == field
+    assert "start the payment again" in error["message"]
+    entry = AuditEvent.objects.get(action="checkout.amount_mismatch", target_id=payment.public_id)
+    assert entry.details["stored"] == {"amount": 4590, "currency": "SGD"}
+    payment.refresh_from_db()
+    assert payment.status == "created" and not payment.card_token
+    # The pay step checks it too, and nothing is submitted.
+    r = browser.post(url(payment, "/submit"), {"amount": 1}, format="json")
+    assert r.status_code == 400 and r.json()["error"]["code"] == "amount_mismatch"
+    payment.refresh_from_db()
+    assert payment.status == "created"
+
+
+def test_amount_that_matches_continues_with_stored_amount(browser, payment):
+    r = browser.post(url(payment, "/card"), card(amount=4590, currency="SGD"), format="json")
+    assert r.status_code == 200 and r.json()["amount"] == 4590
+    assert not AuditEvent.objects.filter(action="checkout.amount_mismatch").exists()
 
 
 def test_session_shows_line_items(browser, make_payment):

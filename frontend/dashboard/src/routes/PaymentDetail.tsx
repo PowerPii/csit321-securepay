@@ -7,7 +7,9 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { api, ApiError, post, type PaymentDetail as Detail, type Refund, type TrailEntry } from "../api/client";
+import {
+  api, ApiError, post, type PaymentDetail as Detail, type PaymentList, type Refund, type TrailEntry,
+} from "../api/client";
 import { Badge, ErrorAlert, Row, ScrollBox, Section, SrOnly } from "../components/ui";
 import {
   actionLabel, actorLabel, cardLabel, longDate, money, parseMoney, riskLabel, statusLabel, statusTone, timeOnly, titleCase,
@@ -21,6 +23,17 @@ function usePayment(id: string) {
     // Pending work (unresolved operation, webhook retries) updates by itself.
     refetchInterval: (q) => (q.state.data?.pending_operation || q.state.data?.status === "unresolved" ? 5_000 : 30_000),
   });
+}
+
+/** The payment's row and its time from a Payments list this browser already loaded, if any. */
+function lastKnownRow(client: ReturnType<typeof useQueryClient>, id: string) {
+  let best: { row: PaymentList["data"][number]; at: string } | null = null;
+  for (const [key, list] of client.getQueriesData<PaymentList>({ queryKey: ["payments"] })) {
+    const row = list?.data?.find((r) => r.id === id);
+    const updated = client.getQueryState(key)?.dataUpdatedAt ?? 0;
+    if (row && (!best || updated > Date.parse(best.at))) best = { row, at: new Date(updated).toISOString() };
+  }
+  return best;
 }
 
 function subtitle(p: Detail): string {
@@ -308,13 +321,35 @@ export default function PaymentDetail({ refund = false }: { refund?: boolean }) 
     onSettled: () => client.invalidateQueries({ queryKey: ["payments"] }),
   });
 
-  if (payment.isPending) return <Typography color="text.secondary">Loading…</Typography>;
-  if (payment.isError) {
-    return payment.error instanceof ApiError && payment.error.status === 404
-      ? <Typography>This payment does not exist or belongs to another merchant.</Typography>
-      : <ErrorAlert error={payment.error} />;
+  if (payment.isPending && !payment.isError) return <Typography color="text.secondary">Loading…</Typography>;
+  if (payment.isError && payment.error instanceof ApiError && payment.error.status === 404) {
+    return <Typography>This payment does not exist or belongs to another merchant.</Typography>;
   }
-  const p = payment.data;
+  if (!payment.data) {
+    // UC-29 / UC-55: the detail never loaded. Show the last known status from the Payments
+    // list, if this browser has it, with its time; nothing can be done from here.
+    const known = lastKnownRow(client, paymentId);
+    return (
+      <>
+        <ErrorAlert error={payment.error} />
+        {known && (
+          <Alert severity="warning" sx={{ mb: 2 }}>
+            Last known status: <strong>{statusLabel(known.row.status, known.row.amount, known.row.refunded_amount)}</strong>{" "}
+            for {money(known.row.amount)} (payment {known.row.reference}), last updated {longDate(known.at)}.
+            Capture, cancel and refund are not available until the payment loads.
+          </Alert>
+        )}
+        <Button variant="outlined" onClick={() => payment.refetch()}>Try again</Button>
+      </>
+    );
+  }
+  // A refresh failed after the payment loaded: keep showing what we had, say when it was last
+  // updated, and accept no capture, cancel or refund from a status that may be out of date.
+  const stale = payment.isError;
+  const loaded = payment.data;
+  const p: Detail = stale
+    ? { ...loaded, actions: { ...loaded.actions, capture: false, cancel: false, refund: false, recheck: false } }
+    : loaded;
   const label = statusLabel(p.status, p.captured_amount, p.refunded_amount);
 
   return (
@@ -345,6 +380,14 @@ export default function PaymentDetail({ refund = false }: { refund?: boolean }) 
           )}
         </Stack>
       </Stack>
+      {stale && (
+        <Alert severity="warning" sx={{ mb: 2 }}
+          action={<Button color="inherit" size="small" onClick={() => payment.refetch()}>Try again</Button>}>
+          We couldn't load the latest status. This is the last known status, last updated{" "}
+          {longDate(new Date(payment.dataUpdatedAt).toISOString())}. Capture, cancel and refund are not available
+          until it loads again.
+        </Alert>
+      )}
       <ErrorAlert error={settle.error} />
       {settle.data && settle.data.pending_operation && (
         <Alert severity="warning" sx={{ mb: 2 }}>
@@ -385,7 +428,7 @@ export default function PaymentDetail({ refund = false }: { refund?: boolean }) 
           )}
         </Stack>
       </Box>
-      {p.actions.refund || refund ? (
+      {(p.actions.refund || refund) && !stale ? (
         <RefundDialog key={String(refund)} p={p} open={refund} onClose={() => navigate(`/payments/${p.id}`)} />
       ) : null}
     </>

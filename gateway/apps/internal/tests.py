@@ -99,6 +99,19 @@ def test_list_filters(operator, shop, fake_sim):
     assert get("from=2000-01-01&to=2000-01-02") == []
     assert operator.get("/internal/payments?status=nope").status_code == 400
     assert operator.get("/internal/payments?from=13/11/2026").status_code == 400
+    # UC-29: "Not authorised" = blocked, declined or unresolved, in one filter.
+    assert get("status=blocked,declined,unresolved") == [declined.public_id]
+    # UC-20: a 'from' after 'to' is refused with a message, not searched (D6 and D12 too).
+    r = operator.get("/internal/payments?from=2026-11-10&to=2026-11-01")
+    assert r.status_code == 400 and r.json()["error"]["code"] == "invalid_period"
+    assert "valid date range" in r.json()["error"]["message"]
+    assert get("from=2026-11-01&to=2026-11-01") == []  # one day is a valid range
+
+
+def test_reversed_dates_are_refused_on_audit_and_reviews(admin, analyst):
+    for client, path in ((admin, "/internal/audit"), (analyst, "/internal/reviews")):
+        r = client.get(f"{path}?from=2026-11-10&to=2026-11-01")
+        assert r.status_code == 400 and r.json()["error"]["code"] == "invalid_period", path
 
 
 def test_detail_has_decision_record_timeline_and_webhooks(operator, shop, fake_sim):

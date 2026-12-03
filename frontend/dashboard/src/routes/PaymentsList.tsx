@@ -1,7 +1,7 @@
 // D3 Payments: tiles, filters (date, status, risk decision, search), table, paging.
 // Merchant operators see their merchant; analysts and administrators see every merchant.
 import {
-  Box, MenuItem, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField,
+  Alert, Box, MenuItem, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField,
   Typography,
 } from "@mui/material";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
@@ -12,6 +12,10 @@ import { useMode } from "../mode";
 import { Pagination } from "../components/Pagination";
 import { Badge, ErrorAlert, PageHeader, Tile } from "../components/ui";
 import { cardLabel, money, riskLabel, shortDate, STATUS_LABELS, statusLabel, statusTone } from "../format";
+
+// UC-29 / FR-MER-07: one choice for every payment that was not authorised. The gateway
+// accepts a comma-separated status list.
+export const NOT_AUTHORISED = "blocked,declined,unresolved";
 
 const FILTERS = ["status", "decision", "from", "to", "q", "merchant", "attention", "page"] as const;
 
@@ -24,6 +28,8 @@ export default function PaymentsList() {
   const page = Number(filters.page || 1);
   const allMerchants = staff.merchant === null;
   const isAdmin = staff.role === "administrator";
+  // UC-20: an invalid date range is not searched; the operator is asked to correct it.
+  const badRange = !!filters.from && !!filters.to && filters.from > filters.to;
 
   // A search finds a payment in either mode (a receipt doesn't say which); otherwise the list
   // shows the mode chosen in the sidebar.
@@ -34,6 +40,7 @@ export default function PaymentsList() {
     queryFn: () => api<PaymentList>(`/payments${query({ ...filters, mode, page_size: 20 })}`),
     placeholderData: keepPreviousData,
     refetchInterval: 15_000,
+    enabled: !badRange,
   });
   const merchants = useQuery({
     queryKey: ["merchants"],
@@ -49,7 +56,7 @@ export default function PaymentsList() {
     setParams(next);
   };
 
-  const data = list.data;
+  const data = badRange ? undefined : list.data;
   const summary = data?.summary;
   const first = data && data.count ? (data.page - 1) * data.page_size + 1 : 0;
   const last = data ? Math.min(data.count, data.page * data.page_size) : 0;
@@ -84,11 +91,13 @@ export default function PaymentsList() {
       <Box sx={{ display: "grid", gap: 2, mb: 2,
         gridTemplateColumns: { xs: "1fr 1fr", md: isAdmin ? "repeat(6, 1fr)" : "repeat(5, 1fr)" } }}>
         <TextField label="From" type="date" value={filters.from} onChange={(e) => set("from", e.target.value)}
-          InputLabelProps={{ shrink: true }} />
+          InputLabelProps={{ shrink: true }} error={badRange}
+          helperText={badRange ? "From must be on or before To. Correct the dates to search." : undefined} />
         <TextField label="To" type="date" value={filters.to} onChange={(e) => set("to", e.target.value)}
-          InputLabelProps={{ shrink: true }} />
+          InputLabelProps={{ shrink: true }} error={badRange} />
         <TextField select label="Status" value={filters.status} onChange={(e) => set("status", e.target.value)}>
           <MenuItem value="">All statuses</MenuItem>
+          <MenuItem value={NOT_AUTHORISED}>Not authorised (blocked, declined, unresolved)</MenuItem>
           {Object.entries(STATUS_LABELS).map(([value, label]) => (
             <MenuItem key={value} value={value}>{label}</MenuItem>
           ))}
@@ -113,6 +122,7 @@ export default function PaymentsList() {
           onBlur={(e) => { if (e.target.value.trim() !== filters.q) set("q", e.target.value.trim()); }} />
       </Box>
 
+      {badRange && <Alert severity="warning" sx={{ mb: 2 }}>The From date is after the To date. Correct the date range to see payments.</Alert>}
       <ErrorAlert error={list.error} />
       <TableContainer component={Paper} sx={{ borderRadius: 2 }}>
         <Table size="medium" aria-label="Payments">
@@ -171,7 +181,7 @@ export default function PaymentsList() {
       </TableContainer>
       <Stack direction="row" alignItems="center" justifyContent="space-between" mt={2}>
         <Typography variant="body2" color="text.secondary">
-          {data ? `Showing ${first}–${last} of ${data.count}` : "Loading…"}
+          {data ? `Showing ${first}–${last} of ${data.count}` : badRange ? "" : "Loading…"}
         </Typography>
         <Pagination page={page} data={data} onChange={(next) => set("page", String(next))} mt={0} />
       </Stack>

@@ -78,16 +78,24 @@ export interface CardInput {
   privacy_consent: true; // FR-ACC-12: the gateway refuses the card without it
 }
 
+// UC-10 / FR-CHK-03: the amount and currency this page showed. The gateway compares them
+// with the payment the merchant created and refuses (amount_mismatch) if they differ; it
+// always charges the stored amount, never this one.
+export interface ShownAmount {
+  amount: number;
+  currency: string;
+}
+
 const request = jsonClient("/checkout");
 const call = (path: string, init?: RequestInit) => request<Session>(path, init);
 
 export const getSession = (sessionId: string) => call(encodeURIComponent(sessionId));
 
-export const addCard = (sessionId: string, card: CardInput) =>
+export const addCard = (sessionId: string, card: CardInput & ShownAmount) =>
   call(`${encodeURIComponent(sessionId)}/card`, { method: "POST", body: JSON.stringify(card) });
 
-export const submit = (sessionId: string) =>
-  call(`${encodeURIComponent(sessionId)}/submit`, { method: "POST", body: "{}" });
+export const submit = (sessionId: string, shown: ShownAmount) =>
+  call(`${encodeURIComponent(sessionId)}/submit`, { method: "POST", body: JSON.stringify(shown) });
 
 export const verify = (sessionId: string, code: string) =>
   call(`${encodeURIComponent(sessionId)}/verify`, { method: "POST", body: JSON.stringify({ code }) });

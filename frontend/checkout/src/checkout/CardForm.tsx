@@ -61,6 +61,7 @@ export function CardForm({
     const exp = parseExpiry(expiry)!;
     setBusy(true);
     let current = session;
+    const shown = { amount: session.amount, currency: session.currency };
     try {
       current = await addCard(sessionId, {
         number: digitsOnly(number),
@@ -68,6 +69,7 @@ export function CardForm({
         expiry_year: exp.year,
         cvc,
         privacy_consent: true,
+        ...shown,
         ...(session.email_required ? { email } : {}),
       });
     } catch (err) {
@@ -76,7 +78,8 @@ export function CardForm({
         getSession(sessionId).then((s) => onUpdate(s)).catch(() => undefined);
         return;
       }
-      const field = { expiry_month: "expiry", expiry_year: "expiry" }[e.param ?? ""] ?? e.param ?? "form";
+      const field = { expiry_month: "expiry", expiry_year: "expiry", amount: "form", currency: "form" }[e.param ?? ""]
+        ?? e.param ?? "form";
       setErrors({ [field]: e.message });
       setBusy(false);
       return;
@@ -84,7 +87,7 @@ export function CardForm({
     // The card is in the vault; from here the form is replaced by "Checking your payment".
     onUpdate(current, true);
     try {
-      onUpdate(await submit(sessionId));
+      onUpdate(await submit(sessionId, shown));
     } catch (err) {
       const e = err instanceof ApiError ? err : new ApiError(0, "unknown_error", "Something went wrong.");
       // Reload: the payment may have gone ahead even if this reply was lost. If we can't tell,

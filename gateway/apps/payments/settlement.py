@@ -204,6 +204,7 @@ def apply_settlement_answer(operation_id: int, answer: Answer, request_id: str =
                     logger.error("Simulator declined %s %s (%s): records disagree", kind,
                                  operation.public_id, record.get("decline_reason"))
                 action = f"payment.{kind}_rejected_by_processor"
+                _alert_disagreement(payment, operation, record.get("decline_reason"))
             else:  # no_record (status query only): retired; the merchant may try again
                 operation.status = Operation.Status.NOT_PROCESSED
                 action = f"payment.{kind}_not_processed"
@@ -218,6 +219,22 @@ def apply_settlement_answer(operation_id: int, answer: Answer, request_id: str =
               details={"operation_id": operation.public_id, "amount": operation.amount,
                        **details})
         return payment
+
+
+def _alert_disagreement(payment: Payment, operation: Operation, reason) -> None:
+    """UC-24: the simulator refused a capture or cancel the gateway allowed. The payment stays
+    as it was; administrators get a security alert (grouped, emailed once), as the
+    operator's message says."""
+    from apps.security.alerts import raise_alert
+    from apps.security.models import AlertKind, Severity
+
+    raise_alert(AlertKind.PROCESSOR_DISAGREED, severity=Severity.MEDIUM, source="processor",
+                merchant_id=payment.merchant.public_id,
+                summary=(f"The processor refused a {operation.type} of {payment.public_id} "
+                         f"that the gateway allowed ({reason or 'no reason given'}). The "
+                         "payment is unchanged; check it before the operator tries again."),
+                details={"payment_id": payment.public_id, "operation_id": operation.public_id,
+                         "type": operation.type, "decline_reason": reason})
 
 
 def settle(operation: Operation, created: bool, request_id: str = "") -> tuple[Payment, Operation]:

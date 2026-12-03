@@ -140,6 +140,8 @@ describe("Webhook log", () => {
         summary: { awaiting_capture: 0, unresolved: 0, blocked_today: 0 } }),
     });
     at("/webhooks");
-    await waitFor(() => expect(window.location.pathname.endsWith("/payments")).toBe(true));
+    // UC-34 / UC-41: an "Access denied" message, not a silent move to another page.
+    expect(await screen.findByText("Access denied")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Go to Payments" })).toBeTruthy();
   });
 });

@@ -89,7 +89,8 @@ describe("red team", () => {
         summary: { awaiting_capture: 0, unresolved: 0, blocked_today: 0, refunded_this_month: 0, escalated: null } }),
     });
     at("/red-team");
-    await waitFor(() => expect(window.location.pathname).toMatch(/\/payments$/));
+    // UC-34 / UC-41: an "Access denied" message, not a silent move to another page.
+    expect(await screen.findByText("Access denied")).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Red team" })).toBeNull();
   });
 

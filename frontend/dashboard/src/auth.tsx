@@ -1,9 +1,9 @@
 // The signed-in staff member. The backend decides what each role may do; this only hides
-// pages a role cannot use and sends signed-out visitors to D1.
-import { CircularProgress, Stack } from "@mui/material";
+// pages a role cannot use (with an "Access denied" message) and sends signed-out visitors to D1.
+import { Button, CircularProgress, Stack, Typography } from "@mui/material";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, useContext, type ReactNode } from "react";
-import { Navigate, useLocation } from "react-router-dom";
+import { Link, Navigate, useLocation } from "react-router-dom";
 import { api, ApiError, type Role, type Staff } from "./api/client";
 
 const StaffContext = createContext<Staff | null>(null);
@@ -70,6 +70,18 @@ export const CAN: Record<string, Role[]> = {
 
 export function RoleGate({ page, children }: { page: keyof typeof CAN; children: ReactNode }) {
   const staff = useStaff();
-  if (!CAN[page].includes(staff.role)) return <Navigate to="/payments" replace />;
+  // UC-34 / UC-41: say that access is denied rather than moving the person elsewhere without
+  // a word. The gateway refuses (403) and logs any API call from a role without the right.
+  if (!CAN[page].includes(staff.role)) {
+    return (
+      <Stack gap={2} alignItems="flex-start" role="alert">
+        <Typography variant="h5" component="h1">Access denied</Typography>
+        <Typography color="text.secondary">
+          Your role cannot use this page. Ask an administrator if you need access.
+        </Typography>
+        <Button component={Link} to="/payments" variant="outlined">Go to Payments</Button>
+      </Stack>
+    );
+  }
   return <>{children}</>;
 }

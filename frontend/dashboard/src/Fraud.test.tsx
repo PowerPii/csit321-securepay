@@ -85,7 +85,9 @@ describe("fraud alerts and reports", () => {
         summary: { awaiting_capture: 0, unresolved: 0, blocked_today: 0, refunded_this_month: 0, escalated: null } }),
     });
     at("/alerts");
-    await waitFor(() => expect(window.location.pathname).toMatch(/\/payments$/));
+    // UC-34 / UC-41: an "Access denied" message, not a silent move to another page.
+    expect(await screen.findByText("Access denied")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Go to Payments" })).toBeTruthy();
     expect(screen.queryByText("Fraud alerts")).toBeNull();
     expect(screen.queryByText("Fraud reports")).toBeNull();
   });

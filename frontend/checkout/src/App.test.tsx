@@ -122,7 +122,27 @@ describe("checkout page", () => {
     expect(await screen.findByText("Payment successful")).toBeTruthy();
     expect(screen.getByText("SP-7Q2K-91XD")).toBeTruthy();
     const cardCall = calls.find((c) => c.url.endsWith("/card"))!;
-    expect(cardCall.body).toEqual({ number: "4242424242424242", expiry_month: 12, expiry_year: 2030, cvc: "123", privacy_consent: true });
+    expect(cardCall.body).toEqual({ number: "4242424242424242", expiry_month: 12, expiry_year: 2030, cvc: "123", privacy_consent: true,
+      amount: 8990, currency: "SGD" });
+    // UC-10: the pay step also sends the amount shown, for the gateway to compare.
+    expect(calls.find((c) => c.url.endsWith("/submit"))!.body).toEqual({ amount: 8990, currency: "SGD" });
+  });
+
+  it("shows the gateway's error when the amount no longer matches (UC-10)", async () => {
+    const calls = mockFetch({
+      "/card": () => json({ error: { code: "amount_mismatch", param: "amount",
+        message: "The amount on this page no longer matches the order. Nothing was charged. Return to the shop and start the payment again." } }, 400),
+      [SID]: () => json(session()),
+    });
+    render(<App path={`/pay/${SID}`} />);
+    fireEvent.change(await screen.findByLabelText("Card number"), { target: { value: "4242 4242 4242 4242" } });
+    fireEvent.change(screen.getByLabelText("Expiry"), { target: { value: "1230" } });
+    fireEvent.change(screen.getByLabelText("CVV"), { target: { value: "123" } });
+    fireEvent.change(screen.getByLabelText("Name on card"), { target: { value: "Tan Wei Ming" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: /I agree that SecurePay uses my details/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Pay S$ 89.90" }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/no longer matches the order/);
+    expect(calls.filter((c) => c.url.endsWith("/submit"))).toHaveLength(0);
   });
 
   it("never reads a lost pay reply as a failure to try again", async () => {

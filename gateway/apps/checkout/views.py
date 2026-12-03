@@ -7,7 +7,7 @@ from rest_framework.response import Response
 
 from apps.checkout import service
 from apps.common.clientip import client_ip
-from apps.common.views import PublicJSONView
+from apps.common.views import PublicJSONView, body_or_empty
 from apps.customers.service import COOKIE as CUSTOMER_COOKIE
 
 
@@ -32,10 +32,12 @@ class CardView(CheckoutView):
 
 
 class SubmitView(CheckoutView):
-    """POST {}: pay. Answers with the result once the simulator answered or timed out."""
+    """POST {} (or {amount, currency} as shown, checked against the stored payment): pay.
+    Answers with the result once the simulator answered or timed out."""
 
     def post(self, request, session_id):
         payment = service.load(session_id)
+        service.check_amount(payment, body_or_empty(request), request.request_id)
         payment = service.submit(payment, request.request_id, ip=client_ip(request),
                                  customer_token=request.COOKIES.get(CUSTOMER_COOKIE))
         return Response(service.to_dict(payment))

@@ -153,6 +153,10 @@ def test_processor_disagreement_is_409_and_payment_unchanged(shop, authorised, f
     authorised.refresh_from_db()
     assert authorised.status == "authorised"
     assert Operation.objects.get(type="capture").status == "failed"
+    # UC-24: administrators are alerted (a real security alert, not only a log line).
+    from apps.security.models import SecurityAlert
+    alert = SecurityAlert.objects.get(kind="processor_disagreed")
+    assert alert.details["payment_id"] == authorised.public_id and alert.status == "open"
 
 
 def test_capture_after_seven_days_is_refused(shop, authorised):

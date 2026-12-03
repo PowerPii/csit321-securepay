@@ -34,7 +34,8 @@ from apps.risk.screening import screen_payment
 from apps.vault import service as vault
 
 SESSION_ID = re.compile(r"^cs_[0-9A-Za-z]{24}$")
-CARD_FIELDS = {"number", "expiry_month", "expiry_year", "cvc", "email", "privacy_consent"}
+CARD_FIELDS = {"number", "expiry_month", "expiry_year", "cvc", "email", "privacy_consent",
+               "amount", "currency"}
 
 # What the customer is told (C5 to C7). Never a fraud reason (FR-MER-07 is for staff only);
 # a block for "screening unavailable" is shown as "unavailable" so the customer retries.
@@ -168,6 +169,21 @@ def _clean_email(value) -> str:
     return value
 
 
+def check_amount(payment: Payment, body: dict, request_id: str) -> None:
+    """UC-10 / FR-CHK-03: the browser may send the amount and currency it showed; the
+    payment always goes ahead with the amount the merchant recorded. A request whose amount
+    or currency differs from the stored one is rejected and logged, and nothing is sent."""
+    sent = {k: body[k] for k in ("amount", "currency") if k in body}
+    stored = {"amount": payment.amount, "currency": payment.currency}
+    if all(sent[k] == stored[k] for k in sent):
+        return
+    audit("checkout.amount_mismatch", **_actor(payment), request_id=request_id,
+          details={"sent": {k: str(v)[:16] for k, v in sent.items()}, "stored": stored})
+    raise invalid("amount_mismatch", "The amount on this page no longer matches the order. "
+                  "Nothing was charged. Return to the shop and start the payment again.",
+                  param=next(k for k in sent if sent[k] != stored[k]))
+
+
 def attach_card(payment: Payment, body: dict, request_id: str) -> Payment:
     """Card entry (C3): vault the card, keep only token, brand, last four and fingerprint."""
     if payment.status != PaymentStatus.CREATED:
@@ -175,6 +191,7 @@ def attach_card(payment: Payment, body: dict, request_id: str) -> Payment:
     for name in body:
         if name not in CARD_FIELDS:
             raise invalid("invalid_field", f"Unknown field '{name}'.", param=name)
+    check_amount(payment, body, request_id)
     # FR-ACC-12: the page shows the privacy notice; nothing is collected without consent.
     if body.get("privacy_consent") is not True:
         raise invalid("privacy_consent_required", "Agree to the privacy notice to pay.",

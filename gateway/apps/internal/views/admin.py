@@ -9,7 +9,6 @@ API key and a fresh signing secret and returns both once, as before. Rejecting g
 and tells a self-registered merchant (FR-ADM-01). Only the key's digest and the encrypted
 secret are kept.
 """
-from datetime import datetime, time, timedelta
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
@@ -26,7 +25,7 @@ from apps.common.errors import ApiError, invalid, not_found
 from apps.common.timefmt import rfc3339
 from apps.common.views import body_or_empty
 from apps.internal.access import ADMIN, StaffAPIView
-from apps.internal.query_params import bounded_int, local_zone, parse_date
+from apps.internal.query_params import bounded_int, date_range
 from apps.merchants.models import ApiKey, Merchant
 
 
@@ -230,13 +229,11 @@ class AuditListView(StaffAPIView):
             events = events.filter(target_id=params["target"][:32])
         if params.get("merchant"):
             events = events.filter(merchant_id=params["merchant"][:32])
-        zone = local_zone()
-        if params.get("from"):
-            events = events.filter(occurred_at__gte=datetime.combine(
-                parse_date(params["from"], "from"), time.min, zone))
-        if params.get("to"):
-            events = events.filter(occurred_at__lt=datetime.combine(
-                parse_date(params["to"], "to") + timedelta(days=1), time.min, zone))
+        start, end = date_range(params)
+        if start:
+            events = events.filter(occurred_at__gte=start)
+        if end:
+            events = events.filter(occurred_at__lt=end)
         page = bounded_int(params.get("page"), "page", 1, 1, 100_000)
         size = bounded_int(params.get("page_size"), "page_size", 50, 1, 200)
         count = events.count()

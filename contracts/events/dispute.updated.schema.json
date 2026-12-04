@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.securepay.local/events/dispute.updated.schema.json",
+  "title": "dispute.updated",
+  "description": "The merchant challenged the dispute; the cardholder's bank is deciding. v2 chargebacks (docs/v2/CHARGEBACKS.md).",
+  "allOf": [
+    {
+      "$ref": "../schemas/event.schema.json"
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "dispute.updated"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "object": {
+              "$ref": "../schemas/dispute.schema.json",
+              "properties": {
+                "status": {
+                  "const": "under_review"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

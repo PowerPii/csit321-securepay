@@ -344,6 +344,8 @@ def record_refund(body: dict, request_fingerprint: str) -> OperationRecord:
                 decline_reason = "authorisation_not_captured"
             elif auth.refunded_amount + body["amount"] > auth.captured_amount:
                 decline_reason = "refund_exceeds_captured"
+            elif hasattr(auth, "dispute"):  # v2: charged back; the bank already gave it back
+                decline_reason = "authorisation_disputed"
             approved, decline_reason, network = _over_network(
                 OperationRecord.Type.REFUND, auth, body["amount"], decline_reason)
             record = OperationRecord(

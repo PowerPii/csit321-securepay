@@ -14,11 +14,22 @@ Data elements used (all strings, as in ISO 8583):
   + ECI + three_ds_id + CAVV, the bank's proof that the cardholder passed its challenge),
   49 currency (numeric, 702 = SGD),
   43 card acceptor name (v2 bank sandbox: the shop's name for the cardholder's statement),
-  90 original data (follow-ups only: original MTI + STAN + RRN of the authorisation).
+  90 original data (follow-ups only: original MTI + STAN + RRN of the authorisation),
+  25 message reason code (v2 chargebacks: the card scheme's dispute reason, 4 digits),
+  72 data record (v2 chargebacks: the merchant's evidence, as plain text).
 
 Message types: 0100/0110 authorisation, 0220/0230 capture (completion advice), 0400/0410
 cancel (reversal of the authorisation), 0200/0210 refund (financial request, DE3 200000).
 Follow-ups carry no card number: they point at the authorisation through DE 90.
+
+v2 chargebacks (NETWORK-CONTRACT.md section 12) also travel the other way, from the issuer
+to the acquirer. As in ISO 8583, the last digit of the MTI says who started the message
+(0 acquirer, 2 issuer), and the switch routes on it:
+  0422/0432 chargeback (issuer reversal advice), DE 48 "CB" + the bank's case ID;
+  0620/0630 the merchant's answer (acquirer administrative advice), DE 48 "AC" (accepts) or
+            "RP" (representment, with the evidence in DE 72) + case ID;
+  0622/0632 the outcome (issuer administrative advice), DE 48 "WN" (merchant won) or "LS"
+            (merchant lost) + case ID.
 
 The security code (CVC) never leaves the acquirer, and no service stores the PAN.
 """
@@ -32,8 +43,17 @@ FINANCIAL_REQUEST = "0200"  # refund
 ADVICE = "0220"  # capture: completion of an earlier authorisation
 REVERSAL = "0400"  # cancel: reverses the authorisation and releases the hold
 FOLLOW_UPS = (ADVICE, REVERSAL, FINANCIAL_REQUEST)
+CHARGEBACK = "0422"  # v2: issuer -> acquirer, takes a captured payment back
+DISPUTE_ANSWER = "0620"  # v2: acquirer -> issuer, the merchant accepts or challenges
+DISPUTE_OUTCOME = "0622"  # v2: issuer -> acquirer, who won after a challenge
+DISPUTE_MESSAGES = (CHARGEBACK, DISPUTE_ANSWER, DISPUTE_OUTCOME)
+FROM_ISSUER = (CHARGEBACK, DISPUTE_OUTCOME)  # the switch sends these to the acquirer
 RESPONSE_MTI = {AUTH_REQUEST: AUTH_RESPONSE, FINANCIAL_REQUEST: "0210", ADVICE: "0230",
-                REVERSAL: "0410"}
+                REVERSAL: "0410", CHARGEBACK: "0432", DISPUTE_ANSWER: "0630",
+                DISPUTE_OUTCOME: "0632"}
+# DE 25 for a chargeback: the reason the cardholder gave, as Visa-style codes 10.4, 13.1, 13.3.
+REASON_CODES = {"fraudulent": "1040", "product_not_received": "1301",
+                "product_unacceptable": "1303"}
 PURCHASE = "000000"  # DE3: goods and services, default accounts
 REFUND = "200000"  # DE3: refund (returns)
 SGD = "702"
@@ -48,6 +68,7 @@ INVALID_CARD_NUMBER = "14"  # v2 issuing: no such card in the bank's range
 EXCEEDS_LIMIT = "61"  # v2 issuing: over the issued card's spending limit
 RESTRICTED_CARD = "62"  # v2 issuing: cancelled, or a single-use card already used
 NO_SUCH_ISSUER = "15"
+NO_RECORD = "25"  # v2 chargebacks: unable to locate the original transaction
 ISSUER_UNAVAILABLE = "91"
 SYSTEM_MALFUNCTION = "96"
 
@@ -60,6 +81,7 @@ RESPONSE_TEXT = {
     EXCEEDS_LIMIT: "Exceeds amount limit",
     RESTRICTED_CARD: "Restricted card",
     NO_SUCH_ISSUER: "No such issuer",
+    NO_RECORD: "Unable to locate record",
     ISSUER_UNAVAILABLE: "Issuer unavailable",
     SYSTEM_MALFUNCTION: "System malfunction",
 }
@@ -150,6 +172,25 @@ def follow_up(*, mti: str, amount: int, merchant_id: str, original: dict,
     }
 
 
+def dispute_message(*, mti: str, original: str, case: str, amount: int | None = None,
+                    reason_code: str | None = None, text: str | None = None,
+                    now: datetime | None = None) -> dict:
+    """A chargeback (0422), merchant answer (0620) or outcome (0622) for a captured payment.
+
+    `original` is the authorisation's DE 90; `case` is DE 48 (two letters + the case ID).
+    """
+    now = (now or datetime.now(UTC)).astimezone(UTC)
+    fields = {"7": now.strftime("%m%d%H%M%S"), "11": _random(_DIGITS, 6),
+              "37": _random(_ALNUM, 12), "48": case, "49": SGD, "90": original}
+    if amount is not None:
+        fields["4"] = f"{amount:012d}"
+    if reason_code:
+        fields["25"] = reason_code
+    if text:
+        fields["72"] = text
+    return {"mti": mti, "fields": fields}
+
+
 def response_to(request: dict, code: str, auth_code: str | None = None) -> dict:
     """The response for a request: echoes the keys the acquirer matches on, never the PAN.
 
@@ -158,6 +199,8 @@ def response_to(request: dict, code: str, auth_code: str | None = None) -> dict:
     fields = request.get("fields", {})
     out = {k: fields[k] for k in ("3", "4", "7", "11", "32", "37", "41", "42", "49", "90")
            if k in fields}
+    if request.get("mti") in DISPUTE_MESSAGES and "48" in fields:
+        out["48"] = fields["48"]  # the case, so the sender can match the answer
     out["39"] = code
     mti = request.get("mti")
     if code == APPROVED and mti == AUTH_REQUEST:

@@ -1,5 +1,5 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
-import { Account, bank, BankError, Card, Message, Transaction } from "./api";
+import { Account, bank, BankError, Card, Dispute, DisputeReason, Message, Transaction } from "./api";
 import { expiry, grouped, sgd, signed, when } from "./format";
 
 const REFRESH_MS = 10_000;
@@ -16,6 +16,21 @@ const KIND_TEXT: Record<Transaction["kind"], string> = {
   card_payment: "Card payment",
   card_refund: "Card refund",
   payout: "Payout",
+  dispute_credit: "Dispute credit",
+  dispute_reversal: "Dispute closed for the shop",
+};
+
+const REASON_TEXT: Record<DisputeReason, string> = {
+  fraudulent: "I didn't make this payment",
+  product_not_received: "I paid but never got it",
+  product_unacceptable: "It wasn't as described, or it was faulty",
+};
+
+const DISPUTE_STATUS: Record<Dispute["status"], string> = {
+  open: "We gave you the money back and asked the shop to answer.",
+  shop_answered: "The shop answered. Read it and tell us who is right.",
+  resolved_for_you: "Closed: you keep the money.",
+  resolved_for_shop: "Closed: the money went back to the shop.",
 };
 
 type Props = {
@@ -28,6 +43,7 @@ type Props = {
  * refreshes every 10 seconds while the page is open, so a payment shows up on its own. */
 export default function Banking({ account, onChange, onSignedOut }: Props) {
   const [problem, setProblem] = useState<string | null>(null);
+  const [disputing, setDisputing] = useState<Transaction | null>(null);
 
   const handle = useCallback(
     (e: unknown) => {
@@ -68,6 +84,8 @@ export default function Banking({ account, onChange, onSignedOut }: Props) {
 
       <Messages messages={account.messages} />
 
+      <Disputes disputes={account.disputes ?? []} onDone={onChange} onError={handle} />
+
       <section className="balances" aria-label="Balances">
         <div className="box stat main">
           <span className="label">Available to spend</span>
@@ -95,7 +113,18 @@ export default function Banking({ account, onChange, onSignedOut }: Props) {
             Refresh
           </button>
         </div>
-        <Statement transactions={account.transactions} />
+        {disputing && (
+          <DisputeForm
+            payment={disputing}
+            onCancel={() => setDisputing(null)}
+            onDone={(a) => {
+              setDisputing(null);
+              onChange(a);
+            }}
+            onError={handle}
+          />
+        )}
+        <Statement transactions={account.transactions} onDispute={setDisputing} />
       </section>
     </div>
   );
@@ -207,7 +236,13 @@ function TopUp({ onDone, onError }: { onDone: (a: Account) => void; onError: (e:
   );
 }
 
-function Statement({ transactions }: { transactions: Transaction[] }) {
+function Statement({
+  transactions,
+  onDispute,
+}: {
+  transactions: Transaction[];
+  onDispute: (t: Transaction) => void;
+}) {
   if (transactions.length === 0) return <p className="muted">No transactions yet.</p>;
   return (
     <div className="table-wrap">
@@ -236,6 +271,16 @@ function Statement({ transactions }: { transactions: Transaction[] }) {
                   <span className="phone-only">{when(t.created_at)} · </span>
                   {KIND_TEXT[t.kind]} · {t.reference}
                 </span>
+                {t.disputable && (
+                  <button
+                    type="button"
+                    className="link tiny"
+                    onClick={() => onDispute(t)}
+                    aria-label={`Dispute the payment to ${t.description}, ${signed(t.amount)}`}
+                  >
+                    Dispute
+                  </button>
+                )}
               </td>
               <td>
                 <span className={`status ${t.status}`}>{STATUS_TEXT[t.status]}</span>
@@ -279,6 +324,156 @@ function Messages({ messages }: { messages: Message[] }) {
               </span>
             ) : null}
             <span className="muted tiny">{MESSAGE_STATUS[m.status]}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** v2 chargebacks: tell the bank what went wrong with a posted card payment. The bank gives
+ * the money back at once and asks the shop's bank to answer. */
+function DisputeForm({
+  payment,
+  onCancel,
+  onDone,
+  onError,
+}: {
+  payment: Transaction;
+  onCancel: () => void;
+  onDone: (a: Account) => void;
+  onError: (e: unknown) => void;
+}) {
+  const [reason, setReason] = useState<DisputeReason | null>(null);
+  const [details, setDetails] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function send(e: FormEvent) {
+    e.preventDefault();
+    if (!reason) {
+      setError("Choose what went wrong.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      onDone(await bank.dispute(payment.reference, reason, details.trim()));
+    } catch (err) {
+      if (err instanceof BankError && err.status !== 401) setError(err.message);
+      else onError(err);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form className="form dispute-form box" onSubmit={send} noValidate aria-labelledby="dispute-title">
+      <h3 id="dispute-title">
+        Dispute {signed(payment.amount)} at {payment.description}
+      </h3>
+      <fieldset className={error ? "field has-error" : "field"}>
+        <legend>What went wrong?</legend>
+        {(Object.keys(REASON_TEXT) as DisputeReason[]).map((r) => (
+          <label key={r} className="choice">
+            <input
+              type="radio"
+              name="dispute-reason"
+              value={r}
+              checked={reason === r}
+              onChange={() => setReason(r)}
+              disabled={r === "fraudulent" && payment.approved_with_code}
+            />
+            {REASON_TEXT[r]}
+            {r === "fraudulent" && payment.approved_with_code && (
+              <span className="muted tiny block">Not possible: this payment was approved with the code we texted you.</span>
+            )}
+          </label>
+        ))}
+        {error && (
+          <span className="error" role="alert">
+            {error}
+          </span>
+        )}
+      </fieldset>
+      <div className="field">
+        <label htmlFor="dispute-details">Tell us more (optional)</label>
+        <textarea
+          id="dispute-details"
+          rows={3}
+          maxLength={500}
+          value={details}
+          onChange={(e) => setDetails(e.target.value)}
+        />
+      </div>
+      <p className="muted tiny">
+        We'll give you the money back now and ask the shop to answer. If the shop shows the payment was right, we'll
+        ask you before taking it back.
+      </p>
+      <div className="pair">
+        <button type="button" className="btn" onClick={onCancel}>
+          Cancel
+        </button>
+        <button type="submit" className="btn primary" disabled={busy}>
+          Dispute payment
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/** v2 chargebacks: the holder's disputes. When the shop has answered, the holder decides. */
+function Disputes({
+  disputes,
+  onDone,
+  onError,
+}: {
+  disputes: Dispute[];
+  onDone: (a: Account) => void;
+  onError: (e: unknown) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  if (disputes.length === 0) return null;
+
+  async function decide(d: Dispute, decision: "shop_is_right" | "keep_dispute") {
+    setBusy(true);
+    try {
+      onDone(await bank.decide(d.case_id, decision));
+    } catch (e) {
+      onError(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="box disputes" aria-labelledby="disputes-title">
+      <h2 id="disputes-title">Disputes</h2>
+      <ul className="cases">
+        {disputes.map((d) => (
+          <li key={d.case_id} className={d.status === "shop_answered" ? "case live" : "case"}>
+            <span className="text-head">
+              <strong>
+                {d.shop} · {sgd(d.amount)}
+              </strong>
+              <span className="muted tiny">Case {d.case_id}</span>
+            </span>
+            <span className="muted small">{REASON_TEXT[d.reason]}</span>
+            <span>{DISPUTE_STATUS[d.status]}</span>
+            {d.status === "shop_answered" && (
+              <>
+                <blockquote className="answer">{d.shop_answer}</blockquote>
+                <div className="pair">
+                  <button type="button" className="btn" disabled={busy} onClick={() => decide(d, "shop_is_right")}>
+                    The shop is right
+                  </button>
+                  <button type="button" className="btn primary" disabled={busy} onClick={() => decide(d, "keep_dispute")}>
+                    Keep my dispute
+                  </button>
+                </div>
+                <span className="muted tiny">If the shop is right, the {sgd(d.amount)} we gave back goes to the shop again.</span>
+              </>
+            )}
           </li>
         ))}
       </ul>

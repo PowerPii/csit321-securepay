@@ -30,6 +30,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from apps.bank import cards
+from apps.bank import disputes as bank_disputes
 from apps.bank.models import BankAccount, BankSession, BankTransaction
 from apps.bank.service import BANK, _account_number, transaction_to_dict
 from apps.common.http import ApiError, rfc3339
@@ -221,8 +222,12 @@ def overview(account: BankAccount) -> dict:
         "card": card_to_dict(account), "created_at": rfc3339(account.created_at),
         # slice 3: the bank's 3-D Secure texts, as the app's phone inbox
         "messages": threeds.inbox(account.account_id),
+        # v2 chargebacks: the account's disputes, and which card payments can be disputed
+        "disputes": bank_disputes.for_account(account),
         "transactions": [{**transaction_to_dict(t), "status": t.status,
-                          "posted_at": rfc3339(t.posted_at)}
+                          "posted_at": rfc3339(t.posted_at),
+                          "approved_with_code": t.three_ds,
+                          "disputable": bank_disputes.can_dispute(t)}
                          for t in account.transactions.all()[:100]],
     }
 

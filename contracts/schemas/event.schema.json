@@ -41,7 +41,10 @@
         "payment.expired",
         "refund.completed",
         "refund.failed",
-        "refund.unresolved"
+        "refund.unresolved",
+        "dispute.created",
+        "dispute.updated",
+        "dispute.closed"
       ]
     },
     "created_at": {
@@ -52,12 +55,12 @@
     "payment_id": {
       "type": "string",
       "pattern": "^pay_[0-9A-Za-z]{24}$",
-      "description": "The payment this event belongs to, also for refund events."
+      "description": "The payment this event belongs to, also for refund and dispute events."
     },
     "sequence": {
       "type": "integer",
       "minimum": 1,
-      "description": "Per-payment order shared by payment and refund events. Ignore an event whose sequence is not higher than the one you stored."
+      "description": "Per-payment order shared by payment, refund and dispute events. Ignore an event whose sequence is not higher than the one you stored."
     },
     "data": {
       "type": "object",
@@ -67,13 +70,16 @@
       ],
       "properties": {
         "object": {
-          "description": "Snapshot of the payment or refund at the moment of the change.",
+          "description": "Snapshot of the payment, refund or (v2) dispute at the moment of the change.",
           "oneOf": [
             {
               "$ref": "payment.schema.json"
             },
             {
               "$ref": "refund.schema.json"
+            },
+            {
+              "$ref": "dispute.schema.json"
             }
           ]
         }

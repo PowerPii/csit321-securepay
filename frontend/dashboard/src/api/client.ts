@@ -271,6 +271,16 @@ export interface WebhookList extends Page<WebhookEventRow> {
   event_types: string[];
 }
 
+/** A payment the shopper's bank charged back (v2 chargebacks, docs/v2/CHARGEBACKS.md). */
+export interface Dispute {
+  id: string; object: "dispute"; livemode: boolean; payment_id: string; payment_reference: string;
+  amount: number; currency: "SGD"; fee: number;
+  reason: "fraudulent" | "product_not_received" | "product_unacceptable" | "other";
+  status: "needs_response" | "under_review" | "won" | "lost"; evidence: string | null;
+  respond_by: string; created_at: string; updated_at: string; closed_at: string | null;
+  merchant_id?: string; merchant_name?: string; payment_card_last4?: string;
+}
+
 export interface PaymentDetail {
   id: string;
   reference: string;
@@ -307,6 +317,8 @@ export interface PaymentDetail {
   three_d_secure?: ThreeDSecure | null;
   operations: Operation[];
   refunds: Refund[];
+  /** v2 chargebacks (docs/v2/CHARGEBACKS.md) */
+  disputes?: Dispute[];
   webhooks: Webhook[];
   timeline: TimelineEntry[];
   correlation_id: string;

@@ -3,7 +3,9 @@
 With SIM_ROLE=all (the default, and every test) the three nodes run in one process and
 call each other directly. In Compose each node is its own container (SIM_ROLE=acquirer,
 switch or issuer), and SIM_SWITCH_URL / SIM_ISSUER_URL say where the next one listens; the
-messages then go over the private simulator network as signed JSON.
+messages then go over the private simulator network as signed JSON. v2 chargebacks: the
+issuer also sends to the switch (its own SIM_SWITCH_URL), and the switch to the acquirer
+(SIM_ACQUIRER_URL).
 """
 import json
 
@@ -43,7 +45,15 @@ def to_issuer(message: dict) -> dict:
     return nodes.issuer(message)
 
 
+def to_acquirer(message: dict) -> dict:
+    """v2 chargebacks: the switch passes an issuer-originated message to the acquirer."""
+    if settings.SIM_ACQUIRER_URL:
+        return _post(settings.SIM_ACQUIRER_URL, message)
+    return nodes.acquirer(message)
+
+
 def to_switch(message: dict) -> dict:
+    """From the acquirer, or (v2 chargebacks) from the issuer: both send to the switch."""
     if settings.SIM_SWITCH_URL:
         return _post(settings.SIM_SWITCH_URL, message)
-    return nodes.switch(message, to_issuer)
+    return nodes.switch(message, to_issuer, to_acquirer)

@@ -156,6 +156,13 @@ def send_pending_payouts():
     send_pending()
 
 
+def sync_disputes():
+    """v2 chargebacks: read new disputes from the acquirer; accept overdue ones."""
+    from apps.disputes.service import run_due
+
+    run_due()
+
+
 JOBS = [
     deliver_outbox,
     send_emails,
@@ -170,4 +177,5 @@ JOBS = [
     record_status_sample,
     release_reserves,
     send_pending_payouts,
+    sync_disputes,
 ]

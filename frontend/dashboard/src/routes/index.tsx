@@ -19,5 +19,6 @@ export { TwoStep } from "./TwoStep";
 export { WebhookLog } from "./Webhooks";
 export { BalancePage } from "./Balance";
 export { IssuedCardsPage } from "./IssuedCards";
+export { DisputesPage } from "./Disputes";
 export { RedTeamPage } from "./RedTeam";
 export { ModelsPage } from "./Models";

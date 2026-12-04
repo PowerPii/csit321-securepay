@@ -46,6 +46,9 @@ class BankTransaction(models.Model):
         DEPOSIT = "deposit"  # the sandbox money a personal account opens with
         CARD_PAYMENT = "card_payment"  # a debit card payment: pending hold, then posted
         CARD_REFUND = "card_refund"  # a merchant refund back to the card
+        # v2 chargebacks (docs/v2/CHARGEBACKS.md)
+        DISPUTE_CREDIT = "dispute_credit"  # the money back while the bank disputes a payment
+        DISPUTE_REVERSAL = "dispute_reversal"  # taken again: the shop won the dispute
 
     class Status(models.TextChoices):
         PENDING = "pending"  # authorised, money held, not yet taken
@@ -67,10 +70,50 @@ class BankTransaction(models.Model):
     authorised_amount = models.BigIntegerField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     posted_at = models.DateTimeField(null=True, blank=True)
+    # v2 chargebacks: a card payment approved with the bank's 3-D Secure proof (DE 48), and
+    # for a refund or dispute line, the card payment it belongs to.
+    three_ds = models.BooleanField(default=False)
+    original = models.ForeignKey("self", on_delete=models.PROTECT, null=True, blank=True,
+                                 related_name="followers")
 
     class Meta:
         ordering = ["-created_at", "-id"]
         indexes = [models.Index(fields=["stan", "rrn"], name="bank_txn_keys")]
+
+
+class BankDispute(models.Model):
+    """A card payment the account holder disputes (v2 chargebacks, docs/v2/CHARGEBACKS.md).
+
+    The bank credits the money back at once and charges it back to the shop over the
+    network. The shop accepts (closed, the holder keeps the money) or answers with
+    evidence; the holder then reads the answer and decides who is right.
+    """
+
+    class Reason(models.TextChoices):
+        FRAUDULENT = "fraudulent"  # "I didn't make this payment"
+        PRODUCT_NOT_RECEIVED = "product_not_received"
+        PRODUCT_UNACCEPTABLE = "product_unacceptable"  # not as described, or faulty
+
+    class Status(models.TextChoices):
+        OPEN = "open"  # charged back, waiting for the shop
+        SHOP_ANSWERED = "shop_answered"  # the shop challenged; the holder decides
+        RESOLVED_FOR_YOU = "resolved_for_you"  # the holder keeps the money
+        RESOLVED_FOR_SHOP = "resolved_for_shop"  # the money went back to the shop
+
+    case_id = models.CharField(max_length=10, unique=True)  # DE 48 carries it after 2 letters
+    account = models.ForeignKey(BankAccount, on_delete=models.PROTECT, related_name="disputes")
+    payment = models.OneToOneField(BankTransaction, on_delete=models.PROTECT,
+                                   related_name="dispute")
+    reason = models.CharField(max_length=24, choices=Reason.choices)
+    details = models.CharField(max_length=500, blank=True)  # the holder's own words
+    amount = models.BigIntegerField()  # SGD cents
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.OPEN)
+    shop_answer = models.TextField(blank=True)  # the merchant's evidence (DE 72)
+    created_at = models.DateTimeField(auto_now_add=True)
+    closed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
 
 
 class BankSession(models.Model):

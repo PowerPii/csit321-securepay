@@ -17,6 +17,10 @@ first. A hop names the node and the response code it saw, never the card number.
   bank; a payment holds money on the account, a capture posts it (apps/bank/cards.py).
 - v2 3-D Secure: a 0100 that carries the bank's proof in DE 48 is checked first; a proof
   for another card or amount, or one already used, is 05 (apps/threeds, section 10).
+- v2 chargebacks (section 12): the issuer also starts messages. The switch sends a 0422 or
+  0622 (MTI ending in 2: issuer-originated) to the acquirer, and the acquirer node records
+  the dispute (apps/disputes). The merchant's answer (0620) goes to the issuer like a
+  follow-up, and the bank keeps it on the case (apps/bank/disputes.py).
 """
 import time
 from collections.abc import Callable
@@ -31,6 +35,7 @@ from apps.threeds import service as threeds
 
 SWITCH = "switch"
 ISSUER = "issuer"
+ACQUIRER = "acquirer"
 ROUTED_PREFIXES = ("4", "5", "2")
 
 ISSUER_CODES = {
@@ -65,7 +70,12 @@ def issuer(request: dict, today: tuple[int, int] | None = None) -> dict:
         now = timezone.now().date()
         today = (now.year, now.month)
     mti = request.get("mti")
-    if mti in iso.FOLLOW_UPS:
+    if mti == iso.DISPUTE_ANSWER:
+        from apps.bank import disputes as bank_disputes
+
+        code = (bank_disputes.receive_answer(fields)
+                if iso.valid_original_data(fields.get("90")) else iso.SYSTEM_MALFUNCTION)
+    elif mti in iso.FOLLOW_UPS:
         code = iso.APPROVED if iso.valid_original_data(fields.get("90")) else \
             iso.SYSTEM_MALFUNCTION
         if code == iso.APPROVED:
@@ -87,11 +97,36 @@ def issuer(request: dict, today: tuple[int, int] | None = None) -> dict:
     return {"message": response, "trace": [hop(ISSUER, request, response, started)]}
 
 
-def switch(request: dict, forward: Callable[[dict], dict]) -> dict:
-    """Route to the issuer through `forward`; an issuer that cannot be reached is a 91."""
+def acquirer(request: dict) -> dict:
+    """The acquirer's side of an issuer-originated message: a chargeback or an outcome."""
+    from apps.disputes import service as disputes
+
     started = time.monotonic()
     fields = request.get("fields", {})
-    if request.get("mti") in iso.FOLLOW_UPS:
+    mti = request.get("mti")
+    if mti not in iso.FROM_ISSUER or not iso.valid_original_data(fields.get("90")):
+        code = iso.SYSTEM_MALFUNCTION
+    elif mti == iso.CHARGEBACK:
+        code = disputes.receive_chargeback(fields)
+    else:
+        code = disputes.receive_outcome(fields)
+    response = iso.response_to(request, code)
+    return {"message": response, "trace": [hop(ACQUIRER, request, response, started)]}
+
+
+def switch(request: dict, forward: Callable[[dict], dict],
+           forward_to_acquirer: Callable[[dict], dict] | None = None) -> dict:
+    """Route to the issuer through `forward`; an issuer that cannot be reached is a 91.
+
+    v2 chargebacks: a message the issuer started (MTI ending in 2) goes to the one acquirer
+    through `forward_to_acquirer` instead.
+    """
+    started = time.monotonic()
+    fields = request.get("fields", {})
+    if request.get("mti") in iso.FROM_ISSUER:
+        forward = forward_to_acquirer or acquirer
+        routable = iso.valid_original_data(fields.get("90"))
+    elif request.get("mti") in (*iso.FOLLOW_UPS, iso.DISPUTE_ANSWER):
         routable = iso.valid_original_data(fields.get("90"))
     else:
         routable = str(fields.get("2", "")).startswith(ROUTED_PREFIXES)

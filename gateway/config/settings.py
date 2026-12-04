@@ -63,6 +63,7 @@ INSTALLED_APPS = [
     "apps.passkeys",
     "apps.redteam",
     "apps.issuing",
+    "apps.disputes",
 ]
 
 MIDDLEWARE = [
@@ -233,6 +234,14 @@ GATEWAY_RULES = {
     # 180 days (the chargeback window); 7 keeps a release visible within a sprint and a demo.
     "RESERVE_HOLD_DAYS": 7,
     "PAYOUT_MIN_CENTS": 100,  # S$1.00, the smallest payout a merchant can ask for
+    # v2 chargebacks (docs/v2/CHARGEBACKS.md), fee and days confirmed by Fifa 2 Dec 2026.
+    # The fee each chargeback costs the merchant,
+    # kept even when the merchant wins (as Stripe does); real fees are about S$15 to S$25.
+    "DISPUTE_FEE_CENTS": 1500,
+    # Days a merchant has to accept or challenge; then the worker accepts for it. Real
+    # networks give 20 to 30 days; 7 keeps it inside a demo week, like RESERVE_HOLD_DAYS.
+    "DISPUTE_RESPONSE_DAYS": 7,
+    "DISPUTE_SYNC_SECONDS": 10,  # how often the worker reads the acquirer's dispute feed
     "IDEMPOTENCY_TTL_HOURS": 24,
     # A key left "in progress" by a crashed request is taken over after this long.
     "IDEMPOTENCY_STALE_SECONDS": 60,

@@ -98,6 +98,7 @@ Merchants branch on `code`, never on `message`.
 | 409 | conflict | `processor_rejected` | The processor refused a capture or cancel the gateway allowed; payment unchanged (P4) |
 | 409 | conflict | `operation_not_processed` | Retry of a capture or cancel the processor never received; use a new Idempotency-Key |
 | 409 | conflict | `payment_not_captured` | Refund on a payment that is not captured |
+| 409 | conflict | `payment_disputed` | Refund on a payment the cardholder's bank charged back; the bank already returned the money (v2) |
 | 422 | business_rule | `amount_above_limit` | Above the gateway-wide limit per payment set by an administrator (FR-ADM-07); checked before screening |
 | 422 | business_rule | `amount_above_merchant_limit` | Above the merchant's own limit set by an administrator (FR-ADM-07) |
 | 422 | business_rule | `capture_exceeds_authorised` | Capture amount larger than the authorised amount |
@@ -140,6 +141,9 @@ The 24-hour key window is separate from the webhook retry window in section 7. T
 | `refund.completed` | Refund | Refund confirmed |
 | `refund.failed` | Refund | Refund declined, or reconciliation found no record; reservation released |
 | `refund.unresolved` | Refund | Simulator did not answer the refund |
+| `dispute.created` | Dispute | v2: the cardholder's bank charged the payment back; the amount and the dispute fee left the available balance (docs/v2/CHARGEBACKS.md) |
+| `dispute.updated` | Dispute | v2: the merchant challenged it; the cardholder's bank is deciding |
+| `dispute.closed` | Dispute | v2: `won` (the amount came back; the fee did not) or `lost` (accepted, unanswered by `respond_by`, or decided for the cardholder) |
 
 `created` and `screening` are not notified: the merchant already knows about `created`, and screening is internal and lasts milliseconds. The other in-progress statuses are notified, as Stripe does with `payment_intent.requires_action` and `payment_intent.processing`, but need no action from the merchant.
 

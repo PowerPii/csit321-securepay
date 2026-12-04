@@ -398,6 +398,69 @@ paths:
               schema: { type: object }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorised' }
+  /sim/disputes/events:
+    get:
+      operationId: listDisputeEvents
+      summary: The acquirer's dispute feed, oldest first (v2 chargebacks, docs/v2/CHARGEBACKS.md)
+      description: Every change to a dispute is one event (`dispute.created`, `dispute.updated`, `dispute.closed`) with the dispute as it was after the change. The gateway reads from its last `sequence`. Signed.
+      parameters:
+        - { name: after, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
+      responses:
+        '200':
+          description: '`{"data": [{"sequence", "type", "created_at", "dispute"}], "has_more"}`, signed.'
+          headers:
+            Simulator-Signature: { $ref: '#/components/headers/Simulator-Signature' }
+          content:
+            application/json:
+              schema: { type: object }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorised' }
+  /sim/disputes/{dispute_id}:
+    get:
+      operationId: getDispute
+      summary: One dispute (object simulator_dispute)
+      parameters:
+        - { name: dispute_id, in: path, required: true, schema: { type: string, pattern: '^dp_[0-9A-Za-z]{24}$' } }
+      responses:
+        '200':
+          description: The dispute, signed.
+          headers:
+            Simulator-Signature: { $ref: '#/components/headers/Simulator-Signature' }
+          content:
+            application/json:
+              schema: { type: object }
+        '401': { $ref: '#/components/responses/Unauthorised' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /sim/disputes/{dispute_id}/respond:
+    post:
+      operationId: respondToDispute
+      summary: The merchant accepts or challenges; the acquirer tells the bank (0620, NETWORK-CONTRACT.md section 12)
+      description: accept closes it as `lost`; challenge sends the evidence and makes it `under_review` until the cardholder decides. Once answered, 409 `dispute_not_open` (signed, with the dispute). 503 `issuer_unavailable` if the bank did not take the answer; nothing changes. Signed.
+      parameters:
+        - { name: dispute_id, in: path, required: true, schema: { type: string, pattern: '^dp_[0-9A-Za-z]{24}$' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [action]
+              properties:
+                action: { enum: [accept, challenge] }
+                evidence: { type: string, minLength: 1, maxLength: 1000, description: Required to challenge. }
+      responses:
+        '200':
+          description: The dispute after the answer, signed.
+          headers:
+            Simulator-Signature: { $ref: '#/components/headers/Simulator-Signature' }
+          content:
+            application/json:
+              schema: { type: object }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorised' }
+        '404': { $ref: '#/components/responses/NotFound' }
 webhooks:
   operationRecorded:
     post:

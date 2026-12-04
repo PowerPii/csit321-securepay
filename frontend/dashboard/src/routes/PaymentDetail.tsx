@@ -16,6 +16,7 @@ import {
   actionLabel, actorLabel, cardLabel, longDate, money, parseMoney, riskLabel, statusLabel, statusTone, timeOnly, titleCase,
 } from "../format";
 import { FraudDecision } from "./FraudDecision";
+import { DISPUTE_REASON, DISPUTE_STATUS } from "./Disputes";
 
 function usePayment(id: string) {
   return useQuery({
@@ -114,6 +115,21 @@ function FullTimeline({ p }: { p: Detail }) {
         </TableBody>
       </Table>
       </ScrollBox>
+    </Section>
+  );
+}
+
+/** v2 chargebacks: the shopper's bank took this payment back. */
+function Disputed({ p }: { p: Detail }) {
+  return (
+    <Section title="Dispute" action={<Button size="small" component={Link} to="/disputes">Disputes</Button>}>
+      {p.disputes!.map((d) => (
+        <Box key={d.id}>
+          <Row label="Status" value={<Badge label={DISPUTE_STATUS[d.status]} tone={d.status === "needs_response" ? "dark" : "neutral"} />} />
+          <Row label="Taken back" value={`${money(d.amount)} plus a ${money(d.fee)} dispute fee`} />
+          <Row label="Reason" value={DISPUTE_REASON[d.reason]} />
+        </Box>
+      ))}
     </Section>
   );
 }
@@ -492,6 +508,7 @@ export default function PaymentDetail({ refund = false }: { refund?: boolean }) 
           {(p.status === "captured" || p.refunds.length > 0) && <Refunds refunds={p.refunds} refundable={p.refundable_amount} currency={p.currency} />}
           <Operations p={p} />
           <Network p={p} />
+          {p.disputes && p.disputes.length > 0 && <Disputed p={p} />}
           <Webhooks p={p} />
           <FullTimeline p={p} />
         </Stack>

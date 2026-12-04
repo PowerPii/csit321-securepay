@@ -74,3 +74,27 @@ def post_refund(operation_id: str, authorisation_id: str, amount: int) -> None:
                     kind="refund", account=LedgerEntry.Account.CARDHOLDER_AVAILABLE,
                     amount=amount),
     ])
+
+
+def post_chargeback(dispute_id: str, authorisation_id: str, amount: int) -> None:
+    """v2 chargebacks: the issuer takes `amount` back from the merchant for its cardholder."""
+    LedgerEntry.objects.bulk_create([
+        LedgerEntry(operation_id=dispute_id, authorisation_id=authorisation_id,
+                    kind="chargeback", account=LedgerEntry.Account.MERCHANT_SETTLEMENT,
+                    amount=-amount),
+        LedgerEntry(operation_id=dispute_id, authorisation_id=authorisation_id,
+                    kind="chargeback", account=LedgerEntry.Account.CARDHOLDER_AVAILABLE,
+                    amount=amount),
+    ])
+
+
+def post_representment(dispute_id: str, authorisation_id: str, amount: int) -> None:
+    """v2 chargebacks: the merchant won the dispute, so the money goes back to it."""
+    LedgerEntry.objects.bulk_create([
+        LedgerEntry(operation_id=dispute_id, authorisation_id=authorisation_id,
+                    kind="represent", account=LedgerEntry.Account.CARDHOLDER_AVAILABLE,
+                    amount=-amount),
+        LedgerEntry(operation_id=dispute_id, authorisation_id=authorisation_id,
+                    kind="represent", account=LedgerEntry.Account.MERCHANT_SETTLEMENT,
+                    amount=amount),
+    ])

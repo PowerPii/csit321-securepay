@@ -43,6 +43,7 @@ SCHEMA_FILES = {
     "balance.schema.json": "Balance",
     "payout.schema.json": "Payout",
     "issued-card.schema.json": "IssuedCard",
+    "dispute.schema.json": "Dispute",
     "fx-rates.schema.json": "FxRates",
     "event.schema.json": "Event",
     "error.schema.json": "Error",

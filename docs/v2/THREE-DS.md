@@ -74,7 +74,8 @@ The same payment with `4242 4242 4242 4242` gets the email code, as before.
 
 - **Frictionless flow:** a real ACS may approve a low-risk payment without a code, using
   device data. Ours always challenges, because we only ask when screening said Verify.
-- **No liability shift or merchant-side ECI** in the merchant API yet. The proof is visible
-  to staff in the dashboard. Chargebacks (Sprint 3) can use it later.
+- **No merchant-side ECI** in the merchant API yet. The proof is visible to staff in the
+  dashboard. The liability shift is in place since chargebacks: SecurePay Bank will not
+  dispute a payment approved with its own code as fraud ([CHARGEBACKS.md](CHARGEBACKS.md)).
 - **One bank.** The directory server step (which bank's ACS) is implied: every enrolled card
   is SecurePay Bank's.

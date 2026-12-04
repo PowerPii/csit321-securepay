@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.securepay.local/events/dispute.closed.schema.json",
+  "title": "dispute.closed",
+  "description": "The dispute ended: won (the amount came back) or lost. v2 chargebacks (docs/v2/CHARGEBACKS.md).",
+  "allOf": [
+    {
+      "$ref": "../schemas/event.schema.json"
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "dispute.closed"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "object": {
+              "$ref": "../schemas/dispute.schema.json",
+              "properties": {
+                "status": {
+                  "enum": [
+                    "won",
+                    "lost"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

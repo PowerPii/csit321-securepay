@@ -98,7 +98,7 @@ const FEATURES: Feature[] = [
       "Delivered only to HTTPS addresses an administrator approved, checked against private networks before every attempt.",
       "Retried with growing delays for 72 hours: 14 attempts in all, then kept as undelivered on the dashboard.",
       "A sequence number on every event, so you can ignore stale ones and spot gaps.",
-      "Twelve event types, from payment.verification_required to refund.unresolved.",
+      "Fifteen event types, from payment.verification_required to dispute.closed.",
     ],
     facts: [
       { k: "Retry window", v: RULES.webhookRetryWindow },

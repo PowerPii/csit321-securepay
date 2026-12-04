@@ -8,7 +8,10 @@ the merchant's bank account. It is built in three slices:
 | --- | --- | --- |
 | 1. Merchant business account | Each payout arrives in the merchant's account at SecurePay Bank, with the bank's reference | Done (#110) |
 | 2. Shopper online banking | The bank's own site, bank.<domain>: open an account, get sandbox money and a debit card, and watch a payment *on hold* when it is authorised, *posted* when it is captured, and refunds come back | Done (#114) |
-| 3. 3-D Secure texts in the bank app | The 3-D Secure code ([THREE-DS.md](THREE-DS.md)) for a bank-account card arrives in the bank app's **Messages**, not on the checkout page | This PR |
+| 3. 3-D Secure texts in the bank app | The 3-D Secure code ([THREE-DS.md](THREE-DS.md)) for a bank-account card arrives in the bank app's **Messages**, not on the checkout page | Done (#115) |
+
+Chargebacks (Sprint 3) build on the shopper's side: a posted card payment can be disputed in
+the bank app. See [CHARGEBACKS.md](CHARGEBACKS.md).
 
 ## Slice 1: payouts arrive at the bank
 

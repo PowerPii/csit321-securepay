@@ -6,7 +6,7 @@ cancel and refund go through the same service functions as the merchant API, so 
 row locks, outbox events and audit entries are identical (actor type "staff").
 """
 import re
-from datetime import datetime, time, timedelta
+from datetime import datetime, time
 
 from django.db.models import IntegerField, OuterRef, Q, Subquery, Sum
 from django.db.models.functions import Coalesce
@@ -21,7 +21,7 @@ from apps.common.errors import ApiError, invalid, not_found
 from apps.common.views import body_or_empty
 from apps.internal.access import ADMIN, OPERATOR, StaffAPIView, get_payment, visible_payments
 from apps.internal.payment_details import operation_to_dict, payment_detail
-from apps.internal.query_params import bounded_int, local_zone, parse_date
+from apps.internal.query_params import bounded_int, date_range, local_zone
 from apps.internal.serializers import payment_row
 from apps.merchants.models import parse_mode
 from apps.payments import reconciliation, settlement
@@ -83,12 +83,10 @@ def filter_payments(payments, params, staff: StaffAccount):
         else:
             payments = payments.filter(screening_decision=decision)
 
-    zone = local_zone()
-    if params.get("from"):
-        start = datetime.combine(parse_date(params["from"], "from"), time.min, zone)
+    start, end = date_range(params)
+    if start:
         payments = payments.filter(created_at__gte=start)
-    if params.get("to"):
-        end = datetime.combine(parse_date(params["to"], "to") + timedelta(days=1), time.min, zone)
+    if end:
         payments = payments.filter(created_at__lt=end)
 
     query = (params.get("q") or "").strip()[:254]
@@ -208,9 +206,13 @@ class _SettleView(StaffAPIView):
                            "The processor has no record of this request, so nothing changed. "
                            "Try again.")
         if operation.status == Operation.Status.FAILED:
+            # UC-24: the payment stays authorised, the disagreement is audited and raised as
+            # a security alert, and the operator is asked to check before trying again.
             raise ApiError(409, "processor_rejected",
-                           f"The processor refused the {self.op_type}. Nothing changed; an "
-                           "administrator has been told.")
+                           f"The processor refused the {self.op_type}, so nothing changed and "
+                           "the payment is still authorised. An administrator has been "
+                           "alerted. Check the payment's status and timeline before you try "
+                           "again.")
         code = (status.HTTP_200_OK if operation.status == Operation.Status.SUCCEEDED
                 else status.HTTP_202_ACCEPTED)
         return Response(payment_detail(self.staff, payment), status=code)

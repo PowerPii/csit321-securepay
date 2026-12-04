@@ -1,5 +1,5 @@
 // API key rotation and revocation (FR-MER-04, FR-MER-05) and security alerts (FR-ADM-08).
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import { expectAccessible } from "./a11y.testutil";
@@ -141,7 +141,9 @@ describe("security alerts", () => {
         summary: { awaiting_capture: 0, unresolved: 0, blocked_today: 0, refunded_this_month: 0, escalated: 0 } }),
     });
     at("/security");
-    await waitFor(() => expect(window.location.pathname).toMatch(/\/payments$/));
+    // UC-34 / UC-41: an "Access denied" message, not a silent move to another page.
+    expect(await screen.findByText("Access denied")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Go to Payments" })).toBeTruthy();
     expect(screen.queryByText("Security alerts")).toBeNull();
   });
 });

@@ -6,7 +6,7 @@ with notes, and reopen them. A finding never changes the payment (apps.internal 
 Blocklisting from a case (FR-FRD-09) and searches by card, email or IP (FR-FRD-06) are in
 apps.internal.views.blocklist.
 """
-from datetime import datetime, time, timedelta
+from datetime import timedelta
 
 from django.db import transaction
 from django.db.models import Count, F, Q
@@ -20,7 +20,7 @@ from apps.common.timefmt import rfc3339
 from apps.common.views import body_or_empty
 from apps.internal.access import ANALYST_OR_ADMIN, StaffAPIView
 from apps.internal.models import ReviewCase
-from apps.internal.query_params import bounded_int, local_zone, parse_date
+from apps.internal.query_params import bounded_int, date_range
 from apps.internal.serializers import mask_email, screening_to_dict, verification_state
 from apps.risk.models import ScreeningEvent, ScreeningOutcome
 
@@ -142,13 +142,11 @@ class ReviewListView(StaffAPIView):
                               param="min_score") from None
         if params.get("merchant"):
             cases = cases.filter(merchant__public_id=params["merchant"])
-        zone = local_zone()
-        if params.get("from"):
-            cases = cases.filter(occurred_at__gte=datetime.combine(
-                parse_date(params["from"], "from"), time.min, zone))
-        if params.get("to"):
-            cases = cases.filter(occurred_at__lt=datetime.combine(
-                parse_date(params["to"], "to") + timedelta(days=1), time.min, zone))
+        start, end = date_range(params)
+        if start:
+            cases = cases.filter(occurred_at__gte=start)
+        if end:
+            cases = cases.filter(occurred_at__lt=end)
 
         sort = params.get("sort") or "score_desc"
         if sort not in SORTS:

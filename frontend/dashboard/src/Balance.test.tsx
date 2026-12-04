@@ -190,7 +190,8 @@ describe("Balance", () => {
         summary: { awaiting_capture: 0, unresolved: 0, blocked_today: 0 } }),
     });
     at("/balance");
-    expect(await screen.findByRole("heading", { name: "Payments" })).toBeTruthy();
+    // UC-34 / UC-41: an "Access denied" message, not a silent move to another page.
+    expect(await screen.findByText("Access denied")).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Balance" })).toBeNull();
   });
 });

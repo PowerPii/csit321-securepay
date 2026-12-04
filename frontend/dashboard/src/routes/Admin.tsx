@@ -262,6 +262,14 @@ export function AuditLog() {
                 </TableCell>
               </TableRow>
             ))}
+            {list.data && list.data.data.length === 0 && (
+              <TableRow>
+                <TableCell colSpan={5}>
+                  {/* UC-41: no matching entries */}
+                  <Typography color="text.secondary" py={2} textAlign="center">No audit entries match these filters.</Typography>
+                </TableCell>
+              </TableRow>
+            )}
           </TableBody>
         </Table>
       </TableContainer>

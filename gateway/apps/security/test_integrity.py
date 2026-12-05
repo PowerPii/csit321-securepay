@@ -356,3 +356,32 @@ def test_admin_page_runs_checks_on_demand(admin, staff_client, no_grace):
     assert admin.get("/internal/integrity/runs?kind=integrity").json()["count"] == 1
     assert post(admin, "/internal/integrity/run", {"kind": "nope"}).status_code == 400
     assert staff_client("fraud_analyst").get("/internal/integrity").status_code == 403
+
+
+def test_admin_records_the_outcome_of_a_check(admin, staff_client, no_grace):
+    """UC-40: outcome of an integrity investigation; UC-46: action taken on self-checks.
+    Both go to the audit log and show with the run, newest first."""
+    from apps.audit.models import AuditEvent
+
+    run = post(admin, "/internal/integrity/run", {"kind": "integrity"}).json()["run"]
+    path = f"/internal/integrity/runs/{run['id']}/review"
+    r = post(admin, path, {})
+    assert r.status_code == 400
+    assert r.json()["error"]["message"] == "Write the outcome of the investigation."
+    r = post(admin, path, {"note": "Compared with the audit log: a test edit by us."})
+    assert r.status_code == 201, r.content
+    reviews = r.json()["runs"]["integrity"]["reviews"]
+    assert reviews[0]["note"].startswith("Compared with the audit log")
+    assert reviews[0]["by"] == admin.account.display_name
+    checks = post(admin, "/internal/integrity/run", {"kind": "self_check"}).json()["run"]
+    r = post(admin, f"/internal/integrity/runs/{checks['id']}/review", {})
+    assert r.json()["error"]["message"] == "Write the action taken."
+    post(admin, f"/internal/integrity/runs/{checks['id']}/review", {"note": "Reset MFA."})
+    assert admin.get(f"/internal/integrity/runs/{checks['id']}").json()["reviews"][0]["note"] \
+        == "Reset MFA."
+    assert AuditEvent.objects.filter(action="maintenance.reviewed").count() == 2
+    retention = post(admin, "/internal/integrity/run", {"kind": "retention"}).json()["run"]
+    assert post(admin, f"/internal/integrity/runs/{retention['id']}/review",
+                {"note": "x"}).status_code == 404
+    assert staff_client("fraud_analyst").post(path, {"note": "x"}, format="json") \
+        .status_code == 403

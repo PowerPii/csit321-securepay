@@ -18,6 +18,7 @@ from apps.audit.models import record as audit
 from apps.common.errors import ApiError, invalid, not_found
 from apps.common.timefmt import rfc3339
 from apps.common.views import body_or_empty
+from apps.internal import review_notes
 from apps.internal.access import ANALYST_OR_ADMIN, StaffAPIView
 from apps.internal.models import ReviewCase
 from apps.internal.query_params import bounded_int, date_range
@@ -221,6 +222,12 @@ def case_detail(event: ScreeningEvent) -> dict:
         "screening": screening_to_dict(event),
         "linked_activity": linked_activity(event),
         "related": related_attempts(event),
+        # UC-49: every finding recorded on this case, newest first (earlier ones are kept).
+        "finding_history": [
+            {k: h[k] for k in ("finding", "notes", "by", "at") if k in h}
+            for h in review_notes.notes("review.finding_recorded", target_type="payment",
+                                        target_id=payment.public_id,
+                                        details={"case_id": event.public_id})],
     })
     return data
 
@@ -260,6 +267,10 @@ class ReviewDetailView(StaffAPIView):
                 case.status = ReviewCase.Status.OPEN
             else:
                 finding = body.get("finding")
+                if not finding:
+                    raise invalid("finding_required", "Choose a finding before you save: "
+                                  "confirmed fraud, false positive or inconclusive.",
+                                  param="finding")
                 if finding not in ReviewCase.Finding.values:
                     raise invalid("invalid_field", "Choose a finding: confirmed_fraud, "
                                   "false_positive or inconclusive.", param="finding")
@@ -267,7 +278,15 @@ class ReviewDetailView(StaffAPIView):
                 if not isinstance(notes, str) or len(notes) > MAX_NOTES:
                     raise invalid("invalid_field", f"Notes must be at most {MAX_NOTES} "
                                   "characters.", param="notes")
+                if case.finding:
+                    # UC-49: a finding already recorded is updated, and the earlier version
+                    # is kept (here, and in the audit entries listed as finding_history).
+                    details["previous"] = {
+                        "finding": case.finding, "notes": case.notes,
+                        "reviewed_by": case.reviewed_by.display_name if case.reviewed_by else None,
+                        "reviewed_at": rfc3339(case.reviewed_at)}
                 case.finding, case.notes = finding, notes.strip()
+                details["notes"] = case.notes
                 case.status = ReviewCase.Status.CLOSED
                 case.reviewed_by, case.reviewed_at = self.staff, timezone.now()
                 if case.assigned_to is None:

@@ -11,6 +11,7 @@ from apps.accounts.models import StaffAccount
 from apps.audit.models import AuditEvent
 from apps.common.timefmt import rfc3339
 from apps.events.models import OutboxEvent
+from apps.internal import review_notes
 from apps.internal.serializers import mask_email, payment_row, screening_to_dict
 from apps.payments import settlement
 from apps.payments.models import Operation, Payment
@@ -219,6 +220,10 @@ def operation_to_dict(op: Operation) -> dict:
         "created_at": rfc3339(op.created_at),
         "completed_at": rfc3339(op.completed_at),
         "network": network_trace(op),
+        # UC-42: administrators' review notes on an unresolved or escalated operation.
+        "notes": review_notes.notes("operation.review_noted", target_type="payment",
+                                    target_id=op.payment.public_id,
+                                    details={"operation_id": op.public_id}),
     }
 
 

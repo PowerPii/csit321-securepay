@@ -267,6 +267,57 @@ describe("dashboard", () => {
       action: "save", finding: "confirmed_fraud", notes: "Card tested on several stores" });
     await waitFor(() => expect(screen.getByRole("button", { name: "Reopen case" })).toBeTruthy());
   });
+  it("asks for a finding before saving and shows earlier findings (UC-49)", async () => {
+    const caseRow = {
+      id: "scr_9", payment: { id: "pay_9", reference: "SP-5LKD-2ZZ8", amount: 98000, currency: "SGD", status: "blocked" },
+      merchant: { id: "mer_1", name: "Demo Shop" }, score: 0.93, outcome: "block", decision: "blocked",
+      reasons: ["blocklisted_card"], occurred_at: "2026-11-02T04:47:00Z",
+      review: { status: "open", assigned_to: null, finding: "false_positive", notes: "Known customer", reviewed_by: "Daniel Lim",
+        reviewed_at: "2026-11-02T05:00:00Z" },
+    };
+    const caseDetail = { ...caseRow, payment: { ...caseRow.payment, order_reference: "ORD-1040", card: null, customer: null,
+      outcome_reason: "fraud_rule", created_at: "2026-11-02T04:47:00Z" }, screening: { ...screening, outcome: "block", score: 0.93 },
+      linked_activity: { window_hours: 24, card: null, email: null, ip: null }, related: [],
+      finding_history: [
+        { finding: "confirmed_fraud", notes: "Chargeback came in", by: "Daniel Lim", at: "2026-11-03T05:00:00Z" },
+        { finding: "false_positive", notes: "Known customer", by: "Daniel Lim", at: "2026-11-02T05:00:00Z" },
+      ] };
+    const calls = mockFetch({
+      "GET /me": () => json(analyst),
+      "GET /alerts/unread": () => json({ unread: 0, latest_at: null }),
+      "GET /reviews/scr_9": () => json({ ...caseDetail, review: { ...caseDetail.review, finding: null } }),
+    });
+    at("/reviews/scr_9");
+    fireEvent.click(await screen.findByRole("button", { name: "Save finding" }));
+    expect(await screen.findByText(/Choose a finding before you save/)).toBeTruthy();
+    expect(calls.filter((c) => c.method === "POST")).toHaveLength(0);
+    expect(screen.getByText("Finding history")).toBeTruthy();
+    expect(screen.getByText(/Chargeback came in/)).toBeTruthy();
+    expect(screen.getByText(/· Known customer/)).toBeTruthy();
+  });
+
+  it("lets an administrator record a note on an escalated operation (UC-42)", async () => {
+    const admin = { ...analyst, id: "stf_9", name: "Admin", role: "administrator", role_label: "Administrator" };
+    const op = { id: "op_1", type: "capture", status: "unresolved", amount: 8990, simulator_reference: null,
+      reconciliation_checks: 6, last_checked_at: "2026-11-02T07:00:00Z", next_check_at: null,
+      escalated_at: "2026-11-02T07:00:00Z", created_at: "2026-11-02T06:55:00Z", completed_at: null, notes: [] };
+    const noted = { ...op, notes: [{ note: "Still no answer; emailed the processor.", by: "Admin", at: "2026-11-02T08:00:00Z",
+      escalated: true, operation_status: "unresolved" }] };
+    const calls = mockFetch({
+      "GET /me": () => json(admin),
+      "GET /alerts/unread": () => json({ unread: 0, latest_at: null }),
+      "GET /payments/pay_1": [() => json(detail({ operations: [op], actions: { capture: false, cancel: false, refund: false, recheck: true, review: false } })),
+        () => json(detail({ operations: [noted], actions: { capture: false, cancel: false, refund: false, recheck: true, review: false } }))],
+      "POST /operations/op_1/notes": () => json({ operation: noted }, 201),
+    });
+    at("/payments/pay_1");
+    expect(await screen.findByText("No notes yet.")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Note on this review"), { target: { value: "Still no answer; emailed the processor." } });
+    fireEvent.click(screen.getByRole("button", { name: "Add note" }));
+    expect(await screen.findByText("Still no answer; emailed the processor.", { selector: "p" })).toBeTruthy();
+    expect(calls.find((c) => c.method === "POST")!.body).toEqual({ note: "Still no answer; emailed the processor." });
+  });
+
   it("shows the overview: today's tiles, the 14-day chart and the latest payments", async () => {
     const daily = Array.from({ length: 14 }, (_, i) => ({
       date: `2026-11-${String(i + 3).padStart(2, "0")}`, approved: i % 3, declined: i % 2, blocked: i === 13 ? 2 : 0, volume: 1000 * i,

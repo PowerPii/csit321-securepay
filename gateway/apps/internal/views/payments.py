@@ -19,6 +19,7 @@ from apps.audit.models import AuditEvent
 from apps.audit.models import record as audit
 from apps.common.errors import ApiError, invalid, not_found
 from apps.common.views import body_or_empty
+from apps.internal import review_notes
 from apps.internal.access import ADMIN, OPERATOR, StaffAPIView, get_payment, visible_payments
 from apps.internal.payment_details import operation_to_dict, payment_detail
 from apps.internal.query_params import bounded_int, date_range, local_zone
@@ -231,6 +232,30 @@ class RefundView(StaffAPIView):
                                         self.actor())
         refund = refunds.submit(refund, created, request.request_id)
         return Response(refund_to_dict(refund), status=status.HTTP_201_CREATED)
+
+
+class OperationNoteView(StaffAPIView):
+    """UC-42: an administrator records a note on the review of an unresolved or escalated
+    operation (for example, "still no answer; asked the processor by email"). The note goes
+    to the audit log, so every note stays; it never changes the operation's outcome."""
+
+    roles = ADMIN
+
+    def post(self, request, operation_id: str):
+        operation = Operation.objects.select_related("payment__merchant").filter(
+            public_id=operation_id[:32]).first()
+        if operation is None:
+            raise not_found()
+        note = review_notes.clean_note(body_or_empty(request))
+        audit("operation.review_noted", actor_type=AuditEvent.ActorType.STAFF,
+              actor_id=self.staff.public_id, merchant_id=operation.payment.merchant.public_id,
+              target_type="payment", target_id=operation.payment.public_id,
+              request_id=request.request_id,
+              details={"operation_id": operation.public_id, "note": note,
+                       "operation_status": operation.status,
+                       "escalated": operation.escalated_at is not None})
+        return Response({"operation": operation_to_dict(operation)},
+                        status=status.HTTP_201_CREATED)
 
 
 class OperationRecheckView(StaffAPIView):

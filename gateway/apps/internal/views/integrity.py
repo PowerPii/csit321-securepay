@@ -3,6 +3,8 @@
 * GET  integrity : the page in one call: latest run of each kind, the key report, schedule.
 * GET  integrity/runs?kind=&page= : run history, newest first.
 * GET  integrity/runs/{id} : one run with its findings.
+* POST integrity/runs/{id}/review {note} : record the outcome of an investigation (UC-40)
+  or the action taken on the self-checks (UC-46), in the audit log.
 * POST integrity/run {kind} : run a check or the clean-up now (FR-ADM-09, FR-ADM-15,
   NFR-PRI-01). 409 run_in_progress if the worker is running the same kind.
 * POST security/keys/rotate {purpose, code} : rotate a data key after re-entering the
@@ -16,6 +18,7 @@ from apps.audit.models import record as audit
 from apps.common.errors import ApiError, invalid, not_found
 from apps.common.timefmt import rfc3339
 from apps.common.views import body_or_empty
+from apps.internal import review_notes
 from apps.internal.access import ADMIN, StaffAPIView
 from apps.internal.query_params import bounded_int
 from apps.security import keyring, maintenance
@@ -38,6 +41,10 @@ def run_to_dict(run: MaintenanceRun | None, full: bool = True) -> dict | None:
     }
     if full:
         data["summary"] = run.summary
+        # UC-40 / UC-46: the administrator's recorded outcome or action, newest first.
+        data["reviews"] = review_notes.notes("maintenance.reviewed",
+                                             target_type="maintenance_run",
+                                             target_id=run.public_id)
     return data
 
 
@@ -95,6 +102,27 @@ class IntegrityRunDetailView(StaffAPIView):
         if run is None:
             raise not_found()
         return Response(run_to_dict(run))
+
+
+class IntegrityRunReviewView(StaffAPIView):
+    """UC-40: record the outcome of investigating a flagged integrity check. UC-46: record the
+    action taken on the card data self-checks. The note goes to the audit log (so earlier ones
+    stay) and is shown with the run; it does not change the run's result."""
+
+    roles = ADMIN
+
+    def post(self, request, run_id: str):
+        run = MaintenanceRun.objects.filter(public_id=run_id[:32]).first()
+        if run is None or run.kind == MaintenanceRun.Kind.RETENTION:
+            raise not_found()
+        message = ("Write the outcome of the investigation." if run.kind == MaintenanceRun.Kind.INTEGRITY
+                   else "Write the action taken.")
+        note = review_notes.clean_note(body_or_empty(request), required_message=message)
+        audit("maintenance.reviewed", actor_type=AuditEvent.ActorType.STAFF,
+              actor_id=self.staff.public_id, target_type="maintenance_run",
+              target_id=run.public_id, request_id=request.request_id,
+              details={"note": note, "kind": run.kind, "outcome": run.outcome})
+        return Response({"run": run_to_dict(run), **overview()}, status=201)
 
 
 class IntegrityRunNowView(StaffAPIView):

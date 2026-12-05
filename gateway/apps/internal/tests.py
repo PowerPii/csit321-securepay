@@ -200,6 +200,33 @@ def test_capture_without_answer_is_202_and_admin_rechecks(operator, admin, shop,
     assert r.status_code == 409
 
 
+def test_admin_records_notes_on_an_escalated_operation(operator, admin, shop, fake_sim):
+    """UC-42: the administrator records a note on the review; notes are kept, newest first,
+    and never change the outcome."""
+    payment = pay(shop)
+    fake_sim.settle_mode = "hang"
+    post(operator, f"/internal/payments/{payment.public_id}/capture")
+    op = Operation.objects.get(type="capture")
+    Operation.objects.filter(pk=op.pk).update(escalated_at=op.created_at)
+    path = f"/internal/operations/{op.public_id}/notes"
+    assert post(operator, path, {"note": "x"}).status_code == 403
+    r = post(admin, path, {"note": "  "})
+    assert r.status_code == 400 and r.json()["error"]["code"] == "note_required"
+    assert post(admin, path, {"note": "x" * 1001}).status_code == 400
+    assert post(admin, "/internal/operations/op_nope/notes", {"note": "x"}).status_code == 404
+    r = post(admin, path, {"note": "Re-checked twice, still no answer."})
+    assert r.status_code == 201, r.content
+    post(admin, path, {"note": "Asked the processor by email."})
+    detail = admin.get(f"/internal/payments/{payment.public_id}").json()
+    notes = next(o for o in detail["operations"] if o["id"] == op.public_id)["notes"]
+    assert [n["note"] for n in notes] == ["Asked the processor by email.",
+                                          "Re-checked twice, still no answer."]
+    assert notes[0]["by"] == admin.account.display_name and notes[0]["escalated"] is True
+    op.refresh_from_db()
+    assert op.status == "unresolved"  # a note never sets the outcome
+    assert AuditEvent.objects.filter(action="operation.review_noted").count() == 2
+
+
 # --- D6 / D6b fraud review ------------------------------------------------------------------
 
 @pytest.fixture
@@ -256,6 +283,18 @@ def test_analyst_records_a_finding_without_changing_the_payment(analyst, flagged
     r = post(analyst, f"/internal/reviews/{case_id}", {"action": "reopen"})
     assert r.json()["review"]["status"] == "open"
     assert ReviewCase.objects.get().finding == "false_positive"
+    # UC-49: a missing finding is asked for; an update keeps the earlier version.
+    r = post(analyst, f"/internal/reviews/{case_id}", {"action": "save", "notes": "x"})
+    assert r.status_code == 400 and r.json()["error"]["code"] == "finding_required"
+    r = post(analyst, f"/internal/reviews/{case_id}",
+             {"action": "save", "finding": "confirmed_fraud", "notes": "Chargeback came in"})
+    assert r.json()["review"]["finding"] == "confirmed_fraud"
+    history = r.json()["finding_history"]
+    assert [(h["finding"], h["notes"]) for h in history] == [
+        ("confirmed_fraud", "Chargeback came in"), ("false_positive", "Known customer")]
+    latest = AuditEvent.objects.filter(action="review.finding_recorded").order_by("-pk").first()
+    assert latest.details["previous"]["finding"] == "false_positive"
+    assert latest.details["previous"]["notes"] == "Known customer"
 
 
 def test_case_shows_linked_attempts(analyst, shop, fake_sim):

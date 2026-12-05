@@ -156,6 +156,15 @@ export interface Operation {
   escalated_at: string | null;
   created_at: string;
   completed_at: string | null;
+  /** UC-42: administrators' review notes, newest first (kept in the audit log). */
+  notes: ReviewNote[];
+}
+
+/** A note recorded on a review (UC-40, UC-42, UC-46), newest first. */
+export interface ReviewNote {
+  note: string;
+  by: string;
+  at: string;
 }
 
 export interface Refund {
@@ -312,6 +321,8 @@ export interface CaseDetail extends CaseRow {
     created_at: string;
   };
   screening: Screening;
+  /** UC-49: every finding recorded on the case, newest first; earlier versions are kept. */
+  finding_history?: { finding: string; notes?: string; by: string; at: string }[];
   linked_activity: { window_hours: number; card: LinkCount | null; email: LinkCount | null; ip: LinkCount | null };
   related: {
     case_id: string | null;
@@ -543,6 +554,8 @@ export interface MaintenanceRun {
   started_at: string;
   finished_at: string;
   started_by: string | null;
+  /** UC-40 / UC-46: recorded outcome of the investigation or action taken, newest first. */
+  reviews?: ReviewNote[];
   summary?: {
     checks?: SelfCheckResult[];
     counts?: Record<string, number>;

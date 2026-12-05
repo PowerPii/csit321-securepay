@@ -15,6 +15,8 @@ import { Badge, ErrorAlert, Row, ScrollBox, Section, SrOnly } from "../component
 import {
   actionLabel, actorLabel, cardLabel, longDate, money, parseMoney, riskLabel, statusLabel, statusTone, timeOnly, titleCase,
 } from "../format";
+import { useStaff } from "../auth";
+import { AddNote, NoteList } from "../components/ReviewNotes";
 import { FraudDecision } from "./FraudDecision";
 import { DISPUTE_REASON, DISPUTE_STATUS } from "./Disputes";
 
@@ -269,6 +271,7 @@ function ThreeDS({ t }: { t: ThreeDSecure }) {
 
 function Operations({ p }: { p: Detail }) {
   const client = useQueryClient();
+  const isAdmin = useStaff().role === "administrator";
   const recheck = useMutation({
     mutationFn: (id: string) => post<{ settled: boolean }>(`/operations/${id}/recheck`),
     onSuccess: () => client.invalidateQueries({ queryKey: ["payment", p.id] }),
@@ -276,7 +279,7 @@ function Operations({ p }: { p: Detail }) {
   // Shown once anything beyond a plain answered authorisation happened (S4 evidence stays).
   const interesting = p.operations.filter((o) => o.type !== "authorise" || o.status !== "succeeded"
     || o.reconciliation_checks > 0 || o.escalated_at);
-  if (!interesting.length && !p.actions.recheck) return null;
+  if (!interesting.length && !p.actions.recheck && !p.operations.some((o) => o.notes?.length)) return null;
   return (
     <Section title="Processor operations">
       <Typography variant="body2" color="text.secondary" mb={1}>
@@ -316,9 +319,21 @@ function Operations({ p }: { p: Detail }) {
       {recheck.data && (
         <Alert severity={recheck.data.settled ? "success" : "warning"} sx={{ mt: 1 }}>
           {recheck.data.settled ? "The simulator answered; the operation is settled." : "Still no answer from the simulator."}
+          {isAdmin && " Record a note on your review below."}
         </Alert>
       )}
       <ErrorAlert error={recheck.error} />
+      {p.operations.filter((o) => o.notes?.length || (isAdmin && (o.escalated_at || o.status === "unresolved"))).map((o) => (
+        <Box key={o.id} mt={2}>
+          {/* UC-42: the administrator records a note on the review; notes never set the outcome. */}
+          <Typography variant="subtitle2" component="h3" mb={0.5}>Review notes · {titleCase(o.type)} {o.id}</Typography>
+          <NoteList notes={o.notes} empty="No notes yet." />
+          {isAdmin && (
+            <AddNote path={`/operations/${o.id}/notes`} label="Note on this review" button="Add note"
+              onSaved={() => client.invalidateQueries({ queryKey: ["payment", p.id] })} />
+          )}
+        </Box>
+      ))}
     </Section>
   );
 }

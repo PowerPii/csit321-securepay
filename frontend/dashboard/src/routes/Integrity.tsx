@@ -12,6 +12,7 @@ import { useState } from "react";
 import {
   api, post, type DataKeyRow, type IntegrityOverview, type MaintenanceRun, type RunKind, type SelfCheckResult,
 } from "../api/client";
+import { AddNote, NoteList } from "../components/ReviewNotes";
 import { Badge, ErrorAlert, PageHeader, Section, SrOnly } from "../components/ui";
 import { longDate, titleCase } from "../format";
 
@@ -42,6 +43,21 @@ function RunNow({ kind, label }: { kind: RunKind; label: string }) {
       </Button>
       <ErrorAlert error={run.error} />
     </Stack>
+  );
+}
+
+/** UC-40 / UC-46: the administrator records the outcome of an investigation, or the action
+ *  taken, on the latest run. Each note goes to the audit log and is listed here. */
+function RunReview({ run, label, button }: { run: MaintenanceRun | null; label: string; button: string }) {
+  const client = useQueryClient();
+  if (!run) return null;
+  return (
+    <Box mt={2}>
+      <Typography variant="subtitle2" component="h3" mb={0.5}>{label}</Typography>
+      <NoteList notes={run.reviews} empty="Nothing recorded for this run yet." />
+      <AddNote<IntegrityOverview> path={`/integrity/runs/${run.id}/review`} label={label} button={button}
+        onSaved={(data) => client.setQueryData(["integrity"], data)} />
+    </Box>
   );
 }
 
@@ -88,6 +104,7 @@ function SelfChecks({ data }: { data: IntegrityOverview }) {
       <Typography variant="caption" color="text.secondary" display="block" mt={1}>
         These checks show the practices are followed. They are not a PCI DSS assessment and claim no certification.
       </Typography>
+      <RunReview run={run} label="Action taken" button="Record action" />
     </Section>
   );
 }
@@ -119,8 +136,14 @@ function IntegrityChecks({ data }: { data: IntegrityOverview }) {
               {" "}(audit entries {s.audit.findings.map((f) => f.event_id ?? `seal ${f.position}`).slice(0, 20).join(", ")})
             </Alert>
           )}
+          {(s.payments.findings.length > 0 || s.audit.findings.length > 0) && (
+            <Typography variant="body2" color="text.secondary">
+              Review each flagged record against the audit log, then record the outcome of your investigation below.
+            </Typography>
+          )}
         </Stack>
       )}
+      <RunReview run={run} label="Outcome of the investigation" button="Record outcome" />
     </Section>
   );
 }

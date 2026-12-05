@@ -189,8 +189,16 @@ export function LimitsPage() {
   });
   const set = (k: "amount" | "key" | "ip", v: string) => { setSaved(false); setForm({ ...values!, [k]: v }); };
   const whole = (v: string) => /^\d+$/.test(v) && Number(v) >= 1 && Number(v) <= 10000;
-  const valid = !!values && amount !== null && whole(values.key) && whole(values.ip)
-    && !!l && amount >= l.bounds.max_amount_cents[0] && amount <= l.bounds.max_amount_cents[1];
+  // UC-36 / UC-43: an invalid value shows an error next to the field; the current limits
+  // stay in force until a valid change is confirmed.
+  const amountError = !values || !l ? null
+    : amount === null ? "Enter an amount in dollars and cents, for example 5000.00."
+    : amount < l.bounds.max_amount_cents[0] || amount > l.bounds.max_amount_cents[1]
+      ? `Enter an amount from ${money(l.bounds.max_amount_cents[0])} to ${money(l.bounds.max_amount_cents[1])}.` : null;
+  const rateError = (v: string | undefined) => (v === undefined || whole(v) ? null : "Enter a whole number from 1 to 10,000.");
+  const keyError = form ? rateError(values?.key) : null;
+  const ipError = form ? rateError(values?.ip) : null;
+  const valid = !!values && !!l && !amountError && !keyError && !ipError;
   return (
     <>
       <PageHeader title="Limits" subtitle="Maximum amount per payment and request rate limits for the merchant API" />
@@ -200,15 +208,19 @@ export function LimitsPage() {
         <Section title="Current limits">
           <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "repeat(3, 1fr)" }, mb: 2 }}>
             <TextField label="Maximum per payment (SGD)" value={values.amount} onChange={(e) => set("amount", e.target.value)}
-              helperText={`Up to ${money(l.bounds.max_amount_cents[1])}. Above it: "amount exceeds limit", before screening.`} />
+              error={!!form && !!amountError}
+              helperText={form && amountError ? amountError : `Up to ${money(l.bounds.max_amount_cents[1])}. Above it: "amount exceeds limit", before screening.`} />
             <TextField label="Requests a minute per API key" value={values.key} onChange={(e) => set("key", e.target.value)}
-              helperText={`Default ${l.defaults.api_key_requests_per_minute}`} />
+              error={!!keyError} helperText={keyError ?? `Default ${l.defaults.api_key_requests_per_minute}`} />
             <TextField label="Requests a minute per IP address" value={values.ip} onChange={(e) => set("ip", e.target.value)}
-              helperText={`Default ${l.defaults.ip_requests_per_minute}`} />
+              error={!!ipError} helperText={ipError ?? `Default ${l.defaults.ip_requests_per_minute}`} />
           </Box>
           <Stack direction="row" alignItems="center" gap={2}>
             <Button variant="contained" disabled={!form || !valid} onClick={() => setConfirming(true)}>Save limits</Button>
             {form && <Button onClick={() => setForm(null)}>Cancel</Button>}
+            {form && !valid && (
+              <Typography variant="caption" color="error" role="alert">Correct the highlighted value. The current limits stay in force.</Typography>
+            )}
             <Typography variant="caption" color="text.secondary">
               {l.updated_at ? `Last changed ${longDate(l.updated_at)} by ${l.updated_by}.` : "Using the defaults."} Every change is in the audit log.
             </Typography>

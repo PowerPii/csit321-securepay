@@ -97,6 +97,12 @@ describe("limits", () => {
     await expectAccessible();
     fireEvent.change(amount, { target: { value: "20000" } });
     expect((screen.getByRole("button", { name: "Save limits" }) as HTMLButtonElement).disabled).toBe(true); // above the ceiling
+    // UC-36 / UC-43: the error is shown next to the field, and the current limits stay.
+    expect(screen.getByText("Enter an amount from S$ 0.50 to S$ 10,000.00.")).toBeTruthy();
+    expect(screen.getByText(/The current limits stay in force/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Requests a minute per API key"), { target: { value: "abc" } });
+    expect(screen.getByText("Enter a whole number from 1 to 10,000.")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Requests a minute per API key"), { target: { value: "100" } });
     fireEvent.change(amount, { target: { value: "5000" } });
     fireEvent.click(screen.getByRole("button", { name: "Save limits" }));
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Confirm" }));

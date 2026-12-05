@@ -140,6 +140,7 @@ function CasePanel({ caseId, compact = false, onClose }: { caseId: string; compa
   const detail = useQuery({ queryKey: ["case", caseId], queryFn: () => api<Detail>(`/reviews/${caseId}`) });
   const [finding, setFinding] = useState("");
   const [notes, setNotes] = useState("");
+  const [findingMissing, setFindingMissing] = useState(false);
   useEffect(() => {
     if (detail.data) {
       setFinding(detail.data.review.finding ?? "");
@@ -229,7 +230,7 @@ function CasePanel({ caseId, compact = false, onClose }: { caseId: string; compa
       <Stack direction="row" gap={1} flexWrap="wrap" role="radiogroup" aria-label="Finding">
         {Object.entries(FINDING_LABELS).map(([value, label]) => (
           <Chip key={value} label={label} clickable={!closed} role="radio" aria-checked={finding === value}
-            onClick={() => !closed && setFinding(value)}
+            onClick={() => { if (!closed) { setFinding(value); setFindingMissing(false); } }}
             sx={{ fontWeight: 600, bgcolor: finding === value ? "#333" : "#e6e6e6", color: finding === value ? "#fff" : "#333",
               border: "1px solid #8a8a8a" }} />
         ))}
@@ -246,18 +247,38 @@ function CasePanel({ caseId, compact = false, onClose }: { caseId: string; compa
             {FINDING_LABELS[c.review.finding ?? ""]} recorded by {c.review.reviewed_by} on {longDate(c.review.reviewed_at)}.
           </Alert>
           <Button variant="outlined" onClick={() => act.mutate({ action: "reopen" })} disabled={act.isPending}>Reopen case</Button>
+          <Typography variant="caption" color="text.secondary">Reopen the case to update the finding; the earlier one is kept.</Typography>
         </>
       ) : (
         <>
-          <Button variant="contained" size="large" disabled={!finding || act.isPending}
-            onClick={() => act.mutate({ action: "save", finding, notes })}>
-            Save finding
+          {findingMissing && (
+            <Alert severity="warning" role="alert">Choose a finding before you save: confirmed fraud, false positive or inconclusive.</Alert>
+          )}
+          <Button variant="contained" size="large" disabled={act.isPending}
+            onClick={() => (finding ? act.mutate({ action: "save", finding, notes }) : setFindingMissing(true))}>
+            {c.review.finding ? "Update finding" : "Save finding"}
           </Button>
           <Button variant="outlined" disabled={act.isPending}
             onClick={() => act.mutate({ action: mine ? "unassign" : "assign" })}>
             {mine ? "Unassign me" : "Assign to me"}
           </Button>
         </>
+      )}
+      {(c.finding_history?.length ?? 0) > 1 && (
+        <Box>
+          {/* UC-49: an updated finding keeps the earlier versions. */}
+          <Typography fontWeight={600} mb={0.5}>Finding history</Typography>
+          <Stack component="ul" gap={0.75} sx={{ listStyle: "none", p: 0, m: 0 }}>
+            {c.finding_history!.map((h, i) => (
+              <Box component="li" key={`${h.at}-${i}`} sx={{ borderLeft: "3px solid #8a8a8a", pl: 1.25 }}>
+                <Typography variant="body2">
+                  <strong>{FINDING_LABELS[h.finding] ?? h.finding}</strong>{i === 0 ? " (current)" : ""}{h.notes ? ` · ${h.notes}` : ""}
+                </Typography>
+                <Typography variant="caption" color="text.secondary">{h.by} · {longDate(h.at)}</Typography>
+              </Box>
+            ))}
+          </Stack>
+        </Box>
       )}
       {!compact && <FraudDecision screening={c.screening} badge={CASE_DECISION_LABELS[c.decision] ?? c.decision} />}
       {compact && (

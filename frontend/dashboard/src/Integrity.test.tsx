@@ -106,6 +106,27 @@ describe("integrity and keys", () => {
     expect(calls.find((c) => c.url.endsWith("/security/keys/rotate"))?.body).toEqual({ purpose: "vault", code: "123456" });
   });
 
+  it("records the outcome of an investigation and the action taken (UC-40, UC-46)", async () => {
+    const reviewed = overview({ runs: { ...overview().runs, integrity: { ...overview().runs.integrity,
+      reviews: [{ note: "Checked against the audit log: our own test edit.", by: "Admin", at: "2026-11-16T03:00:00Z" }] } } });
+    const calls = mockFetch({
+      ...common,
+      "GET /integrity": () => json(overview()),
+      "POST /integrity/runs/mrn_integrity/review": () => json(reviewed),
+    });
+    at("/integrity");
+    expect(await screen.findByText(/record the outcome of your investigation below/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Record outcome" }));
+    expect(await screen.findByText("Write a note before you save.")).toBeTruthy();
+    expect(calls.filter((c) => c.method === "POST")).toHaveLength(0);
+    fireEvent.change(screen.getByLabelText("Outcome of the investigation"),
+      { target: { value: "Checked against the audit log: our own test edit." } });
+    fireEvent.click(screen.getByRole("button", { name: "Record outcome" }));
+    expect(await screen.findByText("Checked against the audit log: our own test edit.")).toBeTruthy();
+    expect(calls.find((c) => c.method === "POST")?.body).toEqual({ note: "Checked against the audit log: our own test edit." });
+    expect(screen.getByRole("button", { name: "Record action" })).toBeTruthy();
+  });
+
   it("runs the clean-up on demand", async () => {
     const calls = mockFetch({
       ...common,

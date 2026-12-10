@@ -541,6 +541,25 @@ inbox of the step-up code emails it sends:
 nohup bash deploy/demo.sh traffic --minutes 90 > traffic.log 2>&1 &
 ```
 
+For lived-in dashboards (shop orders, captures, refunds, cancels, step-ups, customer accounts
+with history), `demo.sh story` makes real Volt & Co. orders the way shoppers do: cart and
+delivery form on the shop, card on the hosted checkout (most of the 24 fictional shoppers signed
+in to an account, `<name>.volt@example.com`, password in `deploy/secrets/demo_customer_password`,
+made on the first run), the emailed code for orders over S$500, then the shop's API key captures,
+part-captures, refunds, cancels or leaves each one authorised. Nothing is written to a database
+directly. Every order comes from the server's IP address and the fraud model counts tries and
+distinct cards per IP for an hour, so it goes at about 60 an hour (it slows itself down if
+screening starts flagging ordinary orders) and restocks the shop before every 100. 1,000 orders
+take about 17 hours: take a backup first (section 9; restoring it is the undo), then run it in the
+background over two or three nights and stop it at least an hour before the demo:
+
+```bash
+bash deploy/backup/backup.sh
+nohup bash deploy/demo.sh story --orders 1000 > story.log 2>&1 &
+tail -f story.log        # Ctrl-C stops the tail, not the run
+bash deploy/demo.sh story --stop   # stop early (also an hour before the demo)
+```
+
 Then, an hour before, `bash deploy/demo.sh preflight`: deploy freeze, watchdog, smoke check,
 one real test payment through the shop with a fresh card, and `demo_check`; it ends with
 **READY** or **NOT READY** and what failed.

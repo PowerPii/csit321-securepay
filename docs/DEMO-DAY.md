@@ -23,6 +23,7 @@ rehearsal 2 in the last week of March; **M8 live demo 2 Apr 2027**.
 | --- | --- | --- |
 | Once, now | Fifa | Watchdog cron + alert channel, uptime monitor, weekly restore test (RUNBOOK 9, 9a). Check the alert arrives: `bash deploy/watchdog.sh --test-alert` |
 | 1 week before | Fifa | Copy backups to a laptop (`rsync`, RUNBOOK 9). Fallback laptop drill (section 4) on the laptop that goes to the room. Backup video recorded or re-recorded if anything visible changed (section 5) |
+| 3 to 4 nights before | Fifa | Lived-in sample data: `deploy/backup/backup.sh` first (the undo), then `nohup bash deploy/demo.sh story --orders 1000 > story.log 2>&1 &` (real Volt & Co. orders by 24 fictional shoppers, about 60 an hour, so about 17 hours over two or three nights; RUNBOOK 11a). Check `tail story.log` each morning; stop it with `bash deploy/demo.sh story --stop` at least an hour before the demo |
 | 48 h before | Fifa | **Freeze**: GitHub variable `MERGE_FREEZE_UNTIL` and `bash deploy/freeze.sh on` (RUNBOOK 10a). Tell the team in the chat |
 | Day before | Fifa | `deploy/backup/backup.sh`, then a server snapshot (RUNBOOK 9). `bash deploy/demo.sh reset` once to see it all PASS |
 | Morning | Fifa | Before the reset: `nohup bash deploy/demo.sh traffic --minutes 90 &` (about 55 real payments for the dashboard's Fraud insights charts, spread over 90 minutes; it runs from the server, not the hotspot). Then `bash deploy/demo.sh reset`: copy today's cards and emails onto the cheat sheet |

@@ -2,7 +2,7 @@
 
 A merchant creates a payment with `minimum_age` (age-restricted goods). Checkout then asks
 the shopper for a proof before the card step. The proof is made in the shopper's browser on
-SecurePay Bank's own page (bank.<domain>/prove-age), from the birth date the bank holds;
+Kopi Bank's own page (bank.<domain>/prove-age), from the birth date the bank holds;
 the gateway receives only:
 
 * the bank's credential, the commitment Poseidon(birth, salt), and the bank's signature;
@@ -163,7 +163,7 @@ def submit(payment: Payment, body: dict, request_id: str = "") -> Payment:
                   merchant_id=payment.merchant.public_id, target_type="payment",
                   target_id=payment.public_id, request_id=request_id,
                   details={"minimum_age": payment.minimum_age, "method": "zk_groth16",
-                           "issuer": "SecurePay Bank"})
+                           "issuer": "Kopi Bank"})
     return payment
 
 

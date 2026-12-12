@@ -1,4 +1,4 @@
-"""v2 bank sandbox, slice 1: payouts arrive in the merchant's SecurePay Bank account."""
+"""v2 bank sandbox, slice 1: payouts arrive in the merchant's Kopi Bank account."""
 import pytest
 
 from apps.bank.models import BankAccount, BankTransaction

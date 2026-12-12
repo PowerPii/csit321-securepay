@@ -1,4 +1,4 @@
-"""SecurePay Bank's 3-D Secure authentications (v2, docs/v2/THREE-DS.md).
+"""Kopi Bank's 3-D Secure authentications (v2, docs/v2/THREE-DS.md).
 
 One row per payment the gateway asked the bank to authenticate. The bank keeps a keyed
 hash of the card number (to match the later 0100), never the number. The one-time code is

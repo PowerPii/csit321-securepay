@@ -1,4 +1,4 @@
-"""SecurePay Bank online banking for shoppers (docs/v2/BANK.md, slice 2).
+"""Kopi Bank online banking for shoppers (docs/v2/BANK.md, slice 2).
 
 A shopper opens a personal account on the bank's own site (bank.<domain>). It opens with
 S$1,000 of sandbox money and a Visa debit card (apps/bank/cards.py). Signing in shows the

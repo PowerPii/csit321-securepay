@@ -58,9 +58,9 @@ describe("network health", () => {
     at("/network");
     expect(await screen.findByRole("heading", { name: "Network health" })).toBeTruthy();
     expect(await screen.findByText("4 messages waiting to be delivered to it")).toBeTruthy();
-    expect(screen.getByText(/SecurePay Bank: down for 1 min 15 s/)).toBeTruthy();
+    expect(screen.getByText(/Kopi Bank: down for 1 min 15 s/)).toBeTruthy();
     const table = screen.getByRole("table", { name: "Network incidents" });
-    expect(table.textContent).toContain("SecurePay Bank");
+    expect(table.textContent).toContain("Kopi Bank");
     expect(table.textContent).toContain("Down");
   });
 

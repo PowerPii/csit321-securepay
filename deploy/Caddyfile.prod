@@ -4,7 +4,7 @@
 #
 # Public on 80/443:  gateway.{$DOMAIN}  shop.{$DOMAIN}  mail.{$DOMAIN} (basic auth)
 #                    www.{$DOMAIN} (marketing website)  {$DOMAIN} (redirects to www.)
-#                    bank.{$DOMAIN} (v2 SecurePay Bank sandbox, docs/v2/BANK.md)
+#                    bank.{$DOMAIN} (v2 Kopi Bank sandbox, docs/v2/BANK.md)
 # Private on 8443:   simulator.securepay.internal, gateway.securepay.internal
 #   Port 8443 is never published, so only containers on the private Docker networks reach
 #   those two sites. They use Caddy's own internal CA, whose public root the apps trust.
@@ -96,7 +96,7 @@ shop.{$DOMAIN} {
 	import security_headers
 }
 
-# v2 SecurePay Bank sandbox (docs/v2/BANK.md): the bank's own online banking site for
+# v2 Kopi Bank sandbox (docs/v2/BANK.md): the bank's own online banking site for
 # shoppers. The page is a static bundle; /api/* goes to the bank (the issuer node) as
 # /bank/api/*. Nothing else of the simulator is reachable from here.
 bank.{$DOMAIN} {

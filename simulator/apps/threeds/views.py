@@ -1,4 +1,4 @@
-"""SecurePay Bank's 3-D Secure API (/sim/3ds), called only by the gateway.
+"""Kopi Bank's 3-D Secure API (/sim/3ds), called only by the gateway.
 
 The gateway relays the cardholder's code from its checkout: in production the simulator is
 private, so the bank's challenge screen is drawn by the checkout. Every reply is signed.

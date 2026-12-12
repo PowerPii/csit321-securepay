@@ -1,4 +1,4 @@
-"""v2 issuing: merchants make virtual cards at SecurePay Bank (docs/v2/ISSUING.md)."""
+"""v2 issuing: merchants make virtual cards at Kopi Bank (docs/v2/ISSUING.md)."""
 import pytest
 
 from apps.audit.models import AuditEvent

@@ -1,4 +1,4 @@
-"""SecurePay Bank's card-management API (v2 issuing), called only by the gateway.
+"""Kopi Bank's card-management API (v2 issuing), called only by the gateway.
 
 Mounted under /sim/issuing with the rest of the simulator API, so it needs the gateway's
 simulator key and every reply is signed. The card number and security code are in the

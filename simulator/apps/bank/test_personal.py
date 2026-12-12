@@ -205,7 +205,7 @@ def test_a_debit_cards_3ds_code_arrives_in_the_bank_app(gw, browser):
     messages = browser.get("/bank/api/account").json()["messages"]
     assert len(messages) == 1
     text = messages[0]
-    assert text["status"] == "pending" and text["from"] == "SecurePay Bank"
+    assert text["status"] == "pending" and text["from"] == "Kopi Bank"
     assert text["code"] in text["text"] and "S$600.00 at Demo Shop" in text["text"]
     assert card["number"][-4:] in text["text"] and card["number"] not in text["text"]
     done = gw.post_json(f"/sim/3ds/{started['three_ds_id']}/challenge",

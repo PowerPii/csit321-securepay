@@ -1,4 +1,4 @@
-"""SecurePay Bank's public online-banking API (/bank/api), used by the bank's own site.
+"""Kopi Bank's public online-banking API (/bank/api), used by the bank's own site.
 
 Served by the issuer (SIM_ROLE issuer or all), the only node that holds the accounts. Caddy
 forwards https://bank.<domain>/api/* here; nothing else of the simulator is public. These

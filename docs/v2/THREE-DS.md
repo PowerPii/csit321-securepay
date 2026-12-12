@@ -2,7 +2,7 @@
 
 Until now, when fraud screening said **Verify**, SecurePay checked the shopper itself: an
 email code, or the shopper's passkey. With 3-D Secure, the **card's bank** does the check, as
-real card payments do. SecurePay Bank's access control server (ACS) sends the cardholder a
+real card payments do. Kopi Bank's access control server (ACS) sends the cardholder a
 code by text message. The shopper types it into the bank's screen. The bank returns a proof,
 and the proof goes with the authorisation.
 
@@ -13,7 +13,7 @@ is approved.
 
 ```
 shopper --pays S$600--> checkout --screening: Verify--> gateway
-gateway --POST /sim/3ds/authenticate--> SecurePay Bank ACS: enrolled? start a challenge, "text" a code
+gateway --POST /sim/3ds/authenticate--> Kopi Bank ACS: enrolled? start a challenge, "text" a code
 shopper --code--> checkout (bank's screen) --> gateway --POST /sim/3ds/{id}/challenge--> ACS: Y + ECI 05 + CAVV
 gateway --/sim/authorise + authentication--> acquirer --0100 with DE 48--> switch --> issuer: checks the CAVV, 00
 ```
@@ -31,7 +31,7 @@ gateway --/sim/authorise + authentication--> acquirer --0100 with DE 48--> switc
 - **Only on Verify.** A low-risk payment is not challenged. A blocked payment never reaches
   the bank.
 - **Enrolled cards:**
-  - SecurePay Bank's issued cards (`4571 20`);
+  - Kopi Bank's issued cards (`4571 20`);
   - the test card `4000 0000 0000 3220`;
   - the demo range `4000 3220 xxxx xxxx` (`python manage.py new_demo_card --kind three-ds`).
 
@@ -52,7 +52,7 @@ gateway --/sim/authorise + authentication--> acquirer --0100 with DE 48--> switc
   ask the bank, and the authorisation takes it as before. The security code is never sent to
   the ACS.
 - **No phone in the sandbox.** The bank's text message is shown on the bank's screen in the
-  checkout, marked as simulated. For a debit card of an account opened at the SecurePay Bank
+  checkout, marked as simulated. For a debit card of an account opened at the Kopi Bank
   sandbox (`4571 30`), the text arrives in the bank app's **Messages** instead, and the
   checkout links there ([BANK.md](BANK.md), slice 3).
 
@@ -61,7 +61,7 @@ gateway --/sim/authorise + authentication--> acquirer --0100 with DE 48--> switc
 1. In the demo shop, add items worth more than S$500. The S$500 rule makes screening ask for a
    check.
 2. Pay with `4000 0000 0000 3220` (any future expiry, any CVC).
-3. The checkout shows **SecurePay Bank · 3-D Secure, Confirm this payment**, with the
+3. The checkout shows **Kopi Bank · 3-D Secure, Confirm this payment**, with the
    simulated text message.
 4. Type a wrong code: "That code isn't right. 2 attempts left." Then type the right code. The
    payment is approved.
@@ -75,7 +75,7 @@ The same payment with `4242 4242 4242 4242` gets the email code, as before.
 - **Frictionless flow:** a real ACS may approve a low-risk payment without a code, using
   device data. Ours always challenges, because we only ask when screening said Verify.
 - **No merchant-side ECI** in the merchant API yet. The proof is visible to staff in the
-  dashboard. The liability shift is in place since chargebacks: SecurePay Bank will not
+  dashboard. The liability shift is in place since chargebacks: Kopi Bank will not
   dispute a payment approved with its own code as fraud ([CHARGEBACKS.md](CHARGEBACKS.md)).
 - **One bank.** The directory server step (which bank's ACS) is implied: every enrolled card
-  is SecurePay Bank's.
+  is Kopi Bank's.

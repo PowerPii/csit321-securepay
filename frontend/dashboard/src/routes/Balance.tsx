@@ -257,7 +257,7 @@ function PayoutsSection() {
   );
 }
 
-// v2 bank sandbox (docs/v2/BANK.md): the business account at SecurePay Bank, read from the
+// v2 bank sandbox (docs/v2/BANK.md): the business account at Kopi Bank, read from the
 // bank itself, so the operator sees each payout arrive on the other side.
 function BankAccountSection() {
   const q = useQuery({ queryKey: ["bank-account"], queryFn: () => api<BankAccount>("/bank-account"), refetchInterval: 10_000 });

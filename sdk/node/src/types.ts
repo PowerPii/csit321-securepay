@@ -25,7 +25,7 @@ export type CreatePayoutParams = Schemas["CreatePayoutRequest"];
 export type FxRates = Schemas["FxRates"];
 export type Currency = Payment["currency"];
 
-/** v2 issuing: a virtual card from SecurePay Bank (`securepay.issuing.cards`). */
+/** v2 issuing: a virtual card from Kopi Bank (`securepay.issuing.cards`). */
 export type IssuedCard = Schemas["IssuedCard"];
 export type CreateIssuedCardParams = Schemas["CreateIssuedCardRequest"];
 

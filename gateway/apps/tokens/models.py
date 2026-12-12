@@ -1,6 +1,6 @@
 """Saved cards (v2 network tokens, docs/v2/NETWORK-TOKENS.md).
 
-A shopper with an account saves a card once. SecurePay Bank's token service gives back a
+A shopper with an account saves a card once. Kopi Bank's token service gives back a
 network token bound to the shopper's passkey on that device; we keep only the token's
 reference and summaries. No card number, no token number and no security code is stored
 anywhere on the gateway, the vault included.

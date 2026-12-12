@@ -4,7 +4,7 @@ A signed-in shopper picks a saved card and approves with the passkey the card is
 
 1. The passkey answers a PAY_SAVED_CARD challenge made for this payment, offering only the
    card's own passkey. Another passkey, even the shopper's, is refused.
-2. SecurePay Bank's token service gives a one-time cryptogram for this amount and shop, to
+2. Kopi Bank's token service gives a one-time cryptogram for this amount and shop, to
    that device only, with the token number.
 3. Screening runs as for a typed-in card (same fingerprint and range). An Allow goes on; a
    Verify also goes on, because the shopper has just proved it is them with the passkey

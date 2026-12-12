@@ -1,6 +1,6 @@
 """SecurePay Token Service: network tokens for saved cards (v2, docs/v2/NETWORK-TOKENS.md).
 
-SecurePay Bank, the issuer on our network, is also the token service provider. A network
+Kopi Bank, the issuer on our network, is also the token service provider. A network
 token is a second card number, in its own range, that stands in for the real one:
 
 - it works only from the one device it was made for (the shopper's passkey), and

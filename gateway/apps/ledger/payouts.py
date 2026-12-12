@@ -1,7 +1,7 @@
 """Payouts: a merchant operator sends (part of) the available balance to the bank.
 
 v2 bank sandbox (docs/v2/BANK.md): the ledger moves the money at once, and the payout is
-`pending`. Once that commits, the transfer goes to SecurePay Bank, which credits the
+`pending`. Once that commits, the transfer goes to Kopi Bank, which credits the
 merchant's business account; the payout is then `paid` with the bank's reference. If the
 bank does not answer, the worker tries again (`send_pending`) with the same payout ID, which
 the bank credits once only.
@@ -60,12 +60,12 @@ def create(merchant, amount, *, actor_type: str, actor_id: str, request_id: str 
 
 
 def unavailable() -> ApiError:
-    return ApiError(503, "bank_unavailable", "SecurePay Bank did not answer. Try again.",
+    return ApiError(503, "bank_unavailable", "Kopi Bank did not answer. Try again.",
                     retry_after=2)
 
 
 def send(payout: Payout) -> bool:
-    """Ask SecurePay Bank to credit the payout; True once it is paid. Safe to repeat."""
+    """Ask Kopi Bank to credit the payout; True once it is paid. Safe to repeat."""
     from apps.ledger import bank
 
     if payout.status == Payout.Status.PAID:

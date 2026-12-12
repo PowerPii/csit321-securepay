@@ -1,4 +1,4 @@
-"""SecurePay Bank's accounts (v2 bank sandbox, docs/v2/BANK.md).
+"""Kopi Bank's accounts (v2 bank sandbox, docs/v2/BANK.md).
 
 - Business accounts (slice 1): one per merchant. A gateway payout is a transfer into it,
   credited once per payout ID.

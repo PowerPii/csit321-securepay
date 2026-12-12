@@ -60,7 +60,7 @@ export function AgeCheck({ sessionId, session, onUpdate }: Props) {
       {message && <p className="alert" role="alert">{message}</p>}
       {age.prove_url ? (
         <a className="btn primary" href={age.prove_url} aria-disabled={state === "checking" || undefined}>
-          Prove it with SecurePay Bank
+          Prove it with Kopi Bank
         </a>
       ) : (
         <p className="alert" role="alert">Age checks are not available right now. Please try again later.</p>

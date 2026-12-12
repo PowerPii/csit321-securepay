@@ -1,4 +1,4 @@
-"""3-D Secure with SecurePay Bank (v2, docs/v2/THREE-DS.md): the bank challenges the shopper.
+"""3-D Secure with Kopi Bank (v2, docs/v2/THREE-DS.md): the bank challenges the shopper.
 
 When screening says Verify, the gateway first asks the card's bank to authenticate the
 payment (`/sim/3ds/authenticate`). If the card is enrolled, the bank texts the cardholder a

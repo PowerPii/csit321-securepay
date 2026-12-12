@@ -46,7 +46,7 @@ export interface Session {
 export interface AgeCheck {
   minimum_age: number;
   verified: boolean;
-  /** SecurePay Bank's "Prove your age" page, with this payment's request in the #fragment. */
+  /** Kopi Bank's "Prove your age" page, with this payment's request in the #fragment. */
   prove_url: string | null;
 }
 
@@ -71,7 +71,7 @@ export interface IssuerChallenge {
   card_last4: string;
   phone_hint: string;
   /** v2 bank sandbox: where the bank's text went. `bank_app`: the card has an account at
-   * SecurePay Bank, so the text is in its online banking inbox (docs/v2/BANK.md). */
+   * Kopi Bank, so the text is in its online banking inbox (docs/v2/BANK.md). */
   delivery?: "simulated_text" | "bank_app";
   /** The simulator has no phone, so the bank's text message is shown on the page. */
   simulated_text_code: string | null;
@@ -107,7 +107,7 @@ export const addCard = (sessionId: string, card: CardInput & ShownAmount) =>
 export const submit = (sessionId: string, shown: ShownAmount) =>
   call(`${encodeURIComponent(sessionId)}/submit`, { method: "POST", body: JSON.stringify(shown) });
 
-// v2 ZK age proofs: what SecurePay Bank's page sent back (proof, never a birth date).
+// v2 ZK age proofs: what Kopi Bank's page sent back (proof, never a birth date).
 export const sendAgeProof = (sessionId: string, proof: Record<string, unknown>) =>
   call(`${encodeURIComponent(sessionId)}/age-proof`, { method: "POST", body: JSON.stringify(proof) });
 

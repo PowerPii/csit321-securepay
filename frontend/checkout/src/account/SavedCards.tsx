@@ -83,7 +83,7 @@ export function SavedCardsPage({ onEnded, onAddPasskey }: { onEnded: () => void;
     <div className="form">
       <h1>Saved cards</h1>
       <p className="muted small">
-        Save a card to pay in one step with your passkey. SecurePay Bank swaps the card number for a
+        Save a card to pay in one step with your passkey. Kopi Bank swaps the card number for a
         network token that works only from the device with that passkey, and only with a new
         one-time code for each payment. Neither SecurePay nor the shop keeps your card number.
       </p>

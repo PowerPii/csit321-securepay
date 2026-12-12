@@ -26,7 +26,7 @@ const operator = {
   id: "stf_1", email: "aisha@voltco.sg", name: "Aisha Rahman", role: "merchant_operator",
   role_label: "Merchant operator", merchant: { id: "mer_1", name: "Volt & Co.", status: "active" },
 };
-const noBank = { bank: "SecurePay Bank", opened: false, name: null, account_number: null, balance: 0, currency: "SGD", transactions: [] };
+const noBank = { bank: "Kopi Bank", opened: false, name: null, account_number: null, balance: 0, currency: "SGD", transactions: [] };
 const admin = { id: "stf_9", email: "admin@securepay.sg", name: "Admin", role: "administrator",
   role_label: "Administrator", merchant: null };
 const analyst = { id: "stf_5", email: "an@securepay.sg", name: "Analyst", role: "fraud_analyst",
@@ -141,7 +141,7 @@ describe("Balance", () => {
     await waitFor(() => expect(screen.getByText("S$ 54.22")).toBeTruthy());
   });
 
-  it("shows payouts arriving in the merchant's SecurePay Bank account (v2 bank sandbox)", async () => {
+  it("shows payouts arriving in the merchant's Kopi Bank account (v2 bank sandbox)", async () => {
     mockFetch({
       "GET /me": () => json(operator),
       "GET /balance": () => json(merchantBalance),

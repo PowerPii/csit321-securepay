@@ -1,4 +1,4 @@
-"""SecurePay Bank's access control server (ACS) for 3-D Secure (docs/v2/THREE-DS.md).
+"""Kopi Bank's access control server (ACS) for 3-D Secure (docs/v2/THREE-DS.md).
 
 The gateway asks the bank to authenticate a risky payment before it authorises it:
 
@@ -12,7 +12,7 @@ The gateway asks the bank to authenticate a risky payment before it authorises i
 3. The 0100 then carries the proof in DE 48. The issuer checks it (`check_proof`): the
    right card, the same amount, a CAVV the bank made, and used once. Anything else is 05.
 
-Enrolled: SecurePay Bank's issued cards (4571 20), the 3-D Secure test card
+Enrolled: Kopi Bank's issued cards (4571 20), the 3-D Secure test card
 4000 0000 0000 3220 and the demo range 4000 3220 (SIMULATOR-CONTRACT.md section 5), and
 (v2 bank sandbox) the debit cards of personal accounts (4571 30).
 
@@ -50,7 +50,7 @@ MAX_ATTEMPTS = 3
 LIFETIME = timedelta(minutes=10)
 ECI_AUTHENTICATED = "05"  # Visa: fully authenticated
 DE48_PREFIX = "3DS2"  # DE 48 = "3DS2" + ECI (2) + three_ds_id (28) + CAVV (28)
-BANK = "SecurePay Bank"
+BANK = "Kopi Bank"
 
 
 def bank_account_for(pan: str) -> str:

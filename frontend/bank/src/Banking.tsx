@@ -1,5 +1,6 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { Account, bank, BankError, Card, Dispute, DisputeReason, Message, Transaction } from "./api";
+import { IceCubes, Wordmark } from "./Brand";
 import { expiry, grouped, sgd, signed, when } from "./format";
 
 const REFRESH_MS = 10_000;
@@ -154,7 +155,10 @@ function DebitCard({ card, name, onError }: { card: Card; name: string; onError:
     <section className="box" aria-labelledby="card-title">
       <h2 id="card-title">Your debit card</h2>
       <div className="card-face" aria-label="Visa debit card">
-        <span className="card-bank">SecurePay Bank</span>
+        <span className="card-bank">
+          <Wordmark />
+        </span>
+        <IceCubes />
         <span className="card-number">{shown?.number ? grouped(shown.number) : `•••• •••• •••• ${card.last4}`}</span>
         <span className="card-row">
           <span>{name.toUpperCase()}</span>
@@ -309,7 +313,7 @@ function Messages({ messages }: { messages: Message[] }) {
   return (
     <section className="box messages" aria-labelledby="messages-title">
       <h2 id="messages-title">Messages</h2>
-      <p className="muted tiny">Text messages from SecurePay Bank. There is no real phone in the sandbox, so they arrive here.</p>
+      <p className="muted tiny">Text messages from Kopi Bank. There is no real phone in the sandbox, so they arrive here.</p>
       <ul className="texts">
         {messages.slice(0, 5).map((m) => (
           <li key={m.three_ds_id} className={m.status === "pending" ? "text live" : "text"}>

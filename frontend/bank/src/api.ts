@@ -1,4 +1,4 @@
-/** SecurePay Bank's online-banking API (simulator apps/bank/public_views.py), same origin. */
+/** Kopi Bank's online-banking API (simulator apps/bank/public_views.py), same origin. */
 
 export type Card = {
   brand: "visa";

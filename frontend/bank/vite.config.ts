@@ -2,7 +2,7 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
-// SecurePay Bank's online banking (v2 bank sandbox, docs/v2/BANK.md). Served at
+// Kopi Bank's online banking (v2 bank sandbox, docs/v2/BANK.md). Served at
 // https://bank.<domain>/ by Caddy, which forwards /api/* to the bank (the simulator's issuer
 // node) as /bank/api/*.
 export default defineConfig({

@@ -1,7 +1,7 @@
 # Issuing (v2, Sprint 2)
 
 Until now, SecurePay only took card payments. With issuing, a merchant can also **make
-cards**: virtual Visa cards from SecurePay Bank, the issuer on our own network
+cards**: virtual Visa cards from Kopi Bank, the issuer on our own network
 ([NETWORK-CONTRACT.md](../../contracts/NETWORK-CONTRACT.md)).
 
 - Each card has a **spending limit** in SGD.
@@ -15,7 +15,7 @@ one thing). The first payment is approved. The second is declined by the bank.
 ## Who does what
 
 ```
-merchant --POST /v1/issuing/cards--> gateway --POST /sim/issuing/cards--> SecurePay Bank
+merchant --POST /v1/issuing/cards--> gateway --POST /sim/issuing/cards--> Kopi Bank
                                      (stores last 4,   (signed reply)       (makes the number,
                                       limit, status)                         keeps a keyed hash)
 
@@ -75,7 +75,7 @@ it is left as a follow-up.
 3. In the demo shop, pay for an order of S$30 or less with that card. It is approved.
 4. Pay again with the same card. It is declined.
 5. Open the card. It shows `Used`, S$30 spent, and the bank's answers: `00 Approved`, then
-   `62 Restricted card`. The payment's **Card network** section shows `62` at SecurePay Bank.
+   `62 Restricted card`. The payment's **Card network** section shows `62` at Kopi Bank.
 
 Over the API:
 

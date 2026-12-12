@@ -306,7 +306,7 @@ paths:
       description: |
         The gateway locks the merchant's available account, checks the balance and posts the
         payout to the ledger in one transaction, so two payouts at once can never take more
-        than is available. The reply is `pending`; SecurePay Bank then credits the merchant's business account and the payout is `paid` with the bank's `bank_reference` (docs/v2/BANK.md).
+        than is available. The reply is `pending`; Kopi Bank then credits the merchant's business account and the payout is `paid` with the bank's `bank_reference` (docs/v2/BANK.md).
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -390,7 +390,7 @@ paths:
       operationId: createIssuedCard
       summary: Make a virtual card with a spending limit (v2)
       description: |
-        SecurePay Bank, the network's issuer, makes the card and checks every payment on it
+        Kopi Bank, the network's issuer, makes the card and checks every payment on it
         against `spending_limit`; a `single_use` card is used up by its first approved
         payment. The reply carries `number` and `cvc` once: neither the gateway nor the bank
         keeps them. The same Idempotency-Key again answers 200 with the same card and no
@@ -621,7 +621,7 @@ components:
           type: integer
           minimum: 13
           maximum: 30
-          description: Optional (v2, docs/v2/ZK-AGE.md). For age-restricted goods. Before paying, the customer proves they are at least this many years old with a zero-knowledge proof from their bank (SecurePay Bank). The proof shows only that they are old enough, never their birth date. The payment's `age_check` shows the result.
+          description: Optional (v2, docs/v2/ZK-AGE.md). For age-restricted goods. Before paying, the customer proves they are at least this many years old with a zero-knowledge proof from their bank (Kopi Bank). The proof shows only that they are old enough, never their birth date. The payment's `age_check` shows the result.
     CapturePaymentRequest:
       type: object
       additionalProperties: false

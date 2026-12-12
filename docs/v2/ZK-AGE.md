@@ -6,9 +6,9 @@ feature the shopper's bank answers the question with a **zero-knowledge proof**.
 and the gateway learn one fact, "old enough", and nothing else.
 
 Demo story: in the demo shop, buy **Night Circuit (M18 game code)**. The checkout asks
-"Are you 18 or over?" and sends you to SecurePay Bank. You press **Prove it**. Your browser
+"Are you 18 or over?" and sends you to Kopi Bank. You press **Prove it**. Your browser
 makes the proof in about a second, and you are back at checkout with the card form open.
-A SecurePay Bank account whose date of birth makes it 17 cannot make the proof, and the
+A Kopi Bank account whose date of birth makes it 17 cannot make the proof, and the
 bank says so.
 
 ## How it works
@@ -32,7 +32,7 @@ Gateway: check the bank's signature, the public signals and the proof → age_ve
    `yyyymmdd`, today in Singapore minus N years) and the payment's **challenge**. The
    challenge is an HMAC of the payment ID below the BN254 field size, so a proof made for
    one payment cannot be used for another. A fragment never reaches a server log.
-3. **The bank's page makes the proof.** SecurePay Bank knows the account holder's birth
+3. **The bank's page makes the proof.** Kopi Bank knows the account holder's birth
    date. In the sandbox the holder enters it once, at sign-up or on the Prove page; a real
    bank checks it at account opening. The bank's API (`POST /bank/api/age-credential`)
    gives its own page three things:
@@ -114,5 +114,5 @@ phase-2 contributors.
 - The credential is signed with the simulator's shared HMAC secret, so the gateway could
   also forge one. A real issuer would sign with a public-key signature (for example EdDSA
   on Baby Jubjub, checked inside the circuit), so nobody but the bank could.
-- Only SecurePay Bank accounts can prove their age. Other test cards cannot buy the M18
+- Only Kopi Bank accounts can prove their age. Other test cards cannot buy the M18
   game.

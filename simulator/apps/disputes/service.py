@@ -166,7 +166,7 @@ def respond(dispute_id: str, action: str, evidence: str) -> Dispute:
             text=evidence or None)
         code, network = _send(message)
         if code != iso.APPROVED:
-            raise ApiError(503, "issuer_unavailable", "SecurePay Bank did not take the answer "
+            raise ApiError(503, "issuer_unavailable", "Kopi Bank did not take the answer "
                            f"({code} {network['response_text']}). Try again.")
         dispute.network = {**dispute.network, "answer": network}
         if action == "accept":

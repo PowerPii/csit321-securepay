@@ -156,7 +156,7 @@ class PayoutListView(StaffAPIView):
 
 
 class BankAccountView(StaffAPIView):
-    """v2 bank sandbox: the merchant's business account at SecurePay Bank, as the bank
+    """v2 bank sandbox: the merchant's business account at Kopi Bank, as the bank
     reports it, so the operator sees each payout arrive (docs/v2/BANK.md)."""
 
     roles = (Role.MERCHANT_OPERATOR,)

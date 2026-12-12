@@ -30,7 +30,7 @@ def test_the_bank_challenges_a_risky_payment_and_its_proof_goes_with_the_authori
     assert data["status"] == "verification_required"
     v = data["verification"]
     assert v["method"] == "three_ds" and v["passkey"] is False and v["resend_available_at"] is None
-    assert v["issuer_challenge"] == {"bank": "SecurePay Bank", "card_last4": "3220",
+    assert v["issuer_challenge"] == {"bank": "Kopi Bank", "card_last4": "3220",
                                      "phone_hint": "•••• 21", "delivery": "simulated_text",
                                      "simulated_text_code": "135790", "bank_app_url": None}
     assert len(mailoutbox) == 0  # the bank texts the code; we send no email
@@ -105,7 +105,7 @@ def test_the_dashboard_shows_the_banks_challenge(browser, make_payment, fake_sim
                    "response_code": "00", "elapsed_ms": 3}]}
     operator = staff_client("merchant_operator", merchant=shop.merchant)
     detail = operator.get(f"/internal/payments/{payment.public_id}").json()
-    assert detail["three_d_secure"] == {"bank": "SecurePay Bank", "status": "authenticated",
+    assert detail["three_d_secure"] == {"bank": "Kopi Bank", "status": "authenticated",
                                         "eci": "05", "wrong_codes": 0}
 
 

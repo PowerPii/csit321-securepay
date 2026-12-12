@@ -739,7 +739,7 @@ export interface Payout {
   id: string;
   amount: number;
   currency: string;
-  /** v2 bank sandbox: pending until SecurePay Bank credits it (docs/v2/BANK.md). */
+  /** v2 bank sandbox: pending until Kopi Bank credits it (docs/v2/BANK.md). */
   status: "pending" | "paid";
   bank_reference?: string | null;
   arrived_at?: string | null;
@@ -747,7 +747,7 @@ export interface Payout {
   created_at: string;
 }
 
-/** v2 bank sandbox: the merchant's business account, as SecurePay Bank reports it. */
+/** v2 bank sandbox: the merchant's business account, as Kopi Bank reports it. */
 export interface BankAccount {
   bank: string;
   opened: boolean;

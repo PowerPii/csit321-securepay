@@ -1,4 +1,4 @@
-"""SecurePay Bank issuing: create virtual cards and authorise against their limits.
+"""Kopi Bank issuing: create virtual cards and authorise against their limits.
 
 docs/v2/ISSUING.md and contracts/NETWORK-CONTRACT.md section 9. Issued cards are 16-digit
 Visa numbers in the bank's own range, `4571 20xx xxxx xxxx`. The bank authorises a 0100 on
@@ -28,7 +28,7 @@ from apps.issuing.models import IssuedCard, IssuerAuthorisation
 from apps.network import iso
 from apps.operations.test_cards import luhn_ok
 
-ISSUED_BIN = "457120"  # SecurePay Bank's virtual card range
+ISSUED_BIN = "457120"  # Kopi Bank's virtual card range
 CARD_ID = re.compile(r"^ic_[0-9A-Za-z]{24}$")
 MERCHANT_ID = re.compile(r"^mer_[0-9A-Za-z]{24}$")
 MAX_LIMIT = 1_000_000  # S$10,000 in cents

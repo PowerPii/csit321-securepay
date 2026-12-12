@@ -1,5 +1,5 @@
 # Production Caddy image: builds the checkout page, staff dashboard, marketing website
-# and (v2) SecurePay Bank bundles, so the server needs no Node.js. Built from the
+# and (v2) Kopi Bank bundles, so the server needs no Node.js. Built from the
 # repository root by deploy/compose.prod.yaml.
 FROM node:22.23.5-bookworm-slim@sha256:e9f565d32859f0cbfb52125eafe8be39390f24dac302dc3cdf566e8ba3ab21ee AS frontend
 WORKDIR /src

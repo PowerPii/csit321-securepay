@@ -150,7 +150,7 @@ def release_reserves():
 
 
 def send_pending_payouts():
-    """v2 bank sandbox: try again for payouts SecurePay Bank has not credited yet."""
+    """v2 bank sandbox: try again for payouts Kopi Bank has not credited yet."""
     from apps.ledger.payouts import send_pending
 
     send_pending()

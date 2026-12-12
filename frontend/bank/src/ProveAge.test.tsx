@@ -65,6 +65,11 @@ describe("prove your age", () => {
     const target = assign.mock.calls[0][0] as string;
     expect(target.startsWith("https://gateway.example.test/pay/cs_BBBBBBBBBBBBBBBBBBBBBBBB#age_proof=")).toBe(true);
     expect(target).not.toContain("19990315");
+    // The bank API refuses a POST that is not JSON (415), even with nothing to send.
+    const credentialCall = vi.mocked(fetch).mock.calls.find(([u]) => u === "/api/age-credential");
+    const init = credentialCall?.[1] as RequestInit;
+    expect(new Headers(init.headers).get("Content-Type")).toBe("application/json");
+    expect(init.body).toBe("{}");
   });
 
   it("says so, and sends nothing, when the shopper is too young", async () => {

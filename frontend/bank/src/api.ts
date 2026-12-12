@@ -89,12 +89,15 @@ export class BankError extends Error {
 
 async function call<T>(method: "GET" | "POST", path: string, body?: object): Promise<T> {
   let response: Response;
+  // The bank API takes POSTs only as JSON (415 "Send JSON." otherwise), so a POST
+  // with nothing to say still sends an empty object.
+  const payload = method === "POST" ? (body ?? {}) : body;
   try {
     response = await fetch(`/api/${path}`, {
       method,
       credentials: "same-origin",
-      headers: body ? { "Content-Type": "application/json" } : undefined,
-      body: body ? JSON.stringify(body) : undefined,
+      headers: payload ? { "Content-Type": "application/json" } : undefined,
+      body: payload ? JSON.stringify(payload) : undefined,
     });
   } catch {
     throw new BankError(0, "offline", "The bank cannot be reached. Check your connection and try again.");

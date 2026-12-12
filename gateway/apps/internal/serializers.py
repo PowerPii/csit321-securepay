@@ -42,7 +42,10 @@ def payment_row(payment: Payment, refunded: int = 0) -> dict:
         "settlement_amount": payment.settlement_amount,  # v2 FX: SGD cents
         "status": payment.status,
         "refunded_amount": refunded,
-        "card": ({"brand": payment.card_brand or "unknown", "last4": payment.card_last4}
+        "card": ({"brand": payment.card_brand or "unknown", "last4": payment.card_last4,
+                  # v2 network tokens: a saved card's token paid (docs/v2/NETWORK-TOKENS.md)
+                  **({"network_token_last4": payment.network_token_last4}
+                     if payment.network_token_last4 else {})}
                  if payment.card_last4 else None),
         "risk": ({"decision": payment.screening_decision,
                   "verification": verification_state(payment)}

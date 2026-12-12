@@ -156,6 +156,15 @@
             "eci": { "type": "string", "pattern": "^[0-9]{2}$" }
           }
         },
+        "network_token": {
+          "type": "object",
+          "description": "v2 network tokens: present when DE 2 of the 0100 was a network token with its cryptogram in DE 48 (NETWORK-CONTRACT.md section 13). Never the token number or the cryptogram.",
+          "additionalProperties": false,
+          "required": ["token_last4"],
+          "properties": {
+            "token_last4": { "type": "string", "pattern": "^[0-9]{4}$" }
+          }
+        },
         "trace": {
           "type": "array",
           "minItems": 1,

@@ -64,6 +64,7 @@ INSTALLED_APPS = [
     "apps.redteam",
     "apps.issuing",
     "apps.disputes",
+    "apps.tokens",
 ]
 
 MIDDLEWARE = [
@@ -224,6 +225,8 @@ GATEWAY_RULES = {
     # passkeys one shopper account may have.
     "PASSKEY_CHALLENGE_SECONDS": 300,
     "PASSKEYS_PER_CUSTOMER": 10,
+    # v2 network tokens (docs/v2/NETWORK-TOKENS.md): saved cards per shopper account.
+    "SAVED_CARDS_PER_CUSTOMER": 5,
     # v2 red team (docs/v2/RED-TEAM.md): how long one run may last and how many payments it
     # may make. The red team itself is off unless REDTEAM_ENABLED is set (below).
     "REDTEAM_RUN_MINUTES": 60,

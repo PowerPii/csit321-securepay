@@ -289,3 +289,43 @@ opened. The acquirer refuses a refund of a charged-back authorisation (`declined
 **Liability shift.** The issuer does not raise a fraud chargeback (`1040`) on a payment that
 was approved with its own 3-D Secure proof in DE 48 (section 10): the cardholder proved it
 was them. Other reasons are still allowed.
+
+## 13. Network tokens (v2)
+
+SecurePay Bank is also the network's **token service** (`docs/v2/NETWORK-TOKENS.md`). A
+shopper saves a card once; the bank gives back a token: a second card number, in its own
+range, that works only from one device and only with a fresh cryptogram for each payment.
+
+**Token ranges.** A Visa card gets a token in `4895 37`, a Mastercard one in `5229 93`, so
+the switch routes a token like the card it stands for (section 2). 16 digits, Luhn-valid.
+
+**Token management (`0300` / `0310`).** The acquirer's `/sim/tokens` API turns each call into
+a `0300` and sends it to the switch, which routes every `0300` to the bank. The request is in
+DE 48:
+
+| DE 48 of the `0300` | Other fields | `0310` DE 48 when `00` | Meaning |
+| --- | --- | --- | --- |
+| `TR` + device ID (64 hex) | DE 2 card number, DE 14 expiry | `TR` + token reference (28) + token's last four + token expiry (YYMM) | Make a token for this card and device. One active token per card and device: asking again gives the same one |
+| `TC` + device ID + token reference | DE 4 amount, DE 42 shop | `TC` + token number (16) + expiry (YYMM) + cryptogram (28) | A one-time cryptogram for this amount and shop, valid 10 minutes |
+| `TD` + device ID + token reference | | `TD` + token reference | Delete the token |
+
+The device ID is the SHA-256 of the shopper's passkey credential ID: the bank never sees
+the passkey. A cryptogram or a delete for another device's token is `05`.
+
+Before it makes a token the bank checks the card as for a payment, without an amount: `14`
+unknown (an issued or debit card it never made, or a number in a token range), `54`
+expired, `62` a cancelled issued card, `05` a card it declines (`4000 0000 0000 0002`).
+
+**Paying with a token.** The `0100` carries the token in DE 2, the token's expiry in DE 14,
+and `TKC1` + the cryptogram in DE 48 instead of a 3-D Secure proof. The bank checks, in
+order: known token (`14`), not deleted (`62`), expiry (`54`), and a cryptogram it made for
+this token, this DE 4 amount and this DE 42 shop, unused and less than 10 minutes old
+(`05`). A good cryptogram is used up. The bank then puts the real card number and expiry in
+DE 2 and DE 14, drops DE 48, and decides exactly as if the card had been typed in: every
+rule of sections 5 to 12 applies to the real card. The `0110` echoes the request, so the
+card number never travels back.
+
+The acquirer records the token's last four as the operation's card, and adds
+`network.network_token: {token_last4}` to the operation (never the token number or the
+cryptogram). The bank keeps the card and token numbers encrypted together (AES-256-GCM, the
+token reference as associated data) and finds a token by a keyed hash of its number.

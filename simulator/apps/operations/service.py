@@ -22,6 +22,10 @@ CARD_NUMBER = re.compile(r"^[0-9]{13,19}$")
 CVC = re.compile(r"^[0-9]{3,4}$")
 AUTHORISE_FIELDS = {"operation_id", "merchant_id", "payment_id", "amount", "currency", "card"}
 CARD_FIELDS = {"number", "expiry_month", "expiry_year", "cvc"}
+# v2 network tokens (docs/v2/NETWORK-TOKENS.md): a saved card pays with its token number and
+# the token service's one-time cryptogram instead of a security code.
+TOKEN_CARD_FIELDS = {"number", "expiry_month", "expiry_year", "cryptogram"}
+CRYPTOGRAM = re.compile(r"^[A-Za-z0-9+/]{28}$")
 # v2: 3-D Secure proof (docs/v2/THREE-DS.md); the shop's name for the cardholder's
 # statement, sent in DE 43 (docs/v2/BANK.md).
 OPTIONAL_AUTHORISE_FIELDS = {"authentication", "merchant_name"}
@@ -84,9 +88,9 @@ def parse_authorise(raw: bytes) -> dict:
     if body["currency"] != "SGD":
         raise invalid("currency_not_supported", "Only SGD is supported.", "currency")
     card = body["card"]
-    if not isinstance(card, dict) or set(card) != CARD_FIELDS:
-        raise invalid("invalid_field", "'card' needs number, expiry_month, expiry_year and cvc.",
-                   "card")
+    if not isinstance(card, dict) or set(card) not in (CARD_FIELDS, TOKEN_CARD_FIELDS):
+        raise invalid("invalid_field", "'card' needs number, expiry_month, expiry_year and cvc "
+                      "(or cryptogram, for a network token).", "card")
     if not isinstance(card["number"], str) or not CARD_NUMBER.match(card["number"]):
         raise invalid("invalid_field", "'card.number' must be 13 to 19 digits.", "card.number")
     if not luhn_ok(card["number"]):
@@ -96,7 +100,14 @@ def parse_authorise(raw: bytes) -> dict:
     if not is_integer(card["expiry_year"]) or not 2000 <= card["expiry_year"] <= 2099:
         raise invalid("invalid_field", "'card.expiry_year' must be 2000 to 2099.",
                    "card.expiry_year")
-    if not isinstance(card["cvc"], str) or not CVC.match(card["cvc"]):
+    if "cryptogram" in card:
+        if not isinstance(card["cryptogram"], str) or not CRYPTOGRAM.match(card["cryptogram"]):
+            raise invalid("invalid_field", "'card.cryptogram' must be the token service's "
+                          "28-character cryptogram.", "card.cryptogram")
+        if "authentication" in body:
+            raise invalid("invalid_field", "A network token payment carries its cryptogram, "
+                          "not a 3-D Secure proof.", "authentication")
+    elif not isinstance(card["cvc"], str) or not CVC.match(card["cvc"]):
         raise invalid("invalid_field", "'card.cvc' must be 3 or 4 digits.", "card.cvc")
     return body
 

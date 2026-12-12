@@ -247,3 +247,9 @@ h1[tabindex="-1"]:focus { outline: none; }
 .sim-text { background: #F1F5F9; border: 1px dashed #94A3B8; border-radius: var(--radius); padding: 10px 12px; }
 .sim-text p { margin: 0; }
 .sim-text p + p { margin-top: 4px; }
+
+/* v2 network tokens: pay with a saved card (checkout/SavedCardPay.tsx) */
+.saved-cards { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; }
+.saved-card { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius); cursor: pointer; background: #fff; }
+.saved-card:has(input:checked) { border-color: var(--ink-2); box-shadow: 0 0 0 1px var(--ink-2); }
+.saved-card input { margin: 0; }

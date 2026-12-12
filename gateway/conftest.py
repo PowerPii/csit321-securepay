@@ -162,6 +162,9 @@ class FakeSimulator:
         self.bank_mode = "normal"  # "normal", "hang"
         self.dispute_events = []  # v2 chargebacks: the acquirer's feed
         self.disputes_mode = "normal"  # "normal", "hang"
+        self.tokens = {}  # v2 network tokens: token_ref -> {pan, number, device_id, status}
+        self.cryptograms = {}  # cryptogram -> (token_ref, amount, merchant_id, used)
+        self.tokens_mode = "normal"  # "normal", "hang"
 
     def record(self, body, status, reason=None):
         number = body["card"]["number"]
@@ -201,6 +204,8 @@ class FakeSimulator:
         assert request.headers["Authorization"].startswith("Bearer simk_")
         if request.url.path == "/sim/authorise":
             number = body["card"]["number"]
+            if "cryptogram" in body["card"]:  # v2: a network token; the bank swaps it
+                number = self.detokenise(body)
             if number in self.HANG:
                 if number != self.LOST_REQUEST:  # lost response: recorded, never answered
                     self.records[body["operation_id"]] = self.record(body, "approved")
@@ -230,6 +235,8 @@ class FakeSimulator:
             return self.bank_api(request, body)
         if request.url.path.startswith("/sim/disputes/"):
             return self.dispute_api(request, body)
+        if request.url.path.startswith("/sim/tokens"):
+            return self.token_api(request, body)
         raise AssertionError(f"unexpected call {request.url.path}")
 
     def chargeback(self, payment, amount=None, reason="product_not_received", **extra):
@@ -307,6 +314,61 @@ class FakeSimulator:
             "transactions": [{k: v for k, v in c.items()
                               if k not in ("merchant_id", "status", "account_number")}
                              for c in reversed(credits)]})
+
+    def token_api(self, request, body):
+        """v2 network tokens: SecurePay Bank's token service (simulator apps/tokens)."""
+        import httpx
+
+        if self.tokens_mode == "hang":
+            raise httpx.ReadTimeout("no reply", request=request)
+        declined = {"object": "network_token", "status": "declined",
+                    "network": {"response_code": "05"}}
+        if request.url.path == "/sim/tokens":
+            if body["number"] in self.DECLINE and body["number"].endswith("0002"):
+                return self.reply(declined)
+            for ref, t in self.tokens.items():
+                if (t["pan"], t["device_id"], t["status"]) == (body["number"],
+                                                              body["device_id"], "active"):
+                    break
+            else:
+                ref = "ntk_" + str(len(self.tokens)).zfill(24)
+                self.tokens[ref] = {"pan": body["number"], "device_id": body["device_id"],
+                                    "number": "48953700000" + str(len(self.tokens)).zfill(5),
+                                    "status": "active"}
+            t = self.tokens[ref]
+            return self.reply({"object": "network_token", "status": "active",
+                               "token_ref": ref, "token_last4": t["number"][-4:],
+                               "token_expiry_month": body["expiry_month"],
+                               "token_expiry_year": body["expiry_year"],
+                               "card_last4": body["number"][-4:], "brand": "visa",
+                               "network": {"response_code": "00"}})
+        ref, action = request.url.path.split("/")[3:5]
+        t = self.tokens.get(ref)
+        if t is None or t["device_id"] != body["device_id"]:
+            return self.reply(declined)
+        if action == "delete":
+            t["status"] = "deleted"
+            return self.reply({"object": "network_token", "status": "deleted",
+                               "token_ref": ref})
+        if t["status"] != "active":
+            return self.reply({**declined, "network": {"response_code": "62"}})
+        value = f"CRYPTO{len(self.cryptograms):022d}"
+        self.cryptograms[value] = [ref, body["amount"], body["merchant_id"], False]
+        return self.reply({"object": "network_token", "status": "issued", "token_ref": ref,
+                           "number": t["number"], "expiry_month": 12, "expiry_year": 2030,
+                           "cryptogram": value})
+
+    def detokenise(self, body):
+        """The real card behind a token payment, or a number that declines."""
+        entry = self.cryptograms.get(body["card"]["cryptogram"])
+        if entry is None or entry[3] or entry[1] != body["amount"] or \
+                entry[2] != body["merchant_id"]:
+            return "4000000000000002"
+        token = self.tokens[entry[0]]
+        if token["number"] != body["card"]["number"] or token["status"] != "active":
+            return "4000000000000002"
+        entry[3] = True
+        return token["pan"]
 
     THREE_DS_CODE = "135790"  # the code SecurePay Bank "texts" in this fake
 

@@ -79,6 +79,9 @@ def remove(session: CustomerSession, passkey_id: str, request=None) -> None:
     passkey = Passkey.objects.filter(customer=session.customer, public_id=passkey_id).first()
     if passkey is None:
         raise not_found()
+    from apps.tokens import service as saved_cards  # v2: its device's network tokens go too
+
+    saved_cards.remove_for_passkey(passkey, request)
     passkey.delete()
     customers._audit("customer.passkey_removed", session.customer, request,
                      passkey_id=passkey_id)

@@ -48,6 +48,26 @@ export interface Passkey {
   last_used_at: string | null;
 }
 
+/** v2 network tokens: a card saved as a token bound to one passkey (docs/v2/NETWORK-TOKENS.md). */
+export interface SavedCard {
+  id: string;
+  brand: string;
+  last4: string;
+  expiry_month: number;
+  expiry_year: number;
+  network_token: { last4: string; expiry_month: number; expiry_year: number };
+  device: string | null; // the passkey's name: the only device that can pay with it
+  created_at: string;
+  last_used_at: string | null;
+}
+
+export interface NewSavedCard {
+  number: string;
+  expiry_month: number;
+  expiry_year: number;
+  cvc: string;
+}
+
 type Options = { options: Record<string, unknown> };
 
 export interface SpendFigures {
@@ -110,3 +130,10 @@ export const removePasskey = (id: string) => post<void>(`passkeys/${encodeURICom
 export const passkeySignInOptions = () => post<Options>("passkeys/sign-in/options");
 export const signInWithPasskey = (credential: Record<string, unknown>, remember: boolean) =>
   post<Customer>("passkeys/sign-in", { credential, remember });
+// v2 network tokens (docs/v2/NETWORK-TOKENS.md)
+export const getSavedCards = () =>
+  call<{ data: SavedCard[]; limit: number; has_passkey: boolean }>("cards");
+export const saveCardOptions = () => post<Options>("cards/options");
+export const saveCard = (card: NewSavedCard, credential: Record<string, unknown>) =>
+  post<SavedCard>("cards/save", { ...card, credential });
+export const removeSavedCard = (id: string) => post<void>(`cards/${encodeURIComponent(id)}/remove`);

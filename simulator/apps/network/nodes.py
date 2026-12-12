@@ -21,6 +21,9 @@ first. A hop names the node and the response code it saw, never the card number.
   0622 (MTI ending in 2: issuer-originated) to the acquirer, and the acquirer node records
   the dispute (apps/disputes). The merchant's answer (0620) goes to the issuer like a
   follow-up, and the bank keeps it on the case (apps/bank/disputes.py).
+- v2 network tokens (section 13): the bank is also the token service (apps/tokens). A 0300
+  makes, uses or deletes a token. A 0100 whose DE 2 is a token is swapped back to the real
+  card first, if its DE 48 cryptogram is good, and then decided like any other.
 """
 import time
 from collections.abc import Callable
@@ -32,6 +35,7 @@ from apps.issuing import service as issuing
 from apps.network import iso
 from apps.operations.test_cards import Behaviour, behaviour_for
 from apps.threeds import service as threeds
+from apps.tokens import service as tokens
 
 SWITCH = "switch"
 ISSUER = "issuer"
@@ -70,7 +74,19 @@ def issuer(request: dict, today: tuple[int, int] | None = None) -> dict:
         now = timezone.now().date()
         today = (now.year, now.month)
     mti = request.get("mti")
-    if mti == iso.DISPUTE_ANSWER:
+    if mti == iso.TOKEN_REQUEST:
+        code, answer = tokens.handle(fields, today)
+        response = iso.response_to(request, code)
+        if answer:
+            response["fields"]["48"] = answer
+        return {"message": response, "trace": [hop(ISSUER, request, response, started)]}
+    if mti == iso.AUTH_REQUEST and tokens.is_token(str(fields.get("2", ""))):
+        token_code, fields = tokens.detokenise(fields, today)  # the real card from here on
+    else:
+        token_code = None
+    if token_code is not None:
+        code = token_code
+    elif mti == iso.DISPUTE_ANSWER:
         from apps.bank import disputes as bank_disputes
 
         code = (bank_disputes.receive_answer(fields)
@@ -126,6 +142,8 @@ def switch(request: dict, forward: Callable[[dict], dict],
     if request.get("mti") in iso.FROM_ISSUER:
         forward = forward_to_acquirer or acquirer
         routable = iso.valid_original_data(fields.get("90"))
+    elif request.get("mti") == iso.TOKEN_REQUEST:
+        routable = isinstance(fields.get("48"), str)  # one token service, at the bank
     elif request.get("mti") in (*iso.FOLLOW_UPS, iso.DISPUTE_ANSWER):
         routable = iso.valid_original_data(fields.get("90"))
     else:

@@ -15,6 +15,7 @@ dependencies = [
     "segno>=1.6",  # QR code for first-time TOTP setup (D2), rendered as SVG
     "webauthn>=2.5,<3",  # v2 passkeys: WebAuthn registration and assertion checks (docs/v2/PASSKEYS.md)
     "cryptography>=43",
+    "py_ecc>=8.0,<9",  # v2 ZK age proofs: Groth16 check over BN254 (docs/v2/ZK-AGE.md)
     "scikit-learn==1.7.*",
     "joblib>=1.4",
     "numpy>=2.0",

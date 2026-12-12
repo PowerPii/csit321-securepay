@@ -7,6 +7,7 @@ import { CardForm } from "./checkout/CardForm";
 import { VerifyCode } from "./checkout/VerifyCode";
 import { Checking, Approved, NotCompleted } from "./checkout/Results";
 import { OrderSummary } from "./checkout/OrderSummary";
+import { AgeCheck } from "./checkout/AgeCheck";
 
 export { sessionIdFromPath };
 
@@ -71,6 +72,9 @@ export default function App({ path = window.location.pathname }: { path?: string
   let body: ReactNode;
   if (inFlight) {
     body = <Checking session={session} />;
+  } else if (session.result === "open" && session.age_check && !session.age_check.verified) {
+    status = "Check your age";
+    body = <AgeCheck sessionId={sessionId} session={session} onUpdate={update} />;
   } else if (session.result === "open") {
     body = <CardForm sessionId={sessionId} session={session} onUpdate={update} formError={error} />;
   } else if (session.result === "verification_required") {

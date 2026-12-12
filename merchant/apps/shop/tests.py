@@ -23,7 +23,7 @@ def test_money_filter():
 
 
 def test_products_are_seeded_and_listed(client):
-    assert Product.objects.count() == 12
+    assert Product.objects.count() == 13
     r = client.get("/")
     assert b"Wireless mouse" in r.content and b"S$ 29.90" in r.content
     assert b"Volt Book 14" in r.content and b"test mode" in r.content
@@ -66,6 +66,16 @@ def test_small_orders_pay_for_delivery_as_a_line_item(client, gateway):
     assert body["line_items"][-1] == {"name": "Standard delivery", "quantity": 1,
                                       "unit_amount": 490}
     assert sum(i["unit_amount"] * i["quantity"] for i in body["line_items"]) == body["amount"]
+
+
+def test_an_m18_game_asks_secure_pay_for_an_age_check(client, gateway):
+    """v2 ZK age proofs (docs/v2/ZK-AGE.md)."""
+    r = client.get("/products/GAME-M18")
+    assert b"prove you are 18 or over" in r.content and b"M18" in r.content
+    add(client, "GAME-M18", "MOUSE-01")
+    client.post("/checkout", {"email": "alex@example.com", "full_name": "Alex Tan",
+                              "delivery_address": "Blk 123 Clementi Ave 3"})
+    assert gateway.calls[0][2]["minimum_age"] == 18
 
 
 def test_checkout_needs_a_cart(client):

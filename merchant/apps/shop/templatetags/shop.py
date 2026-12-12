@@ -113,6 +113,16 @@ _ART = {
       <rect x="262" y="40" width="20" height="44" rx="8" fill="{STEEL}"/>
       <rect x="266" y="28" width="12" height="14" rx="4" fill="{INK}"/>
       <circle cx="92" cy="90" r="3" fill="{ACCENT}"/>""",
+    "game": f"""
+      <path d="M110 120h180a50 50 0 0 1 48 64l-12 40a26 26 0 0 1-44 10l-26-28H144l-26 28a26 26 0 0 1-44-10l-12-40a50 50 0 0 1 48-64z"
+        fill="{INK}"/>
+      <rect x="122" y="150" width="40" height="12" rx="4" fill="{STEEL}"/>
+      <rect x="136" y="136" width="12" height="40" rx="4" fill="{STEEL}"/>
+      <circle cx="262" cy="146" r="9" fill="{ACCENT}"/><circle cx="282" cy="166" r="9" fill="{STEEL}"/>
+      <circle cx="242" cy="166" r="9" fill="{STEEL}"/><circle cx="262" cy="186" r="9" fill="{STEEL}"/>
+      <rect x="164" y="74" width="72" height="30" rx="6" fill="{ACCENT}"/>
+      <text x="200" y="95" text-anchor="middle" font-family="sans-serif" font-size="18"
+        font-weight="700" fill="#fff">M18</text>""",
 }
 
 

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Account, bank, BankError } from "./api";
 import Banking from "./Banking";
+import ProveAge, { parseRequest } from "./ProveAge";
 import Welcome from "./Welcome";
 
 /** SecurePay Bank: a pretend bank for trying SecurePay (docs/v2/BANK.md). Signed out, it
@@ -8,6 +9,9 @@ import Welcome from "./Welcome";
 export default function App() {
   const [account, setAccount] = useState<Account | null>(null);
   const [checking, setChecking] = useState(true);
+  // v2 ZK age proofs: a shop's checkout sent the shopper here to prove their age.
+  const proving = window.location.pathname === "/prove-age";
+  const [ageRequest] = useState(() => (proving ? parseRequest(window.location.hash) : null));
 
   useEffect(() => {
     bank
@@ -54,6 +58,8 @@ export default function App() {
           <p className="center muted" role="status">
             Loading…
           </p>
+        ) : account && proving ? (
+          <ProveAge request={ageRequest} account={account} onChange={setAccount} />
         ) : account ? (
           <Banking account={account} onChange={setAccount} onSignedOut={() => setAccount(null)} />
         ) : (

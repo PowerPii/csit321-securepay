@@ -107,6 +107,11 @@ def sign_up(body: dict, request) -> tuple[BankAccount, str]:
         validate_password(password)
     except ValidationError as exc:
         raise ApiError(400, "weak_password", " ".join(exc.messages), "password") from None
+    birth_date = None
+    if body.get("birth_date") not in (None, ""):  # v2 ZK age proofs (docs/v2/ZK-AGE.md)
+        from apps.bank.age import parse_birth_date
+
+        birth_date = parse_birth_date(body["birth_date"])
     ip_hash = _ip_hash(request)
     recent = BankAccount.objects.filter(opened_from=ip_hash,
                                         created_at__gte=timezone.now() - timedelta(hours=1))
@@ -131,7 +136,7 @@ def sign_up(body: dict, request) -> tuple[BankAccount, str]:
                     password_hash=password_hash, card_pan_hash=cards.pan_hash(number),
                     card_last4=number[-4:], card_expiry_month=today.month,
                     card_expiry_year=today.year + cards.VALID_YEARS, opened_from=ip_hash,
-                    balance=OPENING_DEPOSIT)
+                    balance=OPENING_DEPOSIT, birth_date=birth_date)
                 BankTransaction.objects.create(
                     account=account, kind=BankTransaction.Kind.DEPOSIT,
                     reference=cards.new_reference(), amount=OPENING_DEPOSIT,
@@ -220,6 +225,8 @@ def overview(account: BankAccount) -> dict:
         "account_number": account.account_number, "currency": "SGD",
         "balance": account.balance, "pending": pending, "available": account.balance - pending,
         "card": card_to_dict(account), "created_at": rfc3339(account.created_at),
+        # v2 ZK age proofs: whether the bank has a birth date (never the date itself here)
+        "birth_date_on_file": account.birth_date is not None,
         # slice 3: the bank's 3-D Secure texts, as the app's phone inbox
         "messages": threeds.inbox(account.account_id),
         # v2 chargebacks: the account's disputes, and which card payments can be disputed

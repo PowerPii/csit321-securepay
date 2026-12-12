@@ -400,6 +400,13 @@ export interface components {
             amount: number;
             currency: components["schemas"]["Currency"];
             settlement: components["schemas"]["Settlement"];
+            /** @description v2 (docs/v2/ZK-AGE.md): present when the payment was created with minimum_age. `verified` once the customer's bank proved, with a zero-knowledge proof, that they are at least that old. No birth date is ever received or kept. null for payments without an age check. */
+            age_check?: null | {
+                minimum_age: number;
+                /** @enum {unknown} */
+                status: "required" | "verified";
+                verified_at: null | string;
+            };
             /** @description What the order contains, as the merchant sent it when creating the payment (shown on the hosted checkout page). quantity x unit_amount summed over all items equals amount. null if the merchant sent none. */
             line_items?: null | components["schemas"]["LineItem"][];
             /** @description Amount actually charged. Equals amount after a full capture, less after a partial capture (the rest of the authorisation is released). 0 until captured. */
@@ -748,6 +755,8 @@ export interface components {
                 /** @description One unit */
                 unit_amount: number;
             }[];
+            /** @description Optional (v2, docs/v2/ZK-AGE.md). For age-restricted goods. Before paying, the customer proves they are at least this many years old with a zero-knowledge proof from their bank (SecurePay Bank). The proof shows only that they are old enough, never their birth date. The payment's `age_check` shows the result. */
+            minimum_age?: number;
         };
         CapturePaymentRequest: {
             /** @description How much to capture, in the payment's currency, at most the payment's amount. Leave out to capture all of it. More than the amount answers 422 `capture_exceeds_authorised`. */

@@ -70,10 +70,12 @@ def _request(method: str, path: str, **kwargs) -> Reply:
 
 def create_payment(*, idempotency_key: str, amount: int, order_reference: str,
                    return_url: str, customer_email: str, description: str,
-                   line_items: list[dict]) -> Reply:
+                   line_items: list[dict], minimum_age: int | None = None) -> Reply:
     body = {"amount": amount, "currency": "SGD", "order_reference": order_reference,
             "return_url": return_url, "customer_email": customer_email,
             "description": description, "line_items": line_items}
+    if minimum_age:  # v2 ZK age proofs: the shopper proves their age at checkout
+        body["minimum_age"] = minimum_age
     return _request("POST", "/v1/payments", json=body,
                     headers={"Idempotency-Key": idempotency_key})
 

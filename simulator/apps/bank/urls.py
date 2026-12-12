@@ -12,4 +12,7 @@ urlpatterns = [
     path("top-up", views.top_up, name="bank-top-up"),
     path("disputes", views.open_dispute, name="bank-disputes"),
     path("disputes/<str:case_id>/decide", views.decide_dispute, name="bank-dispute-decide"),
+    # v2 ZK age proofs (docs/v2/ZK-AGE.md)
+    path("birth-date", views.birth_date, name="bank-birth-date"),
+    path("age-credential", views.age_credential, name="bank-age-credential"),
 ]

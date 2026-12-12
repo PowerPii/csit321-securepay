@@ -7,6 +7,7 @@ from django.core.validators import EmailValidator, URLValidator
 from rest_framework import status
 from rest_framework.response import Response
 
+from apps.agecheck.service import validate_minimum_age
 from apps.audit.models import AuditEvent
 from apps.audit.models import record as audit
 from apps.common.errors import ApiError, invalid, not_found
@@ -20,7 +21,7 @@ from apps.payments.serializers import payment_to_dict
 from apps.security.limits import current as current_limits
 
 CREATE_FIELDS = ("amount", "currency", "order_reference", "return_url", "customer_email",
-                 "description", "line_items")
+                 "description", "line_items", "minimum_age")
 LINE_ITEM_FIELDS = {"name", "quantity", "unit_amount"}
 MAX_LINE_ITEMS = 50
 REQUIRED_FIELDS = ("amount", "currency", "order_reference", "return_url")
@@ -117,6 +118,8 @@ def validate_create(body: dict, merchant) -> dict:
         "customer_email": customer_email or "",
         "description": description or "",
         "line_items": line_items,
+        # v2 ZK age proofs (docs/v2/ZK-AGE.md)
+        "minimum_age": validate_minimum_age(body.get("minimum_age")),
     }
 
 

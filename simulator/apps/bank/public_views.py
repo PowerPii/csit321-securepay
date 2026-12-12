@@ -14,7 +14,7 @@ from django.http import HttpResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 
-from apps.bank import disputes, personal
+from apps.bank import age, disputes, personal
 from apps.common.http import ApiError
 from apps.common.ids import new_id
 
@@ -130,3 +130,20 @@ def decide_dispute(request, case_id: str):
     disputes.decide(account, case_id, request.json)
     account.refresh_from_db()
     return _reply(personal.overview(account))
+
+
+@require_POST
+@public
+def birth_date(request):
+    """v2 ZK age proofs (docs/v2/ZK-AGE.md): tell the bank your date of birth, once."""
+    account = personal.session_account(request)
+    age.set_birth_date(account, request.json)
+    return _reply(personal.overview(account))
+
+
+@require_POST
+@public
+def age_credential(request):
+    """v2 ZK age proofs: the birth date, a fresh salt and the signed commitment, for the
+    bank's own page to prove "old enough" with. Never cached, never shown to a shop."""
+    return _reply(age.issue(personal.session_account(request)))

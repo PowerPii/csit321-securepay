@@ -47,6 +47,12 @@ def _pending_operation(payment: Payment):
     return {"type": op.type, "status": "unresolved", "requested_at": rfc3339(op.created_at)}
 
 
+def _age_check(payment: Payment) -> dict | None:
+    from apps.agecheck.service import public_dict
+
+    return public_dict(payment)
+
+
 def payment_to_dict(payment: Payment) -> dict:
     from apps.refunds.models import refund_totals
 
@@ -74,6 +80,7 @@ def payment_to_dict(payment: Payment) -> dict:
         "amount": payment.amount,
         "currency": payment.currency,
         "line_items": payment.line_items or None,
+        "age_check": _age_check(payment),  # v2 ZK age proofs (docs/v2/ZK-AGE.md)
         "settlement": settlement_to_dict(payment),
         "captured_amount": payment.captured_amount,
         "refundable_amount": refundable,

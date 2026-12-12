@@ -46,6 +46,20 @@ class SubmitView(CheckoutView):
         return Response(service.to_dict(payment))
 
 
+class AgeProofView(CheckoutView):
+    """POST {proof, public_signals, credential, signature}: the bank's zero-knowledge proof
+    that the shopper is old enough (v2, docs/v2/ZK-AGE.md). Never a birth date."""
+
+    def post(self, request, session_id):
+        from apps.agecheck import service as agecheck
+
+        payment = service.load(session_id)
+        if payment.status != "created":
+            raise service._session_closed(payment)
+        payment = agecheck.submit(payment, self.body(request), request.request_id)
+        return Response(service.to_dict(payment))
+
+
 class VerifyView(CheckoutView):
     """POST {code}: the 6-digit code from the email (C5)."""
 

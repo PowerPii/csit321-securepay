@@ -142,3 +142,6 @@ tr.cancelled td.num:nth-child(4) { text-decoration: line-through; color: var(--m
 .choice input { margin-right: 8px; }
 .dispute-form textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 8px; border-radius: 8px; border: 1px solid var(--field); }
 td .link.tiny { display: inline-block; margin-top: 4px; font-size: 0.8rem; }
+
+/* v2 ZK age proofs (docs/v2/ZK-AGE.md) */
+.prove-age { max-width: 560px; margin: 32px auto; }

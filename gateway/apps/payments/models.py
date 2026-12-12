@@ -99,6 +99,11 @@ class Payment(models.Model):
     acquirer = models.CharField(max_length=16, default="securepay")
     acquirer_method = models.CharField(max_length=64, blank=True, default="")
     route_reason = models.CharField(max_length=32, blank=True, default="")
+    # v2 privacy tech (docs/v2/ZK-AGE.md): the merchant asked for proof that the shopper is at
+    # least this old, and when a zero-knowledge proof from the shopper's bank showed it. No
+    # birth date is ever received or stored.
+    minimum_age = models.PositiveSmallIntegerField(null=True, blank=True)
+    age_verified_at = models.DateTimeField(null=True, blank=True)
     submitted_at = models.DateTimeField(null=True, blank=True)
 
     screening_decision = models.CharField(

@@ -165,6 +165,31 @@ def authorise(fields: dict, today: tuple[int, int]) -> str:
     return code
 
 
+def record_stand_in(fields: dict) -> None:
+    """v2 self-healing: the switch approved this payment while the bank was down (0120).
+
+    Counted against the card's limit as if the bank had approved it (it may go over: the
+    payment went through). Once only, by the 0100's STAN and RRN.
+    """
+    stan, rrn = fields.get("11", ""), fields.get("37", "")
+    try:
+        amount = int(fields.get("4", ""))
+    except ValueError:
+        return
+    with transaction.atomic():
+        card = (IssuedCard.objects.select_for_update()
+                .filter(pan_hash=pan_hash(fields["2"])).first())
+        if card is None or IssuerAuthorisation.objects.filter(stan=stan, rrn=rrn).exists():
+            return
+        card.spent += amount
+        if card.single_use:
+            card.status = IssuedCard.Status.USED
+        card.save(update_fields=["spent", "status", "updated_at"])
+        IssuerAuthorisation.objects.create(
+            card=card, stan=stan, rrn=rrn, acceptor_id=str(fields.get("42", ""))[:15],
+            amount=amount, response_code=iso.APPROVED)
+
+
 def follow_up(mti: str, fields: dict) -> None:
     """Give back to the limit on a cancel, or on a capture for less than was authorised.
 

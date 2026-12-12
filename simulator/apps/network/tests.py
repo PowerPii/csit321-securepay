@@ -60,7 +60,8 @@ def test_issuer_declines_an_expired_card():
     assert iso.response_code(still_valid["message"]) == iso.APPROVED
 
 
-def test_switch_routes_by_card_and_reports_an_unreachable_issuer():
+@pytest.mark.django_db  # v2 self-healing: the switch keeps its link state and stand-ins
+def test_switch_routes_by_card_and_reports_an_unreachable_issuer(settings):
     reply = nodes.switch(request_for(), nodes.issuer)
     assert [h["node"] for h in reply["trace"]] == ["switch", "issuer"]
 
@@ -71,8 +72,11 @@ def test_switch_routes_by_card_and_reports_an_unreachable_issuer():
     def down(message):
         raise nodes.NetworkError("no route")
 
+    # v2 self-healing: over the stand-in limit, the switch cannot answer for the issuer
+    settings.SIM_STANDIN_LIMIT = 4000
     lost = nodes.switch(request_for(), down)
     assert iso.response_code(lost["message"]) == iso.ISSUER_UNAVAILABLE
+    assert "stand_in" not in lost["trace"][0]
 
 
 # --- signatures ---------------------------------------------------------------------------

@@ -21,4 +21,5 @@ export { BalancePage } from "./Balance";
 export { IssuedCardsPage } from "./IssuedCards";
 export { DisputesPage } from "./Disputes";
 export { RedTeamPage } from "./RedTeam";
+export { NetworkPage } from "./Network";
 export { ModelsPage } from "./Models";

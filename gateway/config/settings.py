@@ -65,6 +65,7 @@ INSTALLED_APPS = [
     "apps.issuing",
     "apps.disputes",
     "apps.tokens",
+    "apps.resilience",
 ]
 
 MIDDLEWARE = [
@@ -245,6 +246,9 @@ GATEWAY_RULES = {
     # networks give 20 to 30 days; 7 keeps it inside a demo week, like RESERVE_HOLD_DAYS.
     "DISPUTE_RESPONSE_DAYS": 7,
     "DISPUTE_SYNC_SECONDS": 10,  # how often the worker reads the acquirer's dispute feed
+    # v2 self-healing (docs/v2/SELF-HEALING.md): how often the worker runs the echo test
+    # through the card network, which also lets the nodes deliver what they hold.
+    "NETWORK_HEALTH_SECONDS": 10,
     "IDEMPOTENCY_TTL_HOURS": 24,
     # A key left "in progress" by a crashed request is taken over after this long.
     "IDEMPOTENCY_STALE_SECONDS": 60,

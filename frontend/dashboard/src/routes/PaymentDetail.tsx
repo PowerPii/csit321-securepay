@@ -214,6 +214,8 @@ function NetworkPath({ o, currency }: { o: Operation; currency: string }) {
         <Typography variant="caption" color="text.secondary">STAN {net.stan} · RRN {net.rrn}</Typography>
         {net.three_ds && <Typography variant="caption" color="text.secondary">3-D Secure proof sent · ECI {net.three_ds.eci}</Typography>}
         {net.network_token && <Typography variant="caption" color="text.secondary">Network token •••• {net.network_token.token_last4} with a one-time cryptogram</Typography>}
+        {net.stand_in && <Typography variant="caption" color="text.secondary">Stand-in: the bank was down, so the switch approved it for the bank and told the bank later</Typography>}
+        {net.stored && <Typography variant="caption" color="text.secondary">Held while the bank was down, then delivered to it in order</Typography>}
       </Stack>
       <Box component="ol" aria-label={`${titleCase(o.type)} network path`}
         sx={{ listStyle: "none", m: 0, p: 0, display: "flex", flexWrap: "wrap", gap: 0.75, alignItems: "center" }}>
@@ -224,6 +226,7 @@ function NetworkPath({ o, currency }: { o: Operation; currency: string }) {
               <Typography variant="body2" fontWeight={600}>{NODE_LABEL[h.node]}</Typography>
               <Typography variant="caption" color="text.secondary" display="block">
                 {h.mti_in} → {h.mti_out} · {h.response_code} · {h.elapsed_ms} ms
+                {h.stand_in ? " · stood in for the bank" : ""}{h.stored ? " · held for later" : ""}
               </Typography>
             </Box>
           </Box>

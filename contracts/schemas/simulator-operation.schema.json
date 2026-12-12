@@ -165,6 +165,14 @@
             "token_last4": { "type": "string", "pattern": "^[0-9]{4}$" }
           }
         },
+        "stand_in": {
+          "const": true,
+          "description": "v2 self-healing: the issuer could not be reached and the switch approved this authorisation in its place (stand-in, NETWORK-CONTRACT.md section 14). Absent otherwise."
+        },
+        "stored": {
+          "const": true,
+          "description": "v2 self-healing: a capture, cancel or refund the network accepted while the next node was down. It reaches the issuer, in order, once the issuer is back (store and forward). Absent otherwise."
+        },
         "trace": {
           "type": "array",
           "minItems": 1,
@@ -178,7 +186,9 @@
               "mti_in": { "enum": ["0100", "0200", "0220", "0400"], "description": "0100 authorise, 0220 capture, 0400 cancel, 0200 refund." },
               "mti_out": { "enum": ["0110", "0210", "0230", "0410"] },
               "response_code": { "type": "string", "pattern": "^[0-9]{2}$" },
-              "elapsed_ms": { "type": "integer", "minimum": 0 }
+              "elapsed_ms": { "type": "integer", "minimum": 0 },
+              "stand_in": { "const": true, "description": "v2: the switch answered for the issuer." },
+              "stored": { "const": true, "description": "v2: this node held the message for the next one." }
             }
           }
         }

@@ -132,6 +132,31 @@ def authorise(fields: dict, today: tuple[int, int]) -> str:
     return iso.APPROVED
 
 
+def record_stand_in(fields: dict) -> None:
+    """v2 self-healing: the switch approved this payment while the bank was down (0120).
+
+    The bank puts the hold on the account as if it had approved it, even past the available
+    balance: the payment went through, so the money is owed (an overdraft, as with a real
+    stand-in). Once only, by the 0100's STAN and RRN.
+    """
+    amount = _amount(fields)
+    stan, rrn = fields.get("11", ""), fields.get("37", "")
+    if amount is None:
+        return
+    with transaction.atomic():
+        account = (BankAccount.objects.select_for_update()
+                   .filter(card_pan_hash=pan_hash(str(fields["2"])),
+                           kind=BankAccount.Kind.PERSONAL).first())
+        if account is None or BankTransaction.objects.filter(
+                kind=BankTransaction.Kind.CARD_PAYMENT, stan=stan, rrn=rrn).exists():
+            return
+        BankTransaction.objects.create(
+            account=account, kind=BankTransaction.Kind.CARD_PAYMENT,
+            status=BankTransaction.Status.PENDING, reference=new_reference(),
+            amount=-amount, authorised_amount=amount, description=_shop(fields),
+            stan=stan, rrn=rrn)
+
+
 def follow_up(mti: str, fields: dict) -> None:
     """Post, release or refund against a debit card hold. Anything else changes nothing."""
     original = fields.get("90", "")

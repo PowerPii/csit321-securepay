@@ -178,6 +178,9 @@ def network_trace(op: Operation) -> dict | None:
             return None
         hops.append({k: hop[k] for k in ("node", "mti_in", "mti_out", "response_code",
                                          "elapsed_ms")})
+        for flag in ("stand_in", "stored"):  # v2 self-healing (NETWORK-CONTRACT.md 14)
+            if hop.get(flag) is True:
+                hops[-1][flag] = True
     if not hops or not _CODE.match(str(net.get("response_code"))):
         return None
     three_ds = net.get("three_ds")  # v2: the 0100 carried the bank's 3-D Secure proof
@@ -194,7 +197,9 @@ def network_trace(op: Operation) -> dict | None:
             "response_text": str(net.get("response_text", "")), "trace": hops,
             "three_ds": {"three_ds_id": three_ds["three_ds_id"], "eci": three_ds["eci"]}
             if three_ds else None,
-            "network_token": {"token_last4": token_last4} if token_last4 else None}
+            "network_token": {"token_last4": token_last4} if token_last4 else None,
+            # v2 self-healing: approved by the switch for a down issuer / held for later
+            "stand_in": net.get("stand_in") is True, "stored": net.get("stored") is True}
 
 
 def three_d_secure(payment: Payment) -> dict | None:

@@ -153,6 +153,10 @@ export interface NetworkHop {
   mti_out: string;
   response_code: string;
   elapsed_ms: number;
+  /** v2 self-healing: this node (the switch) answered for a bank that was down. */
+  stand_in?: boolean;
+  /** v2 self-healing: this node held the message, to deliver once the next one is back. */
+  stored?: boolean;
 }
 
 export interface NetworkTrace {
@@ -166,6 +170,10 @@ export interface NetworkTrace {
   three_ds?: { three_ds_id: string; eci: string } | null;
   /** v2 network tokens: DE 2 was a saved card's token, with a one-time cryptogram. */
   network_token?: { token_last4: string } | null;
+  /** v2 self-healing (docs/v2/SELF-HEALING.md): approved by the switch for a down bank. */
+  stand_in?: boolean;
+  /** v2 self-healing: accepted while the bank was down; delivered later, in order. */
+  stored?: boolean;
 }
 
 /** v2 3-D Secure: the card's bank challenged the shopper. */

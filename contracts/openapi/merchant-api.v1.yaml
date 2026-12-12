@@ -617,6 +617,11 @@ components:
               name: { type: string, minLength: 1, maxLength: 100 }
               quantity: { type: integer, minimum: 1, maximum: 999 }
               unit_amount: { type: integer, minimum: 0, description: One unit, in the payment currency's smallest unit. }
+        minimum_age:
+          type: integer
+          minimum: 13
+          maximum: 30
+          description: Optional (v2, docs/v2/ZK-AGE.md). For age-restricted goods. Before paying, the customer proves they are at least this many years old with a zero-knowledge proof from their bank (SecurePay Bank). The proof shows only that they are old enough, never their birth date. The payment's `age_check` shows the result.
     CapturePaymentRequest:
       type: object
       additionalProperties: false

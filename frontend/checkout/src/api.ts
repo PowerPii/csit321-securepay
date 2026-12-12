@@ -39,6 +39,15 @@ export interface Session {
   authorised_at: string | null;
   return_url: string;
   verification: Verification | null;
+  /** v2 ZK age proofs (docs/v2/ZK-AGE.md): the shop sells age-restricted goods. */
+  age_check?: AgeCheck | null;
+}
+
+export interface AgeCheck {
+  minimum_age: number;
+  verified: boolean;
+  /** SecurePay Bank's "Prove your age" page, with this payment's request in the #fragment. */
+  prove_url: string | null;
 }
 
 // Present while the payment waits for the emailed code (C5).
@@ -97,6 +106,10 @@ export const addCard = (sessionId: string, card: CardInput & ShownAmount) =>
 
 export const submit = (sessionId: string, shown: ShownAmount) =>
   call(`${encodeURIComponent(sessionId)}/submit`, { method: "POST", body: JSON.stringify(shown) });
+
+// v2 ZK age proofs: what SecurePay Bank's page sent back (proof, never a birth date).
+export const sendAgeProof = (sessionId: string, proof: Record<string, unknown>) =>
+  call(`${encodeURIComponent(sessionId)}/age-proof`, { method: "POST", body: JSON.stringify(proof) });
 
 export const verify = (sessionId: string, code: string) =>
   call(`${encodeURIComponent(sessionId)}/verify`, { method: "POST", body: JSON.stringify({ code }) });

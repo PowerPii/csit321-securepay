@@ -67,6 +67,7 @@ INSTALLED_APPS = [
     "apps.tokens",
     "apps.resilience",
     "apps.routing",
+    "apps.agecheck",
 ]
 
 MIDDLEWARE = [

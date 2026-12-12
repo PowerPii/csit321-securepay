@@ -11,6 +11,7 @@
       <p class="price">{{ product.price_cents|money }}</p>
       <p class="muted small">Price includes GST. {% if product.price_cents >= free_shipping_from_cents %}Free delivery.{% else %}Free delivery on orders over {{ free_shipping_from_cents|money }}.{% endif %}</p>
       <p>{{ product.description }}</p>
+      {% if product.minimum_age %}<p class="stock">Rated M{{ product.minimum_age }}: you prove you are {{ product.minimum_age }} or over at checkout, through your bank. We never see your date of birth.</p>{% endif %}
       {% if product.sold_out %}
       <p class="stock out">Sold out. More stock is on the way.</p>
       <button class="btn primary block" type="button" disabled>Sold out</button>

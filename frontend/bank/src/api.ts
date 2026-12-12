@@ -63,6 +63,17 @@ export type Account = {
   transactions: Transaction[];
   messages: Message[];
   disputes?: Dispute[];
+  /** v2 ZK age proofs: whether the bank has your date of birth (never the date itself). */
+  birth_date_on_file?: boolean;
+};
+
+/** v2 ZK age proofs (docs/v2/ZK-AGE.md): what this page needs to prove "old enough".
+ * The birth date and salt stay in this page; only the credential and signature leave it. */
+export type AgeWitness = {
+  birth: number;
+  salt: string;
+  credential: string;
+  signature: string;
 };
 
 export class BankError extends Error {
@@ -112,6 +123,8 @@ export const bank = {
   topUp: (amount: number) => call<Account>("POST", "top-up", { amount }),
   dispute: (reference: string, reason: DisputeReason, details: string) =>
     call<Account>("POST", "disputes", { reference, reason, details }),
+  setBirthDate: (birthDate: string) => call<Account>("POST", "birth-date", { birth_date: birthDate }),
+  ageCredential: () => call<AgeWitness>("POST", "age-credential"),
   decide: (caseId: string, decision: "shop_is_right" | "keep_dispute") =>
     call<Account>("POST", `disputes/${encodeURIComponent(caseId)}/decide`, { decision }),
 };

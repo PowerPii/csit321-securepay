@@ -17,6 +17,7 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
+from apps.agecheck.service import require as age_require
 from apps.checkout import service as checkout
 from apps.common.errors import ApiError, invalid
 from apps.common.ids import new_id
@@ -86,6 +87,7 @@ def pay(payment: Payment, body: dict, request_id: str, ip: str | None,
     if payment.status != PaymentStatus.CREATED:
         return payment  # a double click or a reload: the first submission owns it
     checkout.check_amount(payment, body, request_id)
+    age_require(payment)  # v2 ZK age proofs (docs/v2/ZK-AGE.md)
     if body.get("privacy_consent") is not True:
         raise invalid("privacy_consent_required", "Agree to the privacy notice to pay.",
                       param="privacy_consent")

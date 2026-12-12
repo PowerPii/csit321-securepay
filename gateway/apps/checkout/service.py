@@ -16,6 +16,8 @@ from django.db import transaction
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
+from apps.agecheck.service import require as age_require
+from apps.agecheck.service import to_dict as age_to_dict
 from apps.audit.models import AuditEvent
 from apps.audit.models import record as audit
 from apps.checkout import threeds, verification
@@ -163,6 +165,7 @@ def to_dict(payment: Payment) -> dict:
         "authorised_at": rfc3339(payment.authorised_at),
         "return_url": return_url_for(payment),
         "verification": verification_to_dict(payment),
+        "age_check": age_to_dict(payment),  # v2 ZK age proofs (docs/v2/ZK-AGE.md)
     }
 
 
@@ -255,6 +258,7 @@ def submit(payment: Payment, request_id: str, ip: str | None = None,
             raise _session_closed(payment)
         if payment.status != PaymentStatus.CREATED:
             return payment  # a double click or a reload; the first submission owns it
+        age_require(payment)  # v2: an age-restricted order needs the bank's proof first
         if not payment.card_token:
             raise invalid("card_required", "Enter your card details first.")
         if not payment.customer_email:

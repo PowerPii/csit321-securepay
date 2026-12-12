@@ -1,0 +1,11 @@
+{
+  "name": "securepay-zk",
+  "private": true,
+  "description": "v2 ZK over-18 proof: circuit and trusted setup (docs/v2/ZK-AGE.md). Run ./build.sh.",
+  "devDependencies": {
+    "circom2": "0.2.23",
+    "circomlib": "2.0.5",
+    "circomlibjs": "0.1.7",
+    "snarkjs": "0.7.6"
+  }
+}

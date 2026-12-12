@@ -20,5 +20,7 @@ urlpatterns = [
          name="checkout-saved-card-options"),
     path("<str:session_id>/saved-card/pay", views.SavedCardPayView.as_view(),
          name="checkout-saved-card-pay"),
+    path("<str:session_id>/age-proof", views.AgeProofView.as_view(),
+         name="checkout-age-proof"),  # v2 ZK age proofs (docs/v2/ZK-AGE.md)
     path("<str:session_id>/result", views.ResultView.as_view(), name="checkout-result"),
 ]

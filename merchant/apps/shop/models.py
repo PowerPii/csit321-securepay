@@ -27,6 +27,10 @@ class Product(models.Model):
     art = models.CharField(max_length=24, blank=True)  # illustration key (templatetags/shop.py)
     badge = models.CharField(max_length=16, blank=True)  # "New", "Bestseller"
     stock = models.PositiveSmallIntegerField(default=25)
+    # v2 ZK age proofs (docs/v2/ZK-AGE.md): age-restricted goods (an M18 game). SecurePay's
+    # checkout asks the shopper's bank to prove they are this old; the shop never sees a
+    # birth date.
+    minimum_age = models.PositiveSmallIntegerField(null=True, blank=True)
 
     class Meta:
         ordering = ["position", "id"]
@@ -101,6 +105,13 @@ class Order(models.Model):
         """Shown on SecurePay's checkout page; they add up to total_cents."""
         return [{"name": line.name, "quantity": line.quantity,
                  "unit_amount": line.unit_price_cents} for line in self.lines.all()]
+
+    def minimum_age(self) -> int | None:
+        """The highest age limit of anything in the order (v2 ZK age proofs), or None."""
+        skus = [line.sku for line in self.lines.all()]
+        ages = Product.objects.filter(sku__in=skus, minimum_age__isnull=False) \
+            .values_list("minimum_age", flat=True)
+        return max(ages, default=None)
 
     def description(self) -> str:
         text = ", ".join(f"{line.name} × {line.quantity}" for line in self.lines.all())

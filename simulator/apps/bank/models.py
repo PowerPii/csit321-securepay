@@ -35,6 +35,9 @@ class BankAccount(models.Model):
     failed_logins = models.PositiveSmallIntegerField(default=0)
     locked_until = models.DateTimeField(null=True, blank=True)
     opened_from = models.CharField(max_length=64, blank=True)  # keyed hash of the IP
+    # v2 privacy tech (docs/v2/ZK-AGE.md): the shopper's date of birth, as the bank knows it.
+    # It never leaves the bank: shops only get a zero-knowledge proof of "old enough".
+    birth_date = models.DateField(null=True, blank=True)
 
     def __str__(self):
         return f"{self.account_id} {self.kind} {self.name} {self.balance}"

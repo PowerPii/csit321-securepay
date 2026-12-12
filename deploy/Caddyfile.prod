@@ -109,7 +109,7 @@ bank.{$DOMAIN} {
 		root * /srv/bank
 		try_files {path} /index.html
 		file_server
-		header Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; font-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'"
+		header Content-Security-Policy "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; connect-src 'self'; font-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'"
 		header Referrer-Policy no-referrer
 		header Cache-Control no-store
 	}

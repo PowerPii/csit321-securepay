@@ -67,6 +67,24 @@
     "settlement": {
       "$ref": "#/$defs/Settlement"
     },
+    "age_check": {
+      "description": "v2 (docs/v2/ZK-AGE.md): present when the payment was created with minimum_age. `verified` once the customer's bank proved, with a zero-knowledge proof, that they are at least that old. No birth date is ever received or kept. null for payments without an age check.",
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["minimum_age", "status", "verified_at"],
+          "properties": {
+            "minimum_age": {"type": "integer", "minimum": 13, "maximum": 30},
+            "status": {"enum": ["required", "verified"]},
+            "verified_at": {"oneOf": [{"type": "null"}, {"type": "string", "format": "date-time"}]}
+          }
+        }
+      ]
+    },
     "line_items": {
       "description": "What the order contains, as the merchant sent it when creating the payment (shown on the hosted checkout page). quantity x unit_amount summed over all items equals amount. null if the merchant sent none.",
       "oneOf": [

@@ -118,7 +118,8 @@ def _call(operation: Operation, method: str, path: str, **kwargs) -> Answer:
 
 def authorise(operation: Operation, payment: Payment, card,
               authentication: dict | None = None) -> Answer:
-    """Send the one authorisation for this payment. `card` comes from vault.take().
+    """Send the one authorisation for this payment. `card` comes from vault.take(), or
+    (v2 network tokens) is a saved card's tokens.bank.TokenCard.
 
     v2: `authentication` is the bank's 3-D Secure proof {three_ds_id, eci, cavv}, if the
     shopper passed its challenge (docs/v2/THREE-DS.md)."""
@@ -131,8 +132,14 @@ def authorise(operation: Operation, payment: Payment, card,
         "amount": operation.settlement_amount,
         "currency": "SGD",
         "card": {"number": card.number, "expiry_month": card.expiry_month,
-                 "expiry_year": card.expiry_year, "cvc": card.cvc},
+                 "expiry_year": card.expiry_year},
     }
+    # v2 network tokens: a saved card sends its token and one-time cryptogram instead of a
+    # card number and security code (apps/tokens/bank.py, docs/v2/NETWORK-TOKENS.md).
+    if getattr(card, "cryptogram", None):
+        body["card"]["cryptogram"] = card.cryptogram
+    else:
+        body["card"]["cvc"] = card.cvc
     # v2 bank sandbox: the shop's name, for the cardholder's bank statement (DE 43).
     name = " ".join(payment.merchant.name.split())[:40]
     if name:

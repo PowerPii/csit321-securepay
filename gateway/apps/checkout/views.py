@@ -5,7 +5,7 @@ preflight). Replies are never cached, and the card number is never echoed or log
 """
 from rest_framework.response import Response
 
-from apps.checkout import service
+from apps.checkout import saved_card, service
 from apps.common.clientip import client_ip
 from apps.common.views import PublicJSONView, body_or_empty
 from apps.customers.service import COOKIE as CUSTOMER_COOKIE
@@ -80,6 +80,35 @@ class PasskeyVerifyView(CheckoutView):
         payment = service.load(session_id)
         payment = service.verify_passkey(payment, self.body(request), request.request_id,
                                          request.COOKIES.get(CUSTOMER_COOKIE))
+        return Response(service.to_dict(payment))
+
+
+class SavedCardsView(CheckoutView):
+    """GET: v2 network tokens, the signed-in shopper's saved cards for this checkout."""
+
+    def get(self, request, session_id):
+        payment = service.load(session_id)
+        return Response(saved_card.cards_for(payment, request.COOKIES.get(CUSTOMER_COOKIE)))
+
+
+class SavedCardOptionsView(CheckoutView):
+    """POST {saved_card}: v2, {options} for the passkey that saved card is bound to."""
+
+    def post(self, request, session_id):
+        payment = service.load(session_id)
+        return Response(saved_card.pay_options(payment, self.body(request),
+                                               request.COOKIES.get(CUSTOMER_COOKIE)))
+
+
+class SavedCardPayView(CheckoutView):
+    """POST {saved_card, credential, privacy_consent, email?}: v2, pay with the saved card's
+    network token. Answers like submit."""
+
+    def post(self, request, session_id):
+        payment = service.load(session_id)
+        ip = red_team.bot_ip(request, payment) or client_ip(request)
+        payment = saved_card.pay(payment, self.body(request), request.request_id, ip,
+                                 request.COOKIES.get(CUSTOMER_COOKIE))
         return Response(service.to_dict(payment))
 
 

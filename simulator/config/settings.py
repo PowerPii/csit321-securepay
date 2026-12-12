@@ -46,6 +46,7 @@ INSTALLED_APPS = [
     "apps.threeds",
     "apps.bank",
     "apps.disputes",
+    "apps.tokens",
 ]
 
 MIDDLEWARE = [

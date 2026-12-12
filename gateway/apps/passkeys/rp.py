@@ -120,12 +120,14 @@ def registration_options(owner) -> dict:
     return _options(options)
 
 
-def assertion_options(purpose: str, owner=None, payment=None) -> dict:
+def assertion_options(purpose: str, owner=None, payment=None, passkeys=None) -> dict:
     """Options for navigator.credentials.get(). With an owner, only their passkeys are
-    offered; without one (shopper sign-in), the browser shows whichever passkeys it has."""
+    offered (or only `passkeys`, v2 network tokens: the one device a saved card is bound
+    to); without one (shopper sign-in), the browser shows whichever passkeys it has."""
     allow = None
     if owner is not None:
-        allow = [_descriptor(p) for p in owner.passkeys.all()]
+        allow = [_descriptor(p) for p in (passkeys if passkeys is not None
+                                          else owner.passkeys.all())]
     options = webauthn.generate_authentication_options(
         rp_id=rp_id(), challenge=_new_challenge(purpose, owner=owner, payment=payment),
         timeout=_rules()["PASSKEY_CHALLENGE_SECONDS"] * 1000, allow_credentials=allow,

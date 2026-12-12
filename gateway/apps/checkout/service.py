@@ -131,6 +131,8 @@ def to_dict(payment: Payment) -> dict:
     submitted = status not in (PaymentStatus.CREATED, PaymentStatus.EXPIRED)
     card = ({"brand": payment.card_brand, "last4": payment.card_last4}
             if payment.card_last4 else None)
+    if card and payment.network_token_last4:  # v2: a saved card's network token paid
+        card["network_token_last4"] = payment.network_token_last4
     result = RESULTS[status]
     if payment.outcome_reason == OutcomeReason.SCREENING_UNAVAILABLE:
         result = "unavailable"  # a technical stop, not a fraud finding: "try again later"

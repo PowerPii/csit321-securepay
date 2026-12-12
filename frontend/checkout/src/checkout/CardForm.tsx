@@ -1,10 +1,12 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { getMe, type Customer } from "../accountApi";
-import { addCard, ApiError, getSession, submit } from "../api";
+import { addCard, ApiError, getSavedCards, getSession, submit, type CheckoutSavedCard } from "../api";
 import { brandName, cardBrand, countdown, digitsOnly, formatCardNumber, formatExpiry, luhnOk, money, parseExpiry } from "../format";
+import { passkeysSupported } from "../passkeys";
 import { ConsentBox } from "../Privacy";
 import { Field, invalidProps } from "../ui";
 import { LockIcon } from "./icons";
+import { SavedCardPay } from "./SavedCardPay";
 import { useSessionExpiry, type SessionFormProps } from "./session";
 
 const LOST_REPLY =
@@ -26,6 +28,9 @@ export function CardForm({
   const now = useSessionExpiry({ sessionId, session, onUpdate });
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [consent, setConsent] = useState(false);
+  // v2 network tokens: a signed-in shopper's saved cards, paid with their passkey.
+  const [savedCards, setSavedCards] = useState<CheckoutSavedCard[]>([]);
+  const [useNewCard, setUseNewCard] = useState(false);
   const brand = cardBrand(digitsOnly(number));
 
   useEffect(() => {
@@ -37,10 +42,13 @@ export function CardForm({
         if (!live) return;
         setCustomer(c);
         setEmail((e) => e || c.email);
+        if (passkeysSupported()) {
+          getSavedCards(sessionId).then((r) => { if (live) setSavedCards(r.data); }).catch(() => undefined);
+        }
       })
       .catch(() => undefined);
     return () => { live = false; };
-  }, []);
+  }, [sessionId]);
 
   function check(): Record<string, string> {
     const e: Record<string, string> = {};
@@ -99,6 +107,21 @@ export function CardForm({
         .then((s) => onUpdate(s, false, s.result === "open" ? message : undefined))
         .catch(() => onUpdate(current, false, message));
     }
+  }
+
+  if (savedCards.length > 0 && !useNewCard) {
+    return (
+      <>
+        <h1 className="sr-only">Pay {money(session.amount, session.currency)} to {session.merchant.name}</h1>
+        {customer && (
+          <p className="muted small" role="status">
+            Signed in as {customer.full_name}. This payment will appear in your payment history.
+          </p>
+        )}
+        <SavedCardPay sessionId={sessionId} session={session} onUpdate={onUpdate} cards={savedCards}
+          email={email} setEmail={setEmail} onUseNew={() => setUseNewCard(true)} formError={formError} />
+      </>
+    );
   }
 
   return (

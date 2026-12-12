@@ -213,6 +213,7 @@ function NetworkPath({ o, currency }: { o: Operation; currency: string }) {
         {net.auth_code && <Typography variant="caption" color="text.secondary">auth code {net.auth_code}</Typography>}
         <Typography variant="caption" color="text.secondary">STAN {net.stan} · RRN {net.rrn}</Typography>
         {net.three_ds && <Typography variant="caption" color="text.secondary">3-D Secure proof sent · ECI {net.three_ds.eci}</Typography>}
+        {net.network_token && <Typography variant="caption" color="text.secondary">Network token •••• {net.network_token.token_last4} with a one-time cryptogram</Typography>}
       </Stack>
       <Box component="ol" aria-label={`${titleCase(o.type)} network path`}
         sx={{ listStyle: "none", m: 0, p: 0, display: "flex", flexWrap: "wrap", gap: 0.75, alignItems: "center" }}>
@@ -508,6 +509,7 @@ export default function PaymentDetail({ refund = false }: { refund?: boolean }) 
             <Row label="Payment reference" value={p.reference} />
             <Row label="Merchant" value={p.merchant.name} />
             {p.card && <Row label="Card" value={cardLabel(p.card)} />}
+            {p.card?.network_token_last4 && <Row label="Paid with" value={`Saved card · network token •••• ${p.card.network_token_last4}`} />}
             {p.card && <Row label="Card token" value={<Box component="span" sx={{ fontFamily: "monospace", fontSize: 12 }}>{p.card.token}</Box>} />}
             <Row label="Customer" value={p.customer ? `${p.customer} (guest)` : "guest"} />
             {p.description && <Row label="Description" value={p.description} />}

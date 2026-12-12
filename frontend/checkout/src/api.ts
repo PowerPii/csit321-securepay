@@ -32,7 +32,8 @@ export interface Session {
   reference: string | null;
   email_required: boolean;
   customer_email_masked: string | null;
-  card: { brand: string; last4: string } | null;
+  /** v2 network tokens: `network_token_last4` when a saved card's token paid. */
+  card: { brand: string; last4: string; network_token_last4?: string | null } | null;
   expires_at: string;
   submitted_at: string | null;
   authorised_at: string | null;
@@ -110,3 +111,26 @@ export const passkeyOptions = (sessionId: string) =>
 
 export const verifyPasskey = (sessionId: string, credential: Record<string, unknown>) =>
   call(`${encodeURIComponent(sessionId)}/verify/passkey`, { method: "POST", body: JSON.stringify({ credential }) });
+
+// v2 network tokens (docs/v2/NETWORK-TOKENS.md): the signed-in shopper's saved cards, paid
+// with the passkey each card is bound to.
+export interface CheckoutSavedCard {
+  id: string;
+  brand: string;
+  last4: string;
+  expiry_month: number;
+  expiry_year: number;
+  network_token: { last4: string };
+  device: string | null;
+}
+
+export const getSavedCards = (sessionId: string) =>
+  request<{ data: CheckoutSavedCard[]; signed_in: boolean }>(`${encodeURIComponent(sessionId)}/saved-cards`);
+
+export const savedCardOptions = (sessionId: string, savedCard: string) =>
+  request<{ options: Record<string, unknown> }>(`${encodeURIComponent(sessionId)}/saved-card/options`,
+    { method: "POST", body: JSON.stringify({ saved_card: savedCard }) });
+
+export const payWithSavedCard = (sessionId: string, body: ShownAmount & {
+  saved_card: string; credential: Record<string, unknown>; privacy_consent: true; email?: string;
+}) => call(`${encodeURIComponent(sessionId)}/saved-card/pay`, { method: "POST", body: JSON.stringify(body) });

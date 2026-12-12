@@ -14,5 +14,11 @@ urlpatterns = [
          name="checkout-verify-passkey-options"),
     path("<str:session_id>/verify/passkey", views.PasskeyVerifyView.as_view(),
          name="checkout-verify-passkey"),
+    path("<str:session_id>/saved-cards", views.SavedCardsView.as_view(),
+         name="checkout-saved-cards"),
+    path("<str:session_id>/saved-card/options", views.SavedCardOptionsView.as_view(),
+         name="checkout-saved-card-options"),
+    path("<str:session_id>/saved-card/pay", views.SavedCardPayView.as_view(),
+         name="checkout-saved-card-pay"),
     path("<str:session_id>/result", views.ResultView.as_view(), name="checkout-result"),
 ]

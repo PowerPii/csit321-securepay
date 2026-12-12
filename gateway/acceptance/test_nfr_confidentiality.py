@@ -206,6 +206,9 @@ MATRIX: dict[tuple[str, str], set[str] | str] = {
     ("checkout/{id}/verify/resend", "post"): "public",
     ("checkout/{id}/verify/passkey/options", "post"): "public",  # v2; needs the shopper's
     ("checkout/{id}/verify/passkey", "post"): "public",  # session, checked in the service
+    ("checkout/{id}/saved-cards", "get"): "public",  # v2 network tokens: the shopper's
+    ("checkout/{id}/saved-card/options", "post"): "public",  # session and the card's own
+    ("checkout/{id}/saved-card/pay", "post"): "public",  # passkey, checked in the service
     ("checkout/{id}/result", "get"): "public",
     # Guest status: the emailed code is the credential
     ("guest/status/code", "post"): "public",
@@ -228,6 +231,10 @@ MATRIX: dict[tuple[str, str], set[str] | str] = {
     ("customer/passkeys/register/options", "post"): {CUSTOMER},
     ("customer/passkeys/register", "post"): {CUSTOMER},
     ("customer/passkeys/{id}/remove", "post"): {CUSTOMER},
+    ("customer/cards", "get"): {CUSTOMER},  # v2 network tokens
+    ("customer/cards/options", "post"): {CUSTOMER},
+    ("customer/cards/save", "post"): {CUSTOMER},
+    ("customer/cards/{id}/remove", "post"): {CUSTOMER},
     ("customer/password", "post"): {CUSTOMER},
     ("customer/profile", "get"): {CUSTOMER},
     ("customer/profile", "post"): {CUSTOMER},

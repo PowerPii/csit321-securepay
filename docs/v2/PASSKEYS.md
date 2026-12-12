@@ -130,3 +130,5 @@ rules are in `apps/passkeys/test_staff.py`. The front-end tests in both apps use
 
 On a real device, passkeys need HTTPS and the real host name. Try them on staging
 (`gateway.staging.securepaysg.me`) with a phone or laptop that has a screen lock.
+
+v2 network tokens: a passkey is also the device a saved card is bound to; removing the passkey removes its saved cards ([NETWORK-TOKENS.md](NETWORK-TOKENS.md)).

@@ -164,6 +164,8 @@ export interface NetworkTrace {
   trace: NetworkHop[];
   /** v2 3-D Secure: the 0100 carried the bank's proof (docs/v2/THREE-DS.md). */
   three_ds?: { three_ds_id: string; eci: string } | null;
+  /** v2 network tokens: DE 2 was a saved card's token, with a one-time cryptogram. */
+  network_token?: { token_last4: string } | null;
 }
 
 /** v2 3-D Secure: the card's bank challenged the shopper. */
@@ -309,7 +311,8 @@ export interface PaymentDetail {
   refundable_amount: number;
   refunded_amount: number;
   refund_reserved_amount: number;
-  card: { token: string; brand: string; last4: string } | null;
+  /** v2 network tokens: `network_token_last4` when a saved card's token paid. */
+  card: { token: string; brand: string; last4: string; network_token_last4?: string } | null;
   outcome: { reason: string; message: string } | null;
   pending_operation: { type: string; status: string; requested_at: string } | null;
   authorisation_expires_at: string | null;

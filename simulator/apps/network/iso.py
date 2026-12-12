@@ -18,6 +18,17 @@ Data elements used (all strings, as in ISO 8583):
   25 message reason code (v2 chargebacks: the card scheme's dispute reason, 4 digits),
   72 data record (v2 chargebacks: the merchant's evidence, as plain text).
 
+v2 network tokens (NETWORK-CONTRACT.md section 13): DE 48 on a 0100 can instead carry
+"TKC1" + the token's one-time cryptogram, when DE 2 is a network token. Token management
+travels as 0300/0310 (file update), from the acquirer to the bank's token service, with
+the request in DE 48:
+  "TR" + device ID (64 hex)                 make a token for the card in DE 2 / DE 14;
+  "TC" + device ID + token reference (28)   a cryptogram for the amount in DE 4 and the
+                                            shop in DE 42;
+  "TD" + device ID + token reference        delete the token.
+The 0310 answers in DE 48: "TR" + reference + token's last four + token expiry (YYMM);
+"TC" + token number (16) + expiry (YYMM) + cryptogram (28); "TD" + reference.
+
 Message types: 0100/0110 authorisation, 0220/0230 capture (completion advice), 0400/0410
 cancel (reversal of the authorisation), 0200/0210 refund (financial request, DE3 200000).
 Follow-ups carry no card number: they point at the authorisation through DE 90.
@@ -46,11 +57,15 @@ FOLLOW_UPS = (ADVICE, REVERSAL, FINANCIAL_REQUEST)
 CHARGEBACK = "0422"  # v2: issuer -> acquirer, takes a captured payment back
 DISPUTE_ANSWER = "0620"  # v2: acquirer -> issuer, the merchant accepts or challenges
 DISPUTE_OUTCOME = "0622"  # v2: issuer -> acquirer, who won after a challenge
+# v2 network tokens: acquirer -> token service (make, use, delete); DE 48 tag of a 0100.
+TOKEN_REQUEST = "0300"  # nosec B105 (a message type)
+TOKEN_RESPONSE = "0310"  # nosec B105 (a message type)
+TOKEN_CRYPTOGRAM_TAG = "TKC1"  # nosec B105 (a DE 48 tag, not a secret)
 DISPUTE_MESSAGES = (CHARGEBACK, DISPUTE_ANSWER, DISPUTE_OUTCOME)
 FROM_ISSUER = (CHARGEBACK, DISPUTE_OUTCOME)  # the switch sends these to the acquirer
 RESPONSE_MTI = {AUTH_REQUEST: AUTH_RESPONSE, FINANCIAL_REQUEST: "0210", ADVICE: "0230",
                 REVERSAL: "0410", CHARGEBACK: "0432", DISPUTE_ANSWER: "0630",
-                DISPUTE_OUTCOME: "0632"}
+                DISPUTE_OUTCOME: "0632", TOKEN_REQUEST: TOKEN_RESPONSE}
 # DE 25 for a chargeback: the reason the cardholder gave, as Visa-style codes 10.4, 13.1, 13.3.
 REASON_CODES = {"fraudulent": "1040", "product_not_received": "1301",
                 "product_unacceptable": "1303"}
@@ -115,7 +130,8 @@ def masked(pan: str) -> str:
 def authorisation_request(*, pan: str, expiry_month: int, expiry_year: int, amount: int,
                           merchant_id: str, now: datetime | None = None,
                           authentication: dict | None = None,
-                          merchant_name: str | None = None) -> dict:
+                          merchant_name: str | None = None,
+                          cryptogram: str | None = None) -> dict:
     now = (now or datetime.now(UTC)).astimezone(UTC)
     message = {
         "mti": AUTH_REQUEST,
@@ -138,7 +154,27 @@ def authorisation_request(*, pan: str, expiry_month: int, expiry_year: int, amou
     if authentication:
         message["fields"]["48"] = (f"3DS2{authentication['eci']}"
                                    f"{authentication['three_ds_id']}{authentication['cavv']}")
+    if cryptogram:  # v2 network tokens: DE 2 is a token, and this is its one-time proof
+        message["fields"]["48"] = TOKEN_CRYPTOGRAM_TAG + cryptogram
     return message
+
+
+def token_request(*, request: str, pan: str | None = None, expiry_month: int | None = None,
+                  expiry_year: int | None = None, amount: int | None = None,
+                  merchant_id: str | None = None, now: datetime | None = None) -> dict:
+    """A 0300 to the bank's token service. `request` is DE 48 ("TR", "TC" or "TD" + ...)."""
+    now = (now or datetime.now(UTC)).astimezone(UTC)
+    fields = {"7": now.strftime("%m%d%H%M%S"), "11": _random(_DIGITS, 6), "32": ACQUIRER_ID,
+              "37": _random(_ALNUM, 12), "48": request}
+    if pan is not None:
+        fields["2"] = pan
+        fields["14"] = f"{expiry_year % 100:02d}{expiry_month:02d}"
+    if amount is not None:
+        fields["4"] = f"{amount:012d}"
+        fields["49"] = SGD
+    if merchant_id is not None:
+        fields["42"] = merchant_id[-15:]
+    return {"mti": TOKEN_REQUEST, "fields": fields}
 
 
 def original_data(network: dict) -> str:

@@ -15,7 +15,7 @@ export function Checking({ session }: { session: Session }) {
       <dl className="box grey">
         <Row label="Merchant">{session.merchant.name}</Row>
         <Row label="Amount">{money(session.amount, session.currency)}</Row>
-        {session.card && <Row label="Card">{brandName(session.card.brand)} •••• {session.card.last4}</Row>}
+        {session.card && <Row label="Card">{brandName(session.card.brand)} •••• {session.card.last4}{session.card.network_token_last4 ? " (saved card)" : ""}</Row>}
       </dl>
     </div>
   );
@@ -46,7 +46,7 @@ export function Approved({ session }: { session: Session }) {
       <dl className="box">
         <Row label="Payment reference">{session.reference}</Row>
         {session.authorised_at && <Row label="Date">{formatDate(session.authorised_at)}</Row>}
-        {session.card && <Row label="Card">{brandName(session.card.brand)} •••• {session.card.last4}</Row>}
+        {session.card && <Row label="Card">{brandName(session.card.brand)} •••• {session.card.last4}{session.card.network_token_last4 ? " (saved card)" : ""}</Row>}
         <Row label="Status"><span className="badge dark">Paid</span></Row>
       </dl>
       {session.customer_email_masked && (

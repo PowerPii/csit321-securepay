@@ -184,12 +184,17 @@ def network_trace(op: Operation) -> dict | None:
     if not (isinstance(three_ds, dict) and _ECI.match(str(three_ds.get("eci")))
             and _THREE_DS_ID.match(str(three_ds.get("three_ds_id")))):
         three_ds = None
+    token = net.get("network_token")  # v2: DE 2 was a saved card's network token
+    token_last4 = (token.get("token_last4") if isinstance(token, dict) else None)
+    if not (isinstance(token_last4, str) and re.fullmatch(r"[0-9]{4}", token_last4)):
+        token_last4 = None
     return {"stan": str(net.get("stan", "")), "rrn": str(net.get("rrn", "")),
             "auth_code": net.get("auth_code") if isinstance(net.get("auth_code"), str) else None,
             "response_code": net["response_code"],
             "response_text": str(net.get("response_text", "")), "trace": hops,
             "three_ds": {"three_ds_id": three_ds["three_ds_id"], "eci": three_ds["eci"]}
-            if three_ds else None}
+            if three_ds else None,
+            "network_token": {"token_last4": token_last4} if token_last4 else None}
 
 
 def three_d_secure(payment: Payment) -> dict | None:
@@ -256,6 +261,8 @@ def payment_detail(staff: StaffAccount, payment: Payment) -> dict:
     refunds = list(Refund.objects.filter(payment=payment).select_related("payment"))
     refund_rows = [refund_to_dict(r) for r in refunds]
     hooks = webhooks(payment)
+    if data.get("card") and payment.network_token_last4:  # v2: a saved card's token paid
+        data["card"]["network_token_last4"] = payment.network_token_last4
     data.update({
         "merchant": {"id": payment.merchant.public_id, "name": payment.merchant.name},
         "customer": mask_email(payment.customer_email),

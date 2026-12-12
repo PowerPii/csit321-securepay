@@ -1,7 +1,7 @@
 """Volt & Co. storefront pages (wireframes C1, C2, C8)."""
 from django.urls import path
 
-from apps.shop import views
+from apps.shop import agent_api, views
 
 urlpatterns = [
     path("", views.home, name="shop-home"),
@@ -18,4 +18,7 @@ urlpatterns = [
     path("orders/<int:number>", views.order_detail, name="shop-order"),
     path("orders/<int:number>/return", views.order_return, name="shop-order-return"),
     path("orders/<int:number>/pay", views.order_pay, name="shop-order-pay"),
+    # v2 agentic payments (docs/v2/AGENTIC.md): what a shopping agent uses instead of pages.
+    path("api/products", agent_api.products, name="shop-api-products"),
+    path("api/agent/orders", agent_api.agent_order, name="shop-api-agent-order"),
 ]

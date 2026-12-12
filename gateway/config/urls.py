@@ -22,6 +22,7 @@ urlpatterns = [
     path("guest/status/", include("apps.guest.urls")),
     path("customer/", include("apps.passkeys.urls")),
     path("customer/", include("apps.tokens.urls")),
+    path("customer/", include("apps.mandates.urls")),
     path("customer/", include("apps.customers.urls")),
     path("internal/", include("apps.internal.urls")),
 ]

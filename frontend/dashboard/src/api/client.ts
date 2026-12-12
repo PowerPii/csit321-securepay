@@ -337,6 +337,8 @@ export interface PaymentDetail {
   three_d_secure?: ThreeDSecure | null;
   /** v2 routing (docs/v2/ROUTING.md): the acquirer that took the payment, and why. */
   acquirer?: { name: "securepay" | "stripe"; reason: string | null };
+  /** v2 agentic payments (docs/v2/AGENTIC.md): the AI agent that paid, under a mandate. */
+  agent?: { mandate: string; name: string; per_payment_limit: number; total_limit: number } | null;
   operations: Operation[];
   refunds: Refund[];
   /** v2 chargebacks (docs/v2/CHARGEBACKS.md) */

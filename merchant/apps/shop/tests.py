@@ -350,3 +350,40 @@ def test_healthz_checks_the_database(client):
     response = client.get("/healthz")
     assert response.status_code == 200 and response.json() == {"status": "ok"}
     assert "no-cache" in response["Cache-Control"]
+
+
+# --- v2 agentic payments: the shopping agent's API (docs/v2/AGENTIC.md) ----------------------
+
+AGENT_ORDER = {"items": [{"sku": "MOUSE-01", "quantity": 1}], "email": "jane@example.com",
+               "full_name": "Jane Tan", "delivery_address": "1 Fusionopolis Way"}
+
+
+def test_an_agent_reads_the_catalogue(client):
+    data = client.get("/api/products").json()["data"]
+    mouse = next(p for p in data if p["sku"] == "MOUSE-01")
+    assert (mouse["price"], mouse["currency"], mouse["age_restricted"]) == (2990, "SGD", False)
+
+
+def test_an_agent_orders_and_gets_a_checkout_to_pay(client, gateway):
+    r = client.post("/api/agent/orders", AGENT_ORDER, content_type="application/json")
+    assert r.status_code == 201, r.content
+    order = Order.objects.get()
+    assert r.json() == {"order": order.reference, "total": 2990 + 490, "currency": "SGD",
+                        "checkout_url": order.latest_attempt.checkout_url}
+    assert order.session_key == "agent" and order.email == "jane@example.com"
+    [(_, path, body, _)] = gateway.calls
+    assert path == "/v1/payments" and body["amount"] == 3480
+
+
+def test_an_agent_order_is_checked_like_a_browser_order(client, gateway):
+    def post(body, **extra):
+        return client.post("/api/agent/orders", body, content_type="application/json", **extra)
+
+    assert post({**AGENT_ORDER, "items": [{"sku": "NOPE", "quantity": 1}]}).status_code == 400
+    assert post({**AGENT_ORDER, "items": [{"sku": "MOUSE-01", "quantity": 11}]}).status_code == 400
+    assert post({**AGENT_ORDER, "email": "not-an-email"}).status_code == 400
+    Product.objects.filter(sku="MOUSE-01").update(stock=0)
+    assert post(AGENT_ORDER).status_code == 409
+    r = client.post("/api/agent/orders", "items=1", content_type="application/x-www-form-urlencoded")
+    assert r.status_code == 415
+    assert not Order.objects.exists() and not gateway.calls

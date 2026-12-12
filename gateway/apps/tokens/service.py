@@ -161,6 +161,9 @@ def _remove(card: SavedCard, request=None, *, strict: bool) -> None:
                        type(exc).__name__)
     SavedCard.objects.filter(pk=card.pk).update(status=SavedCard.Status.REMOVED,
                                                 removed_at=timezone.now())
+    from apps.mandates.service import revoke_for_card  # v2 agentic payments
+
+    revoke_for_card(card)
     customers._audit("customer.card_removed", card.customer, request,
                      saved_card=card.public_id, last4=card.last4)
 

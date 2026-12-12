@@ -56,6 +56,7 @@ class WebAuthnChallenge(models.Model):
         STAFF_SIGN_IN = "staff_sign_in"  # step 2 of the dashboard sign-in
         SAVE_CARD = "save_card"  # v2 network tokens: the device the token is bound to
         PAY_SAVED_CARD = "pay_saved_card"  # v2 network tokens: pay with a saved card
+        APPROVE_MANDATE = "approve_mandate"  # v2 agentic payments: give an agent a mandate
 
     challenge_hash = models.CharField(max_length=64, unique=True)
     purpose = models.CharField(max_length=20, choices=Purpose.choices)

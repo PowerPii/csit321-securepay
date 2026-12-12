@@ -203,6 +203,18 @@ describe("dashboard", () => {
     expect(screen.queryByText("Card network")).toBeNull();
   });
 
+  it("says when the customer's AI agent paid (v2 agentic payments)", async () => {
+    mockFetch({
+      "GET /me": () => json(operator),
+      "GET /payments/pay_1": () => json(detail({ agent: { mandate: "mdt_" + "M".repeat(24), name: "Shopping assistant",
+        per_payment_limit: 5000, total_limit: 5000 } })),
+    });
+    at("/payments/pay_1");
+    expect(await screen.findByText("Paid by an AI agent")).toBeTruthy();
+    expect(screen.getByText("Shopping assistant")).toBeTruthy();
+    expect(screen.getByText(/up to S\$ ?50.00 a payment/)).toBeTruthy();
+  });
+
   it("lets an operator capture from the payment detail (D4)", async () => {
     const calls = mockFetch({
       "GET /me": () => json(operator),

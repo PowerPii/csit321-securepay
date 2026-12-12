@@ -236,6 +236,22 @@ function NetworkPath({ o, currency }: { o: Operation; currency: string }) {
   );
 }
 
+// v2 agentic payments (docs/v2/AGENTIC.md): the shopper's AI agent paid, under a mandate.
+function Agent({ p }: { p: Detail }) {
+  if (!p.agent) return null;
+  return (
+    <Section title="Paid by an AI agent">
+      <Typography variant="body2">
+        The customer's agent <b>{p.agent.name}</b> paid with their saved card, under a mandate they approved with their
+        passkey: up to {money(p.agent.per_payment_limit)} a payment and {money(p.agent.total_limit)} in total.
+      </Typography>
+      <Typography variant="caption" color="text.secondary" display="block" mt={0.5}>
+        Mandate {p.agent.mandate}. The agent signed this payment with its own key.
+      </Typography>
+    </Section>
+  );
+}
+
 // v2 routing (docs/v2/ROUTING.md): the payment went to the Stripe sandbox instead.
 const ROUTE_TEXT: Record<string, string> = {
   policy: "the routing policy sends every card it can take there",
@@ -567,6 +583,7 @@ export default function PaymentDetail({ refund = false }: { refund?: boolean }) 
           )}
           {p.three_d_secure && <ThreeDS t={p.three_d_secure} />}
           <Acquirer p={p} />
+          <Agent p={p} />
           {p.actions.review && p.screening && (
             <Button variant="outlined" size="large" component={Link} to={`/reviews/${p.screening.id}`}>Open in fraud review</Button>
           )}

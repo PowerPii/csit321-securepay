@@ -126,5 +126,19 @@ class SavedCardPayView(CheckoutView):
         return Response(service.to_dict(payment))
 
 
+class AgentPayView(CheckoutView):
+    """POST {mandate, amount, currency, signed_at, nonce, signature}: v2 agentic payments,
+    an AI agent pays under the shopper's mandate (docs/v2/AGENTIC.md). Answers like submit;
+    403 with the reason when the mandate does not allow it."""
+
+    def post(self, request, session_id):
+        from apps.mandates import pay as agent_pay
+
+        payment = service.load(session_id)
+        payment = agent_pay.pay(payment, self.body(request), request.request_id,
+                                client_ip(request))
+        return Response(service.to_dict(payment))
+
+
 class ResultView(SessionView):
     pass

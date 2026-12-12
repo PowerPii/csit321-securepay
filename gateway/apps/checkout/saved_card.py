@@ -129,7 +129,8 @@ def pay(payment: Payment, body: dict, request_id: str, ip: str | None,
         if email:
             payment.customer_email = email
         payment.privacy_notice_version = settings.GATEWAY_RULES["PRIVACY_NOTICE_VERSION"]
-        operation = _screen_and_act(payment, request_id, ip, card, passkey)
+        operation = screen_and_act(payment, request_id, ip, card,
+                                   {"passkey_id": passkey.public_id}, "passkey_saved_card")
         payment.save()
         if previous:
             transaction.on_commit(lambda: vault.discard(previous))
@@ -139,9 +140,13 @@ def pay(payment: Payment, body: dict, request_id: str, ip: str | None,
     return checkout._authorise(operation, payment, token_card, request_id)
 
 
-def _screen_and_act(payment: Payment, request_id: str, ip: str | None, card: SavedCard,
-                    passkey):
-    """created -> screening -> processing | blocked. Caller holds the payment lock."""
+def screen_and_act(payment: Payment, request_id: str, ip: str | None, card: SavedCard,
+                   approval: dict, method: str):
+    """created -> screening -> processing | blocked. Caller holds the payment lock.
+
+    `approval` says who approved this payment and how (the bound passkey just now, or v2
+    agentic payments: a mandate the shopper approved with it); `method` names it in the
+    audit trail. A Verify outcome goes on: the shopper has already proved it is them."""
     check_transition(PaymentStatus.CREATED, PaymentStatus.SCREENING)
     payment.status = PaymentStatus.SCREENING
     payment.submitted_at = timezone.now()
@@ -149,17 +154,16 @@ def _screen_and_act(payment: Payment, request_id: str, ip: str | None, card: Sav
     payment.screening_decision = screening.outcome.value
     raise_fraud_alert(screening.event)
     details = {**checkout._screening_details(screening), "saved_card": card.public_id,
-               "network_token_last4": card.token_last4, "passkey_id": passkey.public_id}
+               "network_token_last4": card.token_last4, **approval}
     if screening.outcome == ScreeningOutcome.BLOCK:
         reason = (OutcomeReason.SCREENING_UNAVAILABLE if screening.decision is None
                   else OutcomeReason(screening.decision.block_reason))
         checkout._block(payment, reason, request_id, details)
         return None
     if screening.outcome == ScreeningOutcome.VERIFY:
-        # Already verified: the bound passkey answered with user verification just now.
         from apps.audit.models import record as audit
 
         audit("payment.verified", **checkout._actor(payment), request_id=request_id,
-              details={"method": "passkey_saved_card", "passkey_id": passkey.public_id})
+              details={"method": method, **approval})
         details["verified"] = True
     return checkout._start_processing(payment, PaymentStatus.SCREENING, request_id, details)

@@ -68,6 +68,7 @@ INSTALLED_APPS = [
     "apps.resilience",
     "apps.routing",
     "apps.agecheck",
+    "apps.mandates",
 ]
 
 MIDDLEWARE = [
@@ -230,6 +231,13 @@ GATEWAY_RULES = {
     "PASSKEYS_PER_CUSTOMER": 10,
     # v2 network tokens (docs/v2/NETWORK-TOKENS.md): saved cards per shopper account.
     "SAVED_CARDS_PER_CUSTOMER": 5,
+    # v2 agentic payments (docs/v2/AGENTIC.md), my defaults: the largest total a shopper may
+    # give an agent, the longest a mandate may last, active mandates per shopper, and how old
+    # an agent's signed request may be.
+    "MANDATE_MAX_TOTAL_CENTS": 100_000,  # S$1,000
+    "MANDATE_MAX_DAYS": 30,
+    "MANDATES_PER_CUSTOMER": 5,
+    "AGENT_SIGNATURE_MAX_AGE_SECONDS": 300,
     # v2 red team (docs/v2/RED-TEAM.md): how long one run may last and how many payments it
     # may make. The red team itself is off unless REDTEAM_ENABLED is set (below).
     "REDTEAM_RUN_MINUTES": 60,

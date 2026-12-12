@@ -3,6 +3,7 @@
 //   /account/payments  C11 payment history (only payments made while signed in)
 //   /account/spending  spending insights: last 12 months by month and by shop, after refunds
 //   /account/profile   name, email, sign out on every device
+//   /account/agents    v2 agentic payments: spending mandates for AI agents
 //   /account/password  change password (signs out every other device)
 //   /account/reset     C12 forgot password: request a link, then set a new password
 // Served from the checkout build (Caddy), same CSP. An account is optional: guests still pay
@@ -18,11 +19,12 @@ import { Profile } from "./account/Profile";
 import { PasswordPage } from "./account/Password";
 import { PasskeysPage } from "./account/Passkeys";
 import { SavedCardsPage } from "./account/SavedCards";
+import { AgentsPage } from "./account/Agents";
 import { ResetPage } from "./account/Reset";
 export { newPasswordProblems } from "./account/forms";
 
-export type Page = "sign-in" | "payments" | "spending" | "profile" | "password" | "passkeys" | "cards" | "reset";
-const PAGES: Page[] = ["sign-in", "payments", "spending", "profile", "password", "passkeys", "cards", "reset"];
+export type Page = "sign-in" | "payments" | "spending" | "profile" | "password" | "passkeys" | "cards" | "agents" | "reset";
+const PAGES: Page[] = ["sign-in", "payments", "spending", "profile", "password", "passkeys", "cards", "agents", "reset"];
 export function pageFromPath(path: string): Page {
   const name = path.replace(/^\/account\/?/, "").replace(/\/$/, "");
   return (PAGES as string[]).includes(name) ? (name as Page) : "sign-in";
@@ -70,7 +72,7 @@ export default function Account({ path = window.location.pathname, hash = window
   }, [go]);
 
   const signedInPage = page === "payments" || page === "spending" || page === "profile" || page === "password"
-    || page === "passkeys" || page === "cards";
+    || page === "passkeys" || page === "cards" || page === "agents";
   useEffect(() => {
     if (me === undefined) return;
     if (signedInPage && me === null) go("sign-in", notice);
@@ -114,10 +116,10 @@ export default function Account({ path = window.location.pathname, hash = window
     body = (
       <div className="account-grid">
         <nav className="side-nav" aria-label="Account">
-          {(["payments", "spending", "profile", "password", "passkeys", "cards"] as Page[]).map((p) => (
+          {(["payments", "spending", "profile", "password", "passkeys", "cards", "agents"] as Page[]).map((p) => (
             <button key={p} type="button" className={`nav-item${page === p ? " active" : ""}`}
               aria-current={page === p ? "page" : undefined} onClick={() => go(p)}>
-              {{ payments: "Payment history", spending: "Spending", profile: "Profile", password: "Password", passkeys: "Passkeys", cards: "Saved cards" }[p as "payments"]}
+              {{ payments: "Payment history", spending: "Spending", profile: "Profile", password: "Password", passkeys: "Passkeys", cards: "Saved cards", agents: "AI agents" }[p as "payments"]}
             </button>
           ))}
           <button type="button" className="nav-item" onClick={onSignOut}>Sign out</button>
@@ -133,6 +135,7 @@ export default function Account({ path = window.location.pathname, hash = window
           {page === "password" && <PasswordPage onEnded={ended} onDone={(m) => setNotice(m)} />}
           {page === "passkeys" && <PasskeysPage onEnded={ended} />}
           {page === "cards" && <SavedCardsPage onEnded={ended} onAddPasskey={() => go("passkeys")} />}
+          {page === "agents" && <AgentsPage onEnded={ended} onSavedCards={() => go("cards")} />}
         </section>
       </div>
     );

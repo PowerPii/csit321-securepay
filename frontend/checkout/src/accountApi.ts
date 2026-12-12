@@ -137,3 +137,52 @@ export const saveCardOptions = () => post<Options>("cards/options");
 export const saveCard = (card: NewSavedCard, credential: Record<string, unknown>) =>
   post<SavedCard>("cards/save", { ...card, credential });
 export const removeSavedCard = (id: string) => post<void>(`cards/${encodeURIComponent(id)}/remove`);
+
+// v2 agentic payments (docs/v2/AGENTIC.md): spending mandates for AI agents.
+export interface AgentAttempt {
+  amount: number;
+  currency: string;
+  outcome: "paid" | "refused";
+  reason: string | null;
+  message: string | null;
+  payment: { reference: string; status: string } | null;
+  created_at: string;
+}
+export interface Mandate {
+  id: string;
+  status: "pending" | "active" | "revoked" | "expired";
+  agent: { name: string; key_hint: string };
+  shop: { id: string; name: string };
+  card: { id: string; brand: string; last4: string };
+  currency: string;
+  per_payment_limit: number;
+  total_limit: number;
+  spent: number;
+  remaining: number;
+  valid_until: string;
+  created_at: string;
+  approved_at: string | null;
+  revoked_at: string | null;
+  attempts: AgentAttempt[];
+}
+export interface NewMandate {
+  agent_name: string;
+  agent_key: string;
+  merchant: string;
+  saved_card: string;
+  per_payment_limit: number;
+  total_limit: number;
+  days: number;
+}
+export interface MandateList {
+  data: Mandate[];
+  shops: { id: string; name: string }[];
+  cards: SavedCard[];
+  limits: { total: number; days: number; count: number };
+}
+export const getMandates = () => call<MandateList>("agents");
+export const mandateOptions = (terms: NewMandate) =>
+  post<{ mandate: Mandate; options: Record<string, unknown> }>("agents/options", terms);
+export const approveMandate = (mandate: string, credential: Record<string, unknown>) =>
+  post<Mandate>("agents/approve", { mandate, credential });
+export const revokeMandate = (id: string) => post<Mandate>(`agents/${encodeURIComponent(id)}/revoke`);

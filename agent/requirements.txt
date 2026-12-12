@@ -1,0 +1,3 @@
+# The demo shopping agent (docs/v2/AGENTIC.md) needs httpx and cryptography.
+httpx>=0.27
+cryptography>=44

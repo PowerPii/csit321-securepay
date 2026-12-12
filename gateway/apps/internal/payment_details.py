@@ -259,6 +259,15 @@ def dispute_to_dict(dispute) -> dict:
     return to_dict(dispute)
 
 
+def agent(payment: Payment) -> dict | None:
+    attempt = getattr(payment, "agent_attempt", None)
+    if attempt is None:
+        return None
+    mandate = attempt.mandate
+    return {"mandate": mandate.public_id, "name": mandate.agent_name,
+            "per_payment_limit": mandate.per_payment_limit, "total_limit": mandate.total_limit}
+
+
 def payment_detail(staff: StaffAccount, payment: Payment) -> dict:
     data = payment_to_dict(payment)
     ops = list(payment.operations.order_by("created_at", "id"))
@@ -279,6 +288,8 @@ def payment_detail(staff: StaffAccount, payment: Payment) -> dict:
         "three_d_secure": three_d_secure(payment),
         # v2 routing (docs/v2/ROUTING.md): which acquirer took it, and why.
         "acquirer": {"name": payment.acquirer, "reason": payment.route_reason or None},
+        # v2 agentic payments (docs/v2/AGENTIC.md): an AI agent paid under a mandate.
+        "agent": agent(payment),
         "operations": [operation_to_dict(op) for op in ops],
         "refunds": refund_rows,
         # v2 chargebacks (docs/v2/CHARGEBACKS.md)

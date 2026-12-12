@@ -209,6 +209,7 @@ MATRIX: dict[tuple[str, str], set[str] | str] = {
     ("checkout/{id}/saved-cards", "get"): "public",  # v2 network tokens: the shopper's
     ("checkout/{id}/saved-card/options", "post"): "public",  # session and the card's own
     ("checkout/{id}/saved-card/pay", "post"): "public",  # passkey, checked in the service
+    ("checkout/{id}/agent-pay", "post"): "public",  # agent's Ed25519 signature, in the service
     ("checkout/{id}/age-proof", "post"): "public",  # v2 ZK age proof, checked in the service
     ("checkout/{id}/result", "get"): "public",
     # Guest status: the emailed code is the credential
@@ -236,6 +237,10 @@ MATRIX: dict[tuple[str, str], set[str] | str] = {
     ("customer/cards/options", "post"): {CUSTOMER},
     ("customer/cards/save", "post"): {CUSTOMER},
     ("customer/cards/{id}/remove", "post"): {CUSTOMER},
+    ("customer/agents", "get"): {CUSTOMER},  # v2 agentic payments
+    ("customer/agents/options", "post"): {CUSTOMER},
+    ("customer/agents/approve", "post"): {CUSTOMER},
+    ("customer/agents/{id}/revoke", "post"): {CUSTOMER},
     ("customer/password", "post"): {CUSTOMER},
     ("customer/profile", "get"): {CUSTOMER},
     ("customer/profile", "post"): {CUSTOMER},

@@ -1,4 +1,4 @@
-"""v2 issuing: SecurePay Bank's virtual cards and their limits (docs/v2/ISSUING.md)."""
+"""v2 issuing: Kopi Bank's virtual cards and their limits (docs/v2/ISSUING.md)."""
 import pytest
 
 from apps.issuing import service

@@ -159,7 +159,7 @@ SIM_GATEWAY_CA_BUNDLE = env("SIM_GATEWAY_CA_BUNDLE", "")
 # runs and tests). In Compose each role is its own container; the URLs say where the next
 # node listens (empty = call it in-process).
 SIM_ROLE = env("SIM_ROLE", "all")
-# v2 bank sandbox: the issuer also serves SecurePay Bank's public online banking
+# v2 bank sandbox: the issuer also serves Kopi Bank's public online banking
 # (/bank/api, docs/v2/BANK.md) behind Caddy. How many proxies in front of it write
 # X-Forwarded-For (as the gateway's TRUSTED_PROXY_HOPS): 1 locally and in production, 2 on
 # staging. 0 = use the connecting address.

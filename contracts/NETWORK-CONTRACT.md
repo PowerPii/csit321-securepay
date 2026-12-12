@@ -178,12 +178,12 @@ The gateway already keeps every answered operation's signed reply as evidence
 object from it and returns it on each operation (`operations[].network`, the known fields
 only; anything malformed is `null`). The payment detail page shows a "Card network" section:
 for each operation, the response code and text, the authorisation code, STAN and RRN, and
-the path Acquirer, SecurePay Switch, SecurePay Bank with the message types and milliseconds
+the path Acquirer, SecurePay Switch, Kopi Bank with the message types and milliseconds
 at each node. Nothing new is stored on the gateway.
 
 ## 9. Issued cards (v2 issuing)
 
-SecurePay Bank also issues its own virtual cards, which merchants make through the gateway
+Kopi Bank also issues its own virtual cards, which merchants make through the gateway
 (`POST /v1/issuing/cards`, API-CONTRACT.md section 3; `docs/v2/ISSUING.md`).
 
 | | |
@@ -213,7 +213,7 @@ Follow-ups for authorisations it declined, or for cards it did not issue, change
 ## 10. 3-D Secure (v2)
 
 When screening asks for a check, the gateway first asks the card's bank to authenticate the
-payment (`docs/v2/THREE-DS.md`). SecurePay Bank's access control server (ACS) is
+payment (`docs/v2/THREE-DS.md`). Kopi Bank's access control server (ACS) is
 `apps/threeds` in the simulator, on the simulator API with the gateway's key; every reply is
 signed.
 
@@ -234,7 +234,7 @@ decided as before, so a card that is enrolled can still be paid without a challe
 
 ## 11. Debit cards of personal accounts (v2 bank sandbox)
 
-Shoppers can open a personal account on SecurePay Bank's own site (`docs/v2/BANK.md`). Each
+Shoppers can open a personal account on Kopi Bank's own site (`docs/v2/BANK.md`). Each
 account has S$1,000 of sandbox money to start with and one Visa debit card.
 
 | | |
@@ -265,7 +265,7 @@ within 7 days, which releases the hold.
 
 ## 12. Chargebacks (v2)
 
-A cardholder can dispute a posted payment of their debit card at SecurePay Bank
+A cardholder can dispute a posted payment of their debit card at Kopi Bank
 (`docs/v2/CHARGEBACKS.md`). The issuer then starts messages of its own, so the network now
 carries traffic in both directions. As in ISO 8583, the last digit of the MTI says who
 started the message (`0` acquirer, `2` issuer), and the switch routes on it: a `0422` or
@@ -296,7 +296,7 @@ was them. Other reasons are still allowed.
 
 ## 13. Network tokens (v2)
 
-SecurePay Bank is also the network's **token service** (`docs/v2/NETWORK-TOKENS.md`). A
+Kopi Bank is also the network's **token service** (`docs/v2/NETWORK-TOKENS.md`). A
 shopper saves a card once; the bank gives back a token: a second card number, in its own
 range, that works only from one device and only with a fresh cryptogram for each payment.
 

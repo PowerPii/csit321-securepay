@@ -248,7 +248,7 @@ paths:
   /sim/issuing/cards:
     post:
       operationId: createIssuedCard
-      summary: SecurePay Bank makes a virtual card (v2 issuing, NETWORK-CONTRACT.md section 9)
+      summary: Kopi Bank makes a virtual card (v2 issuing, NETWORK-CONTRACT.md section 9)
       description: The only reply with `number` and `cvc`. The same `card_id` again answers 200 without them; with a different body, 409 `card_id_conflict`. Signed.
       requestBody:
         required: true
@@ -291,7 +291,7 @@ paths:
   /sim/3ds/authenticate:
     post:
       operationId: authenticateThreeDS
-      summary: SecurePay Bank's ACS starts a 3-D Secure challenge (v2, docs/v2/THREE-DS.md)
+      summary: Kopi Bank's ACS starts a 3-D Secure challenge (v2, docs/v2/THREE-DS.md)
       description: |
         `not_enrolled` (200) if the card is not enrolled: the gateway then uses its own check. Otherwise a
         `pending` challenge (201); the same `payment_id` again answers 200 with the same challenge, and with a
@@ -360,7 +360,7 @@ paths:
   /sim/bank/transfers:
     post:
       operationId: bankTransfer
-      summary: SecurePay Bank credits a merchant payout to its business account (v2 bank sandbox, docs/v2/BANK.md)
+      summary: Kopi Bank credits a merchant payout to its business account (v2 bank sandbox, docs/v2/BANK.md)
       description: Opens the merchant's business account with its first payout. One credit per `transfer_id` (the gateway's payout ID); the same ID again answers 200 with the first credit, and with another amount 409 `transfer_id_conflict`. Signed.
       requestBody:
         required: true

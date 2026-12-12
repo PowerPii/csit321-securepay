@@ -11,7 +11,7 @@ Roadmap demo moment: *"Kill the issuer live; every payment still ends in a final
 
 | What fails | What payments see | How it heals |
 | --- | --- | --- |
-| **SecurePay Bank** (issuer) | Card payments up to S$100 are **approved by the switch for the bank** (stand-in). Bigger ones, 3-D Secure and saved-card (token) payments are declined `issuer_unavailable` at once. Captures, cancels and refunds are **accepted and held**. | When the bank answers again, the switch sends it a `0120` advice for every stand-in approval (the bank puts the hold on the account) and then the held captures, cancels and refunds, **in order**. |
+| **Kopi Bank** (issuer) | Card payments up to S$100 are **approved by the switch for the bank** (stand-in). Bigger ones, 3-D Secure and saved-card (token) payments are declined `issuer_unavailable` at once. Captures, cancels and refunds are **accepted and held**. | When the bank answers again, the switch sends it a `0120` advice for every stand-in approval (the bank puts the hold on the account) and then the held captures, cancels and refunds, **in order**. |
 | **SecurePay Switch** | Card payments are declined `issuer_unavailable` at once (only the switch can stand in). Captures, cancels and refunds are **held by the acquirer**. | When the switch answers again, the acquirer delivers what it held, in order. |
 | **The acquirer** (the simulator itself) | The gateway gets no answer: the payment is `unresolved`, never charged twice. | Reconciliation (since v1) asks about the same operation ID until the simulator answers, and settles each payment. |
 

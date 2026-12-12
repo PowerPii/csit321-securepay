@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://contracts.securepay.local/schemas/issued-card.schema.json",
   "title": "IssuedCard",
-  "description": "A virtual card the merchant made at SecurePay Bank, the network's issuer (v2 issuing, docs/v2/ISSUING.md). The bank checks every payment on it against its spending limit. `number` and `cvc` are in the reply that created the card only: the gateway and the bank keep neither.",
+  "description": "A virtual card the merchant made at Kopi Bank, the network's issuer (v2 issuing, docs/v2/ISSUING.md). The bank checks every payment on it against its spending limit. `number` and `cvc` are in the reply that created the card only: the gateway and the bank keep neither.",
   "type": "object",
   "additionalProperties": false,
   "required": [

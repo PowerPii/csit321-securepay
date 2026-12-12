@@ -1,4 +1,4 @@
-"""v2 chargebacks: a shopper disputes a payment at SecurePay Bank, the bank charges it back
+"""v2 chargebacks: a shopper disputes a payment at Kopi Bank, the bank charges it back
 over the network, and the acquirer records it for the gateway (docs/v2/CHARGEBACKS.md)."""
 import json
 

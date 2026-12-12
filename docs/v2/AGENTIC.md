@@ -120,7 +120,7 @@ can still pay it themselves.
 
 An allowed request pays like a saved card (`docs/v2/NETWORK-TOKENS.md`):
 
-- SecurePay Bank's token service gives a one-time cryptogram for this amount and shop.
+- Kopi Bank's token service gives a one-time cryptogram for this amount and shop.
 - Screening runs on the real card's fingerprint as for any payment. A **Block** stops it. A
   **Verify** goes on, because the shopper approved the mandate with the card's passkey, and
   the audit trail records `payment.verified` with method `agent_mandate`.

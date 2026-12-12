@@ -1,5 +1,5 @@
 // Issued cards (v2 issuing, docs/v2/ISSUING.md). A merchant operator makes virtual cards at
-// SecurePay Bank with a spending limit, sees the number once, and watches the bank's answers
+// Kopi Bank with a spending limit, sees the number once, and watches the bank's answers
 // on each card. Administrators see every merchant's cards, read-only.
 import {
   Alert, Box, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, FormControlLabel,
@@ -84,7 +84,7 @@ function CreateDialog({ open, onClose }: { open: boolean; onClose: () => void })
         <form onSubmit={submit} noValidate>
           <DialogContent>
             <DialogContentText mb={2}>
-              SecurePay Bank approves payments on this card until they reach its limit, in SGD.
+              Kopi Bank approves payments on this card until they reach its limit, in SGD.
             </DialogContentText>
             <Stack gap={2}>
               <TextField label="Spending limit (S$)" value={limit} onChange={(e) => setLimit(e.target.value)} required
@@ -183,7 +183,7 @@ export function IssuedCardsPage() {
   return (
     <>
       <PageHeader title="Issued cards"
-        subtitle="Virtual cards from SecurePay Bank, each with its own spending limit"
+        subtitle="Virtual cards from Kopi Bank, each with its own spending limit"
         action={operator && <Button variant="contained" onClick={() => setCreating(true)}>Make a card</Button>} />
       <ErrorAlert error={list.error} />
       <Section title={`Cards (${mode} mode)`}>

@@ -1,4 +1,4 @@
-"""v2 network tokens: SecurePay Bank's token service (docs/v2/NETWORK-TOKENS.md)."""
+"""v2 network tokens: Kopi Bank's token service (docs/v2/NETWORK-TOKENS.md)."""
 import hashlib
 
 from apps.issuing import service as issuing

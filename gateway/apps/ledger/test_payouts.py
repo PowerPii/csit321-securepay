@@ -181,7 +181,7 @@ def test_operator_pays_out_through_the_api(staff_client, shop, other_shop, fake_
     assert operator.get("/internal/balance").json()["available"] == SPLIT.net - 2500
     listed = operator.get("/internal/payouts").json()
     assert listed["count"] == 1 and listed["data"][0]["id"] == r.json()["id"]
-    assert listed["data"][0]["status"] == "paid"  # credited by SecurePay Bank on commit
+    assert listed["data"][0]["status"] == "paid"  # credited by Kopi Bank on commit
 
     too_much = operator.post("/internal/payouts", {"amount": 10**6},
                              content_type="application/json")
@@ -230,7 +230,7 @@ def test_signed_out_is_refused(client):
     assert client.get("/internal/balance").status_code == 401
 
 
-# --- v2 bank sandbox: payouts arrive at SecurePay Bank (docs/v2/BANK.md) --------------------
+# --- v2 bank sandbox: payouts arrive at Kopi Bank (docs/v2/BANK.md) --------------------
 
 def test_a_payout_waits_while_the_bank_is_down_and_the_worker_sends_it_once(
         shop, fake_sim, django_capture_on_commit_callbacks):
@@ -262,7 +262,7 @@ def test_the_operator_sees_the_payout_arrive_in_the_bank_account(
     with django_capture_on_commit_callbacks(execute=True):
         operator.post("/internal/payouts", {"amount": 2500}, content_type="application/json")
     account = operator.get("/internal/bank-account").json()
-    assert (account["bank"], account["opened"], account["balance"]) == ("SecurePay Bank", True,
+    assert (account["bank"], account["opened"], account["balance"]) == ("Kopi Bank", True,
                                                                        2500)
     [credit] = account["transactions"]
     assert credit["amount"] == 2500 and credit["reference"].startswith("SPB")

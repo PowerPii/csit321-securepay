@@ -1,6 +1,6 @@
 """The acquirer's token API (/sim/tokens), called only by the gateway (v2 network tokens).
 
-Each call becomes a 0300 to SecurePay Bank's token service, through the switch
+Each call becomes a 0300 to Kopi Bank's token service, through the switch
 (contracts/NETWORK-CONTRACT.md section 13); the acquirer keeps nothing. Every reply is
 signed. A bank that does not answer is a 503 `issuer_unavailable`; a refusal is a 200 with
 `status: "declined"` and the bank's response code, as for an authorisation.

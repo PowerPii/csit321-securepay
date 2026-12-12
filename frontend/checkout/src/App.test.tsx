@@ -266,7 +266,7 @@ describe("checkout page", () => {
         card: { brand: "visa", last4: "3220" },
         verification: { method: "three_ds", passkey: false, code_sent: true, sent_to: null,
           code_expires_at: new Date(Date.now() + 600_000).toISOString(), attempts_remaining: 3, resend_available_at: null,
-          issuer_challenge: { bank: "SecurePay Bank", card_last4: "3220", phone_hint: "•••• 21", simulated_text_code: "135790" } },
+          issuer_challenge: { bank: "Kopi Bank", card_last4: "3220", phone_hint: "•••• 21", simulated_text_code: "135790" } },
       })),
     });
     render(<App path={`/pay/${SID}`} />);
@@ -286,14 +286,14 @@ describe("checkout page", () => {
         card: { brand: "visa", last4: "9501" },
         verification: { method: "three_ds", passkey: false, code_sent: true, sent_to: null,
           code_expires_at: new Date(Date.now() + 600_000).toISOString(), attempts_remaining: 3, resend_available_at: null,
-          issuer_challenge: { bank: "SecurePay Bank", card_last4: "9501", phone_hint: "•••• 07", delivery: "bank_app",
+          issuer_challenge: { bank: "Kopi Bank", card_last4: "9501", phone_hint: "•••• 07", delivery: "bank_app",
             simulated_text_code: null, bank_app_url: "https://bank.localhost" } },
       })),
     });
     render(<App path={`/pay/${SID}`} />);
-    expect(await screen.findByText(/Messages in your SecurePay Bank app/)).toBeTruthy();
+    expect(await screen.findByText(/Messages in your Kopi Bank app/)).toBeTruthy();
     expect(screen.queryByRole("note", { name: "Simulated text message" })).toBeNull();
-    const link = screen.getByRole("link", { name: "Open SecurePay Bank (new tab)" });
+    const link = screen.getByRole("link", { name: "Open Kopi Bank (new tab)" });
     expect(link.getAttribute("href")).toBe("https://bank.localhost");
     expect(link.getAttribute("rel")).toContain("noopener");
   });

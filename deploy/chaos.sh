@@ -6,7 +6,7 @@
 #   P="docker compose -p securepay-staging -f deploy/compose.prod.yaml -f deploy/compose.staging.yaml" \
 #     bash deploy/chaos.sh issuer 60            # staging
 #
-# Nodes: issuer (SecurePay Bank), switch, acquirer (the simulator). Never in production.
+# Nodes: issuer (Kopi Bank), switch, acquirer (the simulator). Never in production.
 set -euo pipefail
 node="${1:-}"
 seconds="${2:-60}"

@@ -1,7 +1,7 @@
 # Network tokens (v2, Sprint 3)
 
 A shopper with a SecurePay account can **save a card** and pay with it in one step. The card
-number is not kept anywhere on the gateway. SecurePay Bank, our network's issuer, acts as the
+number is not kept anywhere on the gateway. Kopi Bank, our network's issuer, acts as the
 **token service** and swaps the card for a **network token**:
 
 - a second card number, in its own range (`4895 37` for Visa, `5229 93` for Mastercard);
@@ -16,7 +16,7 @@ card-on-file tokens from Visa (VTS) and Mastercard (MDES), scaled down to our ne
 ```
 SAVE (account page, signed in, with a passkey)
 shopper --card + passkey answer--> gateway --POST /sim/tokens--> acquirer
-    acquirer --0300 "TR" + device ID, DE 2 card--> switch --> SecurePay Bank (token service)
+    acquirer --0300 "TR" + device ID, DE 2 card--> switch --> Kopi Bank (token service)
     bank: checks the card, makes token 4895 37.. bound to the device, keeps both numbers encrypted
     <-- token reference, token's last four, expiry      gateway keeps those, never a number
 

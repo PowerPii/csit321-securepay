@@ -1,4 +1,4 @@
-"""v2 privacy tech: SecurePay Bank's age credential (docs/v2/ZK-AGE.md).
+"""v2 privacy tech: Kopi Bank's age credential (docs/v2/ZK-AGE.md).
 
 A shop that sells age-restricted goods asks the gateway for proof that the shopper is old
 enough. The bank knows the shopper's date of birth; the shop and the gateway never learn it.
@@ -66,7 +66,7 @@ def issue(account: BankAccount) -> dict:
     birth = yyyymmdd(account.birth_date)
     salt = secrets.randbelow(poseidon.FIELD)
     credential = json.dumps({
-        "object": "age_credential", "issuer": "SecurePay Bank",
+        "object": "age_credential", "issuer": "Kopi Bank",
         "commitment": str(poseidon.poseidon2(birth, salt)),
         "issued_at": rfc3339(timezone.now()),
     }, separators=(",", ":"))

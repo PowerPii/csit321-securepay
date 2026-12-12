@@ -3,7 +3,7 @@
 On the account pages a signed-in shopper saves a card with one of their passkeys:
 
 1. The card is checked like a checkout card (number, expiry, security code). It is never
-   stored here: it goes once to SecurePay Bank's token service.
+   stored here: it goes once to Kopi Bank's token service.
 2. The passkey answers a SAVE_CARD challenge. Its credential ID, hashed, is the "device" the
    bank binds the token to.
 3. The bank checks the card and returns a token reference, the token's last four and its

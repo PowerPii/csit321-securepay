@@ -39,11 +39,11 @@ const account: Account = {
   messages: [
     {
       three_ds_id: "3ds_x",
-      from: "SecurePay Bank",
+      from: "Kopi Bank",
       sent_at: "2026-12-02T08:00:00Z",
       code: "482913",
       status: "pending",
-      text: "SecurePay Bank: 482913 is your code to approve S$600.00 at Demo Shop with your card ending 4242.",
+      text: "Kopi Bank: 482913 is your code to approve S$600.00 at Demo Shop with your card ending 4242.",
     },
   ],
 };
@@ -72,7 +72,7 @@ describe("format", () => {
   });
 });
 
-describe("SecurePay Bank", () => {
+describe("Kopi Bank", () => {
   it("offers sign-in when signed out and opens an account", async () => {
     fetchMock.mockImplementationOnce(() => reply(401, { error: { code: "not_signed_in", message: "Please sign in." } }));
     render(<App />);

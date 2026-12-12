@@ -25,7 +25,7 @@ describe("age check", () => {
   it("asks for the bank's proof before the card form", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => json(session())));
     render(<App path={`/pay/${SID}`} />);
-    const link = await screen.findByRole("link", { name: "Prove it with SecurePay Bank" });
+    const link = await screen.findByRole("link", { name: "Prove it with Kopi Bank" });
     expect(link.getAttribute("href")).toBe(PROVE);
     expect(screen.getByRole("heading", { name: "Are you 18 or over?" })).toBeTruthy();
     expect(screen.queryByLabelText(/card number/i)).toBeNull();

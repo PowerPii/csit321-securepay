@@ -210,7 +210,7 @@ def three_d_secure(payment: Payment) -> dict | None:
                  .exclude(three_ds_id="").first())
     if challenge is None:
         return None
-    return {"bank": "SecurePay Bank", "status": challenge.three_ds_status or "pending",
+    return {"bank": "Kopi Bank", "status": challenge.three_ds_status or "pending",
             "eci": challenge.three_ds_eci or None,
             "wrong_codes": challenge.wrong_attempts}
 

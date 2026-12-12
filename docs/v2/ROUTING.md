@@ -50,8 +50,8 @@ twin with the same behaviour is sent as that twin (`gateway/apps/routing/cards.p
 | any of the above, expired | `pm_card_chargeDeclinedExpiredCard` | declined, expired card |
 
 Always on our network: the lost-reply and slow test cards (that behaviour only exists in
-our simulator), 3-D Secure cards (the proof comes from SecurePay Bank), cards issued by
-SecurePay Bank (4571 20) and its debit cards (4571 30), saved cards paying by network
+our simulator), 3-D Secure cards (the proof comes from Kopi Bank), cards issued by
+Kopi Bank (4571 20) and its debit cards (4571 30), saved cards paying by network
 token, the red team's synthetic shopper banks (51BB BB00), and amounts under S$0.50.
 Screening, the Verify step and the ledger are the same for both acquirers.
 
@@ -124,7 +124,7 @@ For development without Docker, set `STRIPE_SECRET_KEY` in the environment inste
 * Money taken through Stripe is booked in our ledger like any other capture; we do not
   read Stripe's own balance or payouts.
 * No Stripe webhooks: every answer comes back on the request itself.
-* Disputes stay on SecurePay Bank cards only; a Stripe-routed payment cannot be disputed
+* Disputes stay on Kopi Bank cards only; a Stripe-routed payment cannot be disputed
   in the bank app.
 * Possible next steps: route by merchant or by cost, and retry a declined Stripe payment
   on our network when the decline says "try another acquirer".

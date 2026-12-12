@@ -199,7 +199,7 @@ function Refunds({ refunds, refundable, currency }: { refunds: Refund[]; refunda
 // v2 network split: each operation's path acquirer -> switch -> issuer, with the ISO 8583
 // message types and how long each node took (its time includes the nodes after it).
 const NODE_LABEL: Record<NetworkHop["node"], string> = {
-  acquirer: "Acquirer", switch: "SecurePay Switch", issuer: "SecurePay Bank",
+  acquirer: "Acquirer", switch: "SecurePay Switch", issuer: "Kopi Bank",
 };
 
 function NetworkPath({ o, currency }: { o: Operation; currency: string }) {

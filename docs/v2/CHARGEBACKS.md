@@ -7,7 +7,7 @@ loop can be shown live: the shopper's statement, the network messages, the merch
 dashboard and the ledger all move together.
 
 ```
-shopper (bank app) --Dispute S$45.90, "never arrived"--> SecurePay Bank (issuer)
+shopper (bank app) --Dispute S$45.90, "never arrived"--> Kopi Bank (issuer)
     bank: dispute credit +S$45.90 now, case opened
     bank --0422 chargeback, DE 25 1301--> switch --> acquirer: dispute dp_..., needs_response
 gateway worker --GET /sim/disputes/events--> acquirer

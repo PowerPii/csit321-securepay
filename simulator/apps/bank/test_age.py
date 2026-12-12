@@ -1,4 +1,4 @@
-"""v2 ZK age proofs: SecurePay Bank's date of birth and age credential (docs/v2/ZK-AGE.md)."""
+"""v2 ZK age proofs: Kopi Bank's date of birth and age credential (docs/v2/ZK-AGE.md)."""
 import json
 from pathlib import Path
 

@@ -24,7 +24,7 @@ CUTOFF = int(VECTOR["publicSignals"][1])
 
 
 def credential(settings, commitment=None, obj="age_credential"):
-    text = json.dumps({"object": obj, "issuer": "SecurePay Bank",
+    text = json.dumps({"object": obj, "issuer": "Kopi Bank",
                        "commitment": commitment or VECTOR["commitment"],
                        "issued_at": "2026-12-12T00:00:00Z"}, separators=(",", ":"))
     return text, signing.sign(text.encode(), settings.SIMULATOR_SIGNING_SECRET)

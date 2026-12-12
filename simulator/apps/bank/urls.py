@@ -1,4 +1,4 @@
-"""SecurePay Bank's public online banking (/bank/api, docs/v2/BANK.md slice 2)."""
+"""Kopi Bank's public online banking (/bank/api, docs/v2/BANK.md slice 2)."""
 from django.urls import path
 
 from apps.bank import public_views as views

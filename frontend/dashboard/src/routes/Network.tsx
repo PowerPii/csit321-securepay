@@ -38,7 +38,7 @@ export interface RoutingOverview {
 const MODES: { key: RoutingMode; label: string; help: string }[] = [
   { key: "securepay", label: "SecurePay only", help: "Every payment goes through the SecurePay Network." },
   { key: "failover", label: "Fail over to Stripe", help: "The SecurePay Network; if its acquirer or switch is down, cards the Stripe sandbox can take go there instead. A down bank alone stays with us: the switch stands in for it." },
-  { key: "stripe", label: "Stripe first", help: "Every card the Stripe sandbox can take goes there (for demos). 3-D Secure, SecurePay Bank and saved cards always stay with us." },
+  { key: "stripe", label: "Stripe first", help: "Every card the Stripe sandbox can take goes there (for demos). 3-D Secure, Kopi Bank and saved cards always stay with us." },
 ];
 
 export function Routing() {
@@ -76,7 +76,7 @@ export function Routing() {
 const NODES: { key: NodeName; name: string; role: string }[] = [
   { key: "acquirer", name: "SecurePay Acquirer", role: "Takes the gateway's payments onto the network" },
   { key: "switch", name: "SecurePay Switch", role: "Routes each message; stands in for a bank that is down" },
-  { key: "issuer", name: "SecurePay Bank", role: "The card issuer: approves, holds and posts" },
+  { key: "issuer", name: "Kopi Bank", role: "The card issuer: approves, holds and posts" },
 ];
 const STATE_LABEL: Record<NodeState, string> = { up: "Up", down: "Down", unknown: "Not reachable to test" };
 const STATUS_LABEL: Record<NetworkIncident["status"], string> = {

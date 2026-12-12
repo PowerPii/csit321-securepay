@@ -7,7 +7,7 @@ first. A hop names the node and the response code it saw, never the card number.
   (Visa), 5 or 2 (Mastercard) go to the one issuer, anything else is answered 15 (no such
   issuer). A capture, cancel or refund has no card number; it goes to the issuer of the
   authorisation its DE 90 names (there is one issuer).
-- The issuer ("SecurePay Bank") holds the cardholder accounts. Its decisions are the test
+- The issuer ("Kopi Bank") holds the cardholder accounts. Its decisions are the test
   cards of SIMULATOR-CONTRACT.md section 5, so every card behaves as it did in v1. It
   accepts every well-formed follow-up: the acquirer has already checked the amounts and
   the authorisation's state, as in v1.
@@ -114,7 +114,7 @@ def issuer(request: dict, today: tuple[int, int] | None = None) -> dict:
     elif not threeds.check_proof(fields):
         code = iso.DO_NOT_HONOUR  # v2: a 3-D Secure proof the bank did not make, or reused
     elif issuing.is_issued(str(fields["2"])):
-        code = issuing.authorise(fields, today)  # SecurePay Bank's own virtual cards
+        code = issuing.authorise(fields, today)  # Kopi Bank's own virtual cards
     elif bank_cards.is_debit(str(fields["2"])):
         code = bank_cards.authorise(fields, today)  # a personal account's debit card
     elif _expired(fields.get("14", ""), today):

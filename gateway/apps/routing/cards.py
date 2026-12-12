@@ -6,8 +6,8 @@ has a Stripe twin with the same behaviour is sent as that twin. Everything else 
 SecurePay network:
 
 * lost-reply and slow test cards (their behaviour only exists in our simulator);
-* 3-D Secure cards (4000 0000 0000 3220, 4000 3220...): the proof comes from SecurePay Bank;
-* cards issued by SecurePay Bank (4571 20...) and its debit cards (4571 30...);
+* 3-D Secure cards (4000 0000 0000 3220, 4000 3220...): the proof comes from Kopi Bank;
+* cards issued by Kopi Bank (4571 20...) and its debit cards (4571 30...);
 * saved cards paying by network token and cryptogram (docs/v2/NETWORK-TOKENS.md);
 * the red team's synthetic shopper banks (51BB BB00...), so a drill never floods Stripe.
 
@@ -47,7 +47,7 @@ def _expired(month, year, today: date) -> bool:
 def stripe_method(card, today: date | None = None) -> str | None:
     """The Stripe test payment method for this card, or None if only our network can take it."""
     if getattr(card, "cryptogram", None):
-        return None  # a network token: only SecurePay Bank can swap it for the card
+        return None  # a network token: only Kopi Bank can swap it for the card
     digits = "".join(c for c in str(getattr(card, "number", "") or "") if c.isdigit())
     if len(digits) != 16:
         return None

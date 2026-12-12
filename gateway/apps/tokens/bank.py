@@ -1,4 +1,4 @@
-"""SecurePay Bank's token service, behind the simulator's /sim/tokens (v2 network tokens).
+"""Kopi Bank's token service, behind the simulator's /sim/tokens (v2 network tokens).
 
 The acquirer passes each call over the network as a 0300 (NETWORK-CONTRACT.md section 13).
 Uses the gateway's one simulator client and key; only a reply signed with the simulator

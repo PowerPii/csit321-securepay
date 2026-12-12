@@ -1,18 +1,22 @@
-/* SecurePay Bank (sandbox): its own look, so it reads as a different company from the
-   SecurePay gateway. Deep green with a gold accent. A stylesheet rather than inline styles,
-   so the CSP needs no 'unsafe-inline'. */
+/* Kopi Bank (sandbox): the pretend bank, with its own look so it reads as a different company
+   from SecurePay (slate + navy + brass) and Volt & Co. (warm paper + orange). The "Kopi Peng"
+   palette: dark-roast coffee on a cool white page, with ice blue as the one accent. The
+   signature is the "o" of the wordmark, a kopitiam cup seen from above (Brand.tsx). A
+   stylesheet rather than inline styles, so the CSP needs no 'unsafe-inline'. Contrast notes
+   are against white. */
 :root {
-  --bank: #0B3B35; /* 12.6:1 on white */
-  --bank-2: #14524A;
-  --gold: #D9B45A;
-  --ink: #142420;
-  --muted: #4B5B57; /* 7.1:1 on white */
-  --line: #DCE5E2;
-  --field: #76857F; /* 3.9:1 on white, the 3:1 a field edge needs */
-  --soft: #F1F5F3;
+  --bank: #2B1E17; /* dark roast: header, buttons, card. 16.5:1 */
+  --bank-2: #46332A; /* roast, hover */
+  --ice: #BFDDEC; /* the accent: pill, cup rim, ice cubes, focus halo. Never text on white */
+  --ice-soft: #E6F1F7; /* message bubbles, posted chips */
+  --ink: #1D1915;
+  --muted: #55504A; /* 8:1 */
+  --line: #E2E6E9;
+  --field: #7C766F; /* 4.5:1, more than the 3:1 a field edge needs */
+  --soft: #F5F7F8; /* the page */
   --error: #B42318;
   --pending: #8A5A00; /* 5.9:1 on #FFF6E0 */
-  --credit: #1D6B3A; /* 6.4:1 on white */
+  --credit: #1D6B3A; /* 6.4:1 */
   --radius: 12px;
   --head: "Schibsted Grotesk", "Hanken Grotesk", system-ui, sans-serif;
   color: var(--ink);
@@ -40,11 +44,14 @@ p { margin: 0 0 10px; }
 .skip:focus { left: 16px; top: 8px; background: #fff; padding: 8px 12px; z-index: 2; }
 
 .top { display: flex; justify-content: space-between; align-items: center; gap: 16px; background: var(--bank); color: #fff; padding: 14px 24px; }
-.logo { display: inline-flex; align-items: center; gap: 10px; color: var(--bank-2); }
-.logo-name { font-family: var(--head); font-weight: 600; font-size: 19px; color: #fff; letter-spacing: -0.02em; white-space: nowrap; }
-.pill { font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--bank); background: var(--gold); border-radius: 999px; padding: 2px 9px; }
+.logo { display: inline-flex; align-items: center; gap: 12px; }
+/* The wordmark: "K", the cup as the "o", "pi", then a lighter "Bank". */
+.wordmark { display: inline-flex; align-items: center; font-family: var(--head); font-weight: 700; font-size: 23px; line-height: 1; letter-spacing: -0.04em; color: #F7F3EE; white-space: nowrap; }
+.wordmark .cup { width: .86em; height: .86em; margin: 0 .02em; transform: translateY(.06em); }
+.wordmark .word-bank { font-weight: 600; opacity: .8; margin-left: .28em; }
+.pill { font-size: 11px; font-weight: 700; color: var(--bank); background: var(--ice); border-radius: 999px; padding: 2px 9px; }
 .who { display: inline-flex; align-items: center; gap: 14px; }
-.who .muted { color: #D5E3DF; }
+.who .muted { color: #D9D0C7; }
 .top .link { color: #fff; }
 
 .foot { text-align: center; padding: 16px 24px 24px; }
@@ -52,7 +59,15 @@ p { margin: 0 0 10px; }
 .box { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 
 .welcome { display: grid; grid-template-columns: 1.1fr 1fr; gap: 40px; align-items: start; padding-top: 24px; }
-.intro h1 { font-size: 34px; color: var(--bank); }
+.intro h1 { font-size: 36px; line-height: 1.08; letter-spacing: -0.03em; color: var(--bank); }
+.intro-head { display: flex; align-items: flex-end; gap: 22px; margin-bottom: 18px; }
+.intro-head h1 { margin: 0 0 4px; }
+/* A glass of kopi peng, beside the welcome headline. */
+.glass { flex: none; width: 92px; height: 132px; }
+/* How it works, set like an order slip: dashed rule, short bold verbs. */
+.order { list-style: none; margin: 18px 0 16px; padding: 14px 0 0; border-top: 1px dashed var(--field); display: grid; gap: 8px; }
+.order li { display: grid; grid-template-columns: 5em 1fr; gap: 12px; font-size: 14px; }
+.order b { font-family: var(--head); font-weight: 600; color: var(--bank); }
 .intro p { font-size: 16px; }
 .tabs { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--line); margin: -20px -20px 4px; }
 .tab { font: inherit; font-weight: 600; padding: 14px; background: none; border: 0; border-bottom: 3px solid transparent; color: var(--muted); cursor: pointer; }
@@ -62,9 +77,9 @@ p { margin: 0 0 10px; }
 .field { display: flex; flex-direction: column; gap: 6px; }
 .field label { font-size: 13px; font-weight: 600; }
 .field input { width: 100%; font: inherit; padding: 10px 12px; border: 1px solid var(--field); border-radius: 10px; background: #fff; }
-.field input:focus { outline: 2px solid var(--bank); outline-offset: 1px; box-shadow: 0 0 0 4px rgba(217, 180, 90, 0.4); }
+.field input:focus { outline: 2px solid var(--bank); outline-offset: 1px; box-shadow: 0 0 0 4px var(--ice); }
 a:focus-visible, button:focus-visible { outline: 2px solid var(--bank); outline-offset: 2px; }
-.top button:focus-visible { outline-color: #fff; }
+.top button:focus-visible { outline-color: var(--ice); }
 .has-error input { border-color: var(--error); }
 .error { color: var(--error); font-size: 12px; }
 .alert { color: var(--error); background: #FDF0EF; border: 1px solid #F3C7C3; border-radius: 10px; padding: 10px 12px; }
@@ -80,16 +95,17 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--bank); outline-
 .stat { gap: 4px; }
 .stat .label { font-size: 13px; color: var(--muted); }
 .stat.main { background: var(--bank); border-color: var(--bank); color: #fff; }
-.stat.main .label { color: #D5E3DF; }
+.stat.main .label { color: var(--ice); }
 .big { font-family: var(--head); font-size: 34px; font-weight: 600; letter-spacing: -0.02em; }
 .mid { font-family: var(--head); font-size: 22px; font-weight: 600; }
 
 .columns { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
-.card-face { position: relative; aspect-ratio: 1.586; max-width: 360px; border-radius: 16px; padding: 18px 20px; color: #fff; background: linear-gradient(135deg, var(--bank) 0%, var(--bank-2) 60%, #1E6B5F 100%); display: flex; flex-direction: column; justify-content: space-between; font-variant-numeric: tabular-nums; }
-.card-bank { font-family: var(--head); font-weight: 600; }
+.card-face { position: relative; overflow: hidden; aspect-ratio: 1.586; max-width: 360px; border-radius: 16px; padding: 18px 20px; color: #F7F3EE; background: linear-gradient(150deg, #3B2A20 0%, var(--bank) 55%); display: flex; flex-direction: column; justify-content: space-between; font-variant-numeric: tabular-nums; }
+.card-bank .wordmark { font-size: 17px; }
+.card-ice { position: absolute; top: 14px; right: 16px; width: 46px; height: 40px; }
 .card-number { font-size: 20px; letter-spacing: .08em; }
 .card-row { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; letter-spacing: .04em; }
-.card-brand { position: absolute; top: 18px; right: 20px; font-weight: 700; font-style: italic; color: var(--gold); }
+.card-brand { position: absolute; bottom: 44px; right: 20px; font-size: 12px; font-weight: 700; font-style: italic; letter-spacing: .04em; color: var(--ice); }
 .topups { display: flex; flex-wrap: wrap; gap: 10px; }
 
 .section-head { display: flex; justify-content: space-between; align-items: baseline; }
@@ -102,14 +118,14 @@ td.in { color: var(--credit); font-weight: 600; }
 tr.cancelled td.num:nth-child(4) { text-decoration: line-through; color: var(--muted); }
 .status { display: inline-block; font-size: 12px; font-weight: 600; border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
 .status.pending { color: var(--pending); background: #FFF6E0; }
-.status.posted { color: var(--bank); background: #E3F0EC; }
+.status.posted { color: var(--bank); background: var(--ice-soft); }
 .status.cancelled { color: var(--muted); background: var(--soft); }
 .phone-only { display: none; }
 
 .messages { margin-top: 16px; }
 .texts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
-.text { display: flex; flex-direction: column; gap: 4px; background: var(--soft); border-radius: 14px; padding: 12px 14px; max-width: 560px; }
-.text.live { background: #FFF6E0; border: 1px solid var(--gold); }
+.text { display: flex; flex-direction: column; gap: 4px; background: var(--ice-soft); border-radius: 14px; padding: 12px 14px; max-width: 560px; }
+.text.live { background: #fff; border: 1.5px solid var(--bank); }
 .text-head { display: flex; justify-content: space-between; gap: 8px; }
 .code { font-family: var(--head); font-size: 26px; font-weight: 600; letter-spacing: .18em; color: var(--bank); }
 
@@ -119,6 +135,7 @@ tr.cancelled td.num:nth-child(4) { text-decoration: line-through; color: var(--m
   .welcome, .columns, .balances { grid-template-columns: 1fr; }
   .welcome { gap: 24px; padding-top: 0; }
   .intro h1 { font-size: 26px; }
+  .glass { width: 64px; height: 92px; }
   .who .muted { display: none; }
 }
 /* Phones: the date moves under the description and the running balance is left out, so the
@@ -131,9 +148,9 @@ tr.cancelled td.num:nth-child(4) { text-decoration: line-through; color: var(--m
 
 /* v2 chargebacks: disputes and the dispute form */
 .cases { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
-.case { display: flex; flex-direction: column; gap: 6px; background: var(--soft); border-radius: 14px; padding: 12px 14px; }
-.case.live { background: #FFF6E0; border: 1px solid var(--gold); }
-.answer { margin: 4px 0; padding: 8px 12px; border-left: 3px solid var(--gold); background: #fff; white-space: pre-wrap; overflow-wrap: anywhere; }
+.case { display: flex; flex-direction: column; gap: 6px; background: var(--ice-soft); border-radius: 14px; padding: 12px 14px; }
+.case.live { background: #fff; border: 1.5px solid var(--bank); }
+.answer { margin: 4px 0; padding: 8px 12px; border-left: 3px solid var(--ice); background: #fff; white-space: pre-wrap; overflow-wrap: anywhere; }
 .dispute-form { margin-bottom: 16px; }
 .dispute-form h3 { margin: 0 0 8px; font-size: 1.05rem; }
 .dispute-form fieldset { border: 0; padding: 0; margin: 0; }

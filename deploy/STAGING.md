@@ -8,7 +8,7 @@ Staging runs the `dev` branch (BRANCHING.md; changed from a separate `staging` b
 | `https://gateway.staging.securepaysg.me` | Gateway, checkout, dashboard, status data |
 | `https://shop.staging.securepaysg.me` | Demo shop |
 | `https://mail.staging.securepaysg.me` | Staging demo inbox (its own password) |
-| `https://bank.staging.securepaysg.me` | v2 SecurePay Bank sandbox: shoppers' online banking (docs/v2/BANK.md) |
+| `https://bank.staging.securepaysg.me` | v2 Kopi Bank sandbox: shoppers' online banking (docs/v2/BANK.md) |
 
 It is on the production VM but kept apart from production:
 

@@ -163,7 +163,7 @@ class JournalLine(AppendOnlyModel):
 class Payout(models.Model):
     """Money sent from a merchant's available balance to their bank account.
 
-    v2 bank sandbox (docs/v2/BANK.md): a payout is `pending` until SecurePay Bank credits the
+    v2 bank sandbox (docs/v2/BANK.md): a payout is `pending` until Kopi Bank credits the
     merchant's business account, then `paid` with the bank's reference. Payouts from before
     the bank sandbox are `paid` with no reference. The ledger entry (Dr merchant_available, Cr network_clearing) is posted in the same
     transaction, under a lock on the merchant's available account, so two payouts can never

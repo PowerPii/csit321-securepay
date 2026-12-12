@@ -1,4 +1,4 @@
-"""SecurePay Bank's account API (/sim/bank), called only by the gateway. Replies are signed."""
+"""Kopi Bank's account API (/sim/bank), called only by the gateway. Replies are signed."""
 import json
 
 from django.views.decorators.csrf import csrf_exempt

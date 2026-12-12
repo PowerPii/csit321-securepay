@@ -1,6 +1,6 @@
 """The acquirer's disputes (v2 chargebacks, docs/v2/CHARGEBACKS.md).
 
-SecurePay Bank (the issuer) raises a chargeback over the network when its cardholder
+Kopi Bank (the issuer) raises a chargeback over the network when its cardholder
 disputes a captured payment. The acquirer records it here against the authorisation, and
 every change is one `DisputeEvent`: the gateway reads that feed in order (`after` its last
 `sequence`), so it never misses a dispute even when it was down.

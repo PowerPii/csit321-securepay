@@ -1,7 +1,7 @@
 // v2 Privacy tech: prove "I am at least N years old" without showing the birth date
 // (docs/v2/ZK-AGE.md). Groth16 over BN254, built with circom 2 and snarkjs (./build.sh).
 //
-// The shopper's bank (SecurePay Bank) knows the birth date. It gives the shopper's browser
+// The shopper's bank (Kopi Bank) knows the birth date. It gives the shopper's browser
 // the date, a random salt and a signed commitment Poseidon(birth, salt). The browser proves:
 //   * it knows a birth date and salt that hash to the signed commitment, and
 //   * that birth date is on or before `cutoff` (today minus N years, as yyyymmdd),

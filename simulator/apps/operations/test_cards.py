@@ -25,7 +25,7 @@ TEST_CARDS: dict[str, Behaviour] = {
     "4000000000000135": Behaviour.DROP_REQUEST,
     "4000000000003220": Behaviour.APPROVE,  # v2: enrolled in 3-D Secure (docs/v2/THREE-DS.md)
 }
-# v2 3-D Secure: SecurePay Bank challenges these cards when the gateway asks it to
+# v2 3-D Secure: Kopi Bank challenges these cards when the gateway asks it to
 # authenticate a risky payment (apps/threeds). Issued cards (4571 20) are enrolled too.
 THREE_DS_CARD = "4000000000003220"
 THREE_DS_PREFIX = "40003220"

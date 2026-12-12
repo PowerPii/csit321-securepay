@@ -193,7 +193,7 @@ export interface paths {
          * Pay out from the available balance to the merchant's bank (v2)
          * @description The gateway locks the merchant's available account, checks the balance and posts the
          *     payout to the ledger in one transaction, so two payouts at once can never take more
-         *     than is available. The reply is `pending`; SecurePay Bank then credits the merchant's business account and the payout is `paid` with the bank's `bank_reference` (docs/v2/BANK.md).
+         *     than is available. The reply is `pending`; Kopi Bank then credits the merchant's business account and the payout is `paid` with the bank's `bank_reference` (docs/v2/BANK.md).
          */
         post: operations["createPayout"];
         delete?: never;
@@ -233,7 +233,7 @@ export interface paths {
         put?: never;
         /**
          * Make a virtual card with a spending limit (v2)
-         * @description SecurePay Bank, the network's issuer, makes the card and checks every payment on it
+         * @description Kopi Bank, the network's issuer, makes the card and checks every payment on it
          *     against `spending_limit`; a `single_use` card is used up by its first approved
          *     payment. The reply carries `number` and `cvc` once: neither the gateway nor the bank
          *     keeps them. The same Idempotency-Key again answers 200 with the same card and no
@@ -544,7 +544,7 @@ export interface components {
         };
         /**
          * Payout
-         * @description Money sent from the merchant's available balance to its business account at SecurePay Bank (v2 ledger, bank sandbox). `pending` until the bank credits it, then `paid` with the bank's reference (docs/v2/BANK.md).
+         * @description Money sent from the merchant's available balance to its business account at Kopi Bank (v2 ledger, bank sandbox). `pending` until the bank credits it, then `paid` with the bank's reference (docs/v2/BANK.md).
          */
         Payout: {
             id: string;
@@ -556,7 +556,7 @@ export interface components {
             /** @constant */
             currency: "SGD";
             /**
-             * @description pending: the balance has moved and the transfer is on its way to the bank (retried until it is credited). paid: SecurePay Bank credited the merchant's account.
+             * @description pending: the balance has moved and the transfer is on its way to the bank (retried until it is credited). paid: Kopi Bank credited the merchant's account.
              * @enum {unknown}
              */
             status: "pending" | "paid";
@@ -573,7 +573,7 @@ export interface components {
         };
         /**
          * IssuedCard
-         * @description A virtual card the merchant made at SecurePay Bank, the network's issuer (v2 issuing, docs/v2/ISSUING.md). The bank checks every payment on it against its spending limit. `number` and `cvc` are in the reply that created the card only: the gateway and the bank keep neither.
+         * @description A virtual card the merchant made at Kopi Bank, the network's issuer (v2 issuing, docs/v2/ISSUING.md). The bank checks every payment on it against its spending limit. `number` and `cvc` are in the reply that created the card only: the gateway and the bank keep neither.
          */
         IssuedCard: {
             id: string;
@@ -755,7 +755,7 @@ export interface components {
                 /** @description One unit */
                 unit_amount: number;
             }[];
-            /** @description Optional (v2, docs/v2/ZK-AGE.md). For age-restricted goods. Before paying, the customer proves they are at least this many years old with a zero-knowledge proof from their bank (SecurePay Bank). The proof shows only that they are old enough, never their birth date. The payment's `age_check` shows the result. */
+            /** @description Optional (v2, docs/v2/ZK-AGE.md). For age-restricted goods. Before paying, the customer proves they are at least this many years old with a zero-knowledge proof from their bank (Kopi Bank). The proof shows only that they are old enough, never their birth date. The payment's `age_check` shows the result. */
             minimum_age?: number;
         };
         CapturePaymentRequest: {

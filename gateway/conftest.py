@@ -308,7 +308,7 @@ class FakeSimulator:
         return self.reply(current)
 
     def bank_api(self, request, body):
-        """v2 bank sandbox: SecurePay Bank's merchant accounts (simulator apps/bank)."""
+        """v2 bank sandbox: Kopi Bank's merchant accounts (simulator apps/bank)."""
         import httpx
 
         if self.bank_mode == "hang":
@@ -330,7 +330,7 @@ class FakeSimulator:
         merchant_id = request.url.path.rsplit("/", 1)[1]
         credits = [c for c in self.bank.values() if c["merchant_id"] == merchant_id]
         return self.reply({
-            "object": "bank_account", "bank": "SecurePay Bank", "merchant_id": merchant_id,
+            "object": "bank_account", "bank": "Kopi Bank", "merchant_id": merchant_id,
             "opened": bool(credits), "account_id": "acct_" + "A" * 24 if credits else None,
             "name": "Test Shop" if credits else None,
             "account_number": "•••• 4821" if credits else None,
@@ -340,7 +340,7 @@ class FakeSimulator:
                              for c in reversed(credits)]})
 
     def token_api(self, request, body):
-        """v2 network tokens: SecurePay Bank's token service (simulator apps/tokens)."""
+        """v2 network tokens: Kopi Bank's token service (simulator apps/tokens)."""
         import httpx
 
         if self.tokens_mode == "hang":
@@ -394,10 +394,10 @@ class FakeSimulator:
         entry[3] = True
         return token["pan"]
 
-    THREE_DS_CODE = "135790"  # the code SecurePay Bank "texts" in this fake
+    THREE_DS_CODE = "135790"  # the code Kopi Bank "texts" in this fake
 
     def three_ds(self, request, body):
-        """v2 3-D Secure: SecurePay Bank's ACS (simulator apps/threeds)."""
+        """v2 3-D Secure: Kopi Bank's ACS (simulator apps/threeds)."""
         import httpx
 
         if self.threeds_mode == "hang":
@@ -417,7 +417,7 @@ class FakeSimulator:
             auth = self.threeds[three_ds_id] = {
                 "object": "three_ds", "three_ds_id": three_ds_id,
                 "payment_id": body["payment_id"], "status": "pending", "trans_status": None,
-                "acs": "SecurePay Bank", "phone_hint": "•••• 21", "last4": number[-4:],
+                "acs": "Kopi Bank", "phone_hint": "•••• 21", "last4": number[-4:],
                 "amount": body["amount"], "attempts_remaining": 3,
                 "expires_at": "2099-01-01T00:00:00Z", "eci": None, "cavv": None,
                 "test_code": self.THREE_DS_CODE, "delivery": "simulated_text"}
@@ -436,7 +436,7 @@ class FakeSimulator:
         return self.reply(auth)
 
     def issuing(self, request, body):
-        """v2 issuing: SecurePay Bank's card-management API (simulator apps/issuing)."""
+        """v2 issuing: Kopi Bank's card-management API (simulator apps/issuing)."""
         parts = request.url.path.split("/")[4:]  # after /sim/issuing/cards
         if request.method == "POST" and not parts:
             card = self.cards.get(body["card_id"])

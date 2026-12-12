@@ -1,4 +1,4 @@
-"""SecurePay Bank's account API, behind the simulator's /sim/bank (docs/v2/BANK.md).
+"""Kopi Bank's account API, behind the simulator's /sim/bank (docs/v2/BANK.md).
 
 Uses the gateway's one simulator client and key; only a signed reply is believed. Anything
 else is BankUnavailable: the payout stays pending and the worker tries again.

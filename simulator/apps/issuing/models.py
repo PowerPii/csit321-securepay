@@ -1,4 +1,4 @@
-"""SecurePay Bank's issued cards (v2 issuing, docs/v2/ISSUING.md).
+"""Kopi Bank's issued cards (v2 issuing, docs/v2/ISSUING.md).
 
 Virtual cards that merchants create through the gateway. The card number is never stored:
 the bank keeps a keyed hash to find the card in an authorisation, and the last four digits.

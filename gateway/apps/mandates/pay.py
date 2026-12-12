@@ -10,7 +10,7 @@ POST /checkout/{session}/agent-pay {mandate, amount, currency, signed_at, nonce,
    payments at once cannot both squeeze in). A refusal is kept as an AgentAttempt the shopper
    sees, and nothing reaches the card network.
 3. Then it pays like a saved card (apps/checkout/saved_card.py): a one-time cryptogram from
-   SecurePay Bank's token service, screening as for any payment, and the authorisation. The
+   Kopi Bank's token service, screening as for any payment, and the authorisation. The
    shopper's passkey is not asked again: it approved the mandate.
 """
 from django.conf import settings

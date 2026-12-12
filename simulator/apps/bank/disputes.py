@@ -1,4 +1,4 @@
-"""Disputes at SecurePay Bank: the cardholder's side of a chargeback (docs/v2/CHARGEBACKS.md).
+"""Disputes at Kopi Bank: the cardholder's side of a chargeback (docs/v2/CHARGEBACKS.md).
 
     holder --"Dispute" on a posted card payment--> bank: money back now (dispute credit)
         bank --0422 chargeback--> switch --> acquirer: the shop's dispute (needs_response)
@@ -90,7 +90,7 @@ def open_dispute(account: BankAccount, body: dict) -> BankDispute:
                        "days after they are posted.", "reference")
     if reason == BankDispute.Reason.FRAUDULENT and payment.three_ds:
         raise ApiError(400, "approved_with_code", "This payment was approved with the code "
-                       "we sent to your SecurePay Bank app, so we can't dispute it as fraud. "
+                       "we sent to your Kopi Bank app, so we can't dispute it as fraud. "
                        "If something else went wrong, choose another reason.", "reason")
     amount = -payment.amount - refunded(payment)
     if amount <= 0:

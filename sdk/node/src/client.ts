@@ -193,7 +193,7 @@ export class SecurePay {
   /** True for a live key (`sp_live_...`), false for a test key. */
   readonly livemode: boolean;
   readonly payouts: Payouts;
-  /** v2 issuing: virtual cards with spending limits, from SecurePay Bank. */
+  /** v2 issuing: virtual cards with spending limits, from Kopi Bank. */
   readonly issuing: { readonly cards: IssuedCards };
   readonly webhooks: Webhooks;
 
@@ -495,7 +495,7 @@ export class IssuedCards {
   }
 
   /**
-   * Makes a virtual Visa card at SecurePay Bank with a spending limit in SGD cents
+   * Makes a virtual Visa card at Kopi Bank with a spending limit in SGD cents
    * (S$1 to S$10,000). The reply is the only one with `number` and `cvc`: neither SecurePay
    * nor the bank keeps them. A retry with the same idempotency key returns the same card
    * without them; if that happens, cancel the card and make another.

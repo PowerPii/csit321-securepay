@@ -664,7 +664,7 @@ def verification_to_dict(payment: Payment) -> dict | None:
             "attempts_remaining": verification.attempts_remaining(challenge),
             "resend_available_at": None,
             "issuer_challenge": {
-                "bank": "SecurePay Bank", "card_last4": payment.card_last4,
+                "bank": "Kopi Bank", "card_last4": payment.card_last4,
                 "phone_hint": challenge.three_ds_phone_hint,
                 # No phone in the simulator: the checkout shows the bank's text message, unless
                 # the card has an account at the bank (v2 bank sandbox, docs/v2/BANK.md): then

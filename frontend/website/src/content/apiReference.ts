@@ -419,7 +419,7 @@ export const ENDPOINTS: Endpoint[] = [
     path: "/v1/issuing/cards",
     title: "Create an issued card",
     summary: [
-      "Makes a virtual Visa card at SecurePay Bank, the issuer on the SecurePay Network, for paying at any shop on the network. The bank approves payments on it until they reach `spending_limit`; a `single_use` card is used up by its first approved payment.",
+      "Makes a virtual Visa card at Kopi Bank, the issuer on the SecurePay Network, for paying at any shop on the network. The bank approves payments on it until they reach `spending_limit`; a `single_use` card is used up by its first approved payment.",
       "The reply is the only one with `number` and `cvc`: neither SecurePay nor the bank keeps them. The same `Idempotency-Key` again returns the same card without them.",
     ],
     body: [
@@ -605,7 +605,7 @@ export const ERRORS: ApiError[] = [
   { http: "422", type: "business_rule", code: "insufficient_balance", when: "Payout larger than your `available` balance. No payout is created." },
   { http: "429", type: "rate_limit", code: "rate_limited", when: "Over 100 requests a minute for this key. Has `Retry-After`." },
   { http: "500", type: "server", code: "internal_error", when: "Unexpected failure. Retry with the same `Idempotency-Key`." },
-  { http: "503", type: "server", code: "issuer_unavailable", when: "SecurePay Bank did not answer an issued-card call. No card was made; retry with the same key." },
+  { http: "503", type: "server", code: "issuer_unavailable", when: "Kopi Bank did not answer an issued-card call. No card was made; retry with the same key." },
   { http: "503", type: "server", code: "service_unavailable", when: "Gateway restarting or database down. Has `Retry-After`; retry with the same key." },
 ];
 

@@ -1,7 +1,7 @@
 """Issued virtual cards (v2 issuing, docs/v2/ISSUING.md).
 
 The gateway keeps the merchant's view of a card: who made it, its limit and the last four
-digits. The bank (the simulator's issuer, "SecurePay Bank") holds what it spent and decides
+digits. The bank (the simulator's issuer, "Kopi Bank") holds what it spent and decides
 every payment. The card number and security code are never stored here; they are in the
 reply to the create call only.
 """

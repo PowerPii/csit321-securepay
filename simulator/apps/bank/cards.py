@@ -1,4 +1,4 @@
-"""SecurePay Bank debit cards: the cards of personal accounts (docs/v2/BANK.md, slice 2).
+"""Kopi Bank debit cards: the cards of personal accounts (docs/v2/BANK.md, slice 2).
 
 Each personal account has one Visa debit card in the bank's range `4571 30`. The bank never
 stores its number or security code: both are derived from the account ID with the bank's
@@ -31,7 +31,7 @@ from apps.bank.models import BankAccount, BankTransaction
 from apps.network import iso
 from apps.operations.test_cards import luhn_ok
 
-DEBIT_BIN = "457130"  # SecurePay Bank's personal debit cards
+DEBIT_BIN = "457130"  # Kopi Bank's personal debit cards
 VALID_YEARS = 4
 _REF = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 

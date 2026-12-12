@@ -1,6 +1,6 @@
 """Disputes: payments a cardholder's bank charged back (v2 chargebacks, docs/v2/CHARGEBACKS.md).
 
-SecurePay Bank raises the chargeback over the network; the acquirer (the simulator) records
+Kopi Bank raises the chargeback over the network; the acquirer (the simulator) records
 it, and the worker reads it from the acquirer's dispute feed (`DisputeFeed` keeps where it
 got to). The gateway's row is the merchant's view: the money taken back, the fee, the
 deadline to answer, and the outcome.

@@ -1,4 +1,4 @@
-"""SecurePay Bank: merchant business accounts and payout transfers (docs/v2/BANK.md).
+"""Kopi Bank: merchant business accounts and payout transfers (docs/v2/BANK.md).
 
 Personal accounts (online banking) are in personal.py, their debit cards in cards.py.
 
@@ -20,7 +20,7 @@ from apps.common.validation import is_integer
 MERCHANT_ID = re.compile(r"^mer_[0-9A-Za-z]{24}$")
 PAYOUT_ID = re.compile(r"^po_[0-9A-Za-z]{24}$")
 FIELDS = {"transfer_id", "merchant_id", "merchant_name", "amount", "currency", "livemode"}
-BANK = "SecurePay Bank"
+BANK = "Kopi Bank"
 _REF = string.digits + string.ascii_uppercase
 
 

@@ -1,5 +1,6 @@
 import { FormEvent, useState } from "react";
 import { Account, bank, BankError } from "./api";
+import { Glass } from "./Brand";
 
 type Mode = "sign-in" | "sign-up";
 
@@ -39,12 +40,30 @@ export default function Welcome({ onSignedIn }: { onSignedIn: (a: Account) => vo
   return (
     <div className="welcome">
       <section className="intro">
-        <h1>Banking for trying SecurePay</h1>
+        <div className="intro-head">
+          <Glass />
+          <h1>Banking for trying SecurePay</h1>
+        </div>
         <p>
-          Open an account and get <strong>S$1,000 of sandbox money</strong> with a Visa debit card. Pay with
-          the card at any SecurePay checkout, then come back to watch the payment arrive: held while the shop
-          has only authorised it, taken when the shop captures it, and back again if the shop refunds you.
+          Kopi Bank is a pretend bank. Open an account, pay with its card at any SecurePay checkout, then come
+          back and watch the money move.
         </p>
+        <ol className="order" aria-label="How it works">
+          <li>
+            <b>Open</b>
+            <span>
+              Get <strong>S$1,000 of sandbox money</strong> and a Visa debit card.
+            </span>
+          </li>
+          <li>
+            <b>Pay</b>
+            <span>Use the card at a SecurePay checkout, like Volt &amp; Co.</span>
+          </li>
+          <li>
+            <b>Watch</b>
+            <span>On hold while the shop has only authorised it, taken at capture, back if the shop refunds you.</span>
+          </li>
+        </ol>
         <p className="muted small">Nothing here is real money. Please do not use a password you use anywhere else.</p>
       </section>
 

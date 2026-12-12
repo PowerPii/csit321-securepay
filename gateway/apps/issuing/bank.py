@@ -1,4 +1,4 @@
-"""SecurePay Bank's card-management API, behind the simulator's /sim/issuing.
+"""Kopi Bank's card-management API, behind the simulator's /sim/issuing.
 
 Uses the gateway's one simulator client and key. Only a reply signed with the simulator
 secret is believed. Anything else (timeout, error, bad signature) is BankUnavailable, which

@@ -1,4 +1,4 @@
-"""v2 3-D Secure: SecurePay Bank challenges risky payments (docs/v2/THREE-DS.md)."""
+"""v2 3-D Secure: Kopi Bank challenges risky payments (docs/v2/THREE-DS.md)."""
 import pytest
 
 from apps.operations.tests import MER, PAY, body, signature_ok
@@ -40,7 +40,7 @@ def test_the_right_code_authenticates_and_the_payment_is_approved(gw, settings):
     r = start(gw)
     assert r.status_code == 201 and signature_ok(r, settings.SIMULATOR_SIGNING_SECRET)
     started = r.json()
-    assert started["status"] == "pending" and started["acs"] == "SecurePay Bank"
+    assert started["status"] == "pending" and started["acs"] == "Kopi Bank"
     assert len(started["test_code"]) == 6 and started["attempts_remaining"] == 3
     assert started["phone_hint"].startswith("•••• ") and started["cavv"] is None
     again = start(gw)  # a retry for the same payment gets the same challenge

@@ -236,6 +236,31 @@ function NetworkPath({ o, currency }: { o: Operation; currency: string }) {
   );
 }
 
+// v2 routing (docs/v2/ROUTING.md): the payment went to the Stripe sandbox instead.
+const ROUTE_TEXT: Record<string, string> = {
+  policy: "the routing policy sends every card it can take there",
+  failover_acquirer_down: "the SecurePay Acquirer was down, so the gateway failed over",
+  failover_switch_down: "the SecurePay Switch was down, so the gateway failed over",
+};
+
+function Acquirer({ p }: { p: Detail }) {
+  if (p.acquirer?.name !== "stripe") return null;
+  const auth = p.operations.find((o) => o.type === "authorise");
+  return (
+    <Section title="Acquirer">
+      <Typography variant="body2">
+        Sent to the <b>Stripe sandbox</b>, not the SecurePay Network: {ROUTE_TEXT[p.acquirer.reason ?? ""] ?? "routed by the gateway"}.
+        Capture, cancel and refunds go to Stripe too.
+      </Typography>
+      {auth?.simulator_reference && (
+        <Typography variant="caption" color="text.secondary" display="block" mt={0.5}>
+          Stripe PaymentIntent {auth.simulator_reference} (test mode; Stripe only saw a test payment method, never the card)
+        </Typography>
+      )}
+    </Section>
+  );
+}
+
 function Network({ p }: { p: Detail }) {
   const traced = p.operations.filter((o) => o.network);
   if (!traced.length) return null;
@@ -541,6 +566,7 @@ export default function PaymentDetail({ refund = false }: { refund?: boolean }) 
             </Section>
           )}
           {p.three_d_secure && <ThreeDS t={p.three_d_secure} />}
+          <Acquirer p={p} />
           {p.actions.review && p.screening && (
             <Button variant="outlined" size="large" component={Link} to={`/reviews/${p.screening.id}`}>Open in fraud review</Button>
           )}

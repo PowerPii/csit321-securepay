@@ -282,6 +282,8 @@ MATRIX: dict[tuple[str, str], set[str] | str] = {
     ("internal/risk-models/rollback", "post"): {AD},
     # v2 red team: the live score
     ("internal/network", "get"): {AD},  # v2 self-healing
+    ("internal/routing", "get"): {AD},  # v2 routing
+    ("internal/routing", "put"): {AD},
     ("internal/red-team/runs", "get"): ANALYST_OR_ADMIN,
     ("internal/red-team/runs/{id}", "get"): ANALYST_OR_ADMIN,
     # v2 ledger: balances and entries (operator: own; administrator: all, read-only)

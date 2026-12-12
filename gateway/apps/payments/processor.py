@@ -116,6 +116,11 @@ def _call(operation: Operation, method: str, path: str, **kwargs) -> Answer:
     return answer
 
 
+def _on_stripe(operation: Operation) -> bool:
+    """v2 routing: the payment's authorisation went to the Stripe sandbox, so all follows."""
+    return operation.payment.acquirer == "stripe"
+
+
 def authorise(operation: Operation, payment: Payment, card,
               authentication: dict | None = None) -> Answer:
     """Send the one authorisation for this payment. `card` comes from vault.take(), or
@@ -123,6 +128,14 @@ def authorise(operation: Operation, payment: Payment, card,
 
     v2: `authentication` is the bank's 3-D Secure proof {three_ds_id, eci, cavv}, if the
     shopper passed its challenge (docs/v2/THREE-DS.md)."""
+    # v2 routing (docs/v2/ROUTING.md): the SecurePay network, or the Stripe sandbox.
+    from apps.routing import service as routing
+    from apps.routing import stripe
+
+    route = routing.choose(payment, card, authentication)
+    if route.acquirer == routing.STRIPE:
+        routing.record_route(payment, route)
+        return stripe.authorise(operation, payment)
     body = {
         "operation_id": operation.public_id,
         "merchant_id": payment.merchant.public_id,
@@ -151,6 +164,10 @@ def authorise(operation: Operation, payment: Payment, card,
 
 def capture(operation: Operation, authorisation_id: str) -> Answer:
     """Capture `operation.amount` of the authorisation (section 4); the rest is released."""
+    if _on_stripe(operation):
+        from apps.routing import stripe
+
+        return stripe.capture(operation)
     body = {"operation_id": operation.public_id, "authorisation_id": authorisation_id,
             "amount": operation.settlement_amount}
     return _call(operation, "POST", "/sim/capture", json=body)
@@ -158,12 +175,20 @@ def capture(operation: Operation, authorisation_id: str) -> Answer:
 
 def cancel(operation: Operation, authorisation_id: str) -> Answer:
     """Void the whole authorisation (merchant cancel or the 7-day auto-cancel)."""
+    if _on_stripe(operation):
+        from apps.routing import stripe
+
+        return stripe.cancel(operation)
     body = {"operation_id": operation.public_id, "authorisation_id": authorisation_id}
     return _call(operation, "POST", "/sim/cancel", json=body)
 
 
 def refund(operation: Operation, authorisation_id: str, refund_id: str) -> Answer:
     """Refund `operation.amount` of a captured authorisation (section 4)."""
+    if _on_stripe(operation):
+        from apps.routing import stripe
+
+        return stripe.refund(operation, refund_id)
     body = {"operation_id": operation.public_id, "authorisation_id": authorisation_id,
             "refund_id": refund_id, "amount": operation.settlement_amount}
     return _call(operation, "POST", "/sim/refund", json=body)
@@ -171,5 +196,9 @@ def refund(operation: Operation, authorisation_id: str, refund_id: str) -> Answe
 
 def status_query(operation: Operation) -> Answer:
     """Ask about an operation by its original ID (section 6). Used by reconciliation."""
+    if _on_stripe(operation):
+        from apps.routing import stripe
+
+        return stripe.status_query(operation)
     return _call(operation, "GET", f"/sim/operations/{operation.public_id}",
                  params={"type": operation.type})

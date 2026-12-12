@@ -335,6 +335,8 @@ export interface PaymentDetail {
   screening_decision: string | null;
   verification: string | null;
   three_d_secure?: ThreeDSecure | null;
+  /** v2 routing (docs/v2/ROUTING.md): the acquirer that took the payment, and why. */
+  acquirer?: { name: "securepay" | "stripe"; reason: string | null };
   operations: Operation[];
   refunds: Refund[];
   /** v2 chargebacks (docs/v2/CHARGEBACKS.md) */

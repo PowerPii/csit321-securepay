@@ -38,6 +38,10 @@ services:
       RESEND_WEBHOOK_SECRET: ""
     command: ["sh", "-c", "python manage.py migrate --noinput && python manage.py migrate --database=vault --noinput && python manage.py seed_risk_lists && exec gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 2 --timeout 30"]
     mem_limit: 768m
+    # v2 routing (docs/v2/ROUTING.md), staging only: the Stripe sandbox's test key, and
+    # outbound HTTPS so checkout can reach api.stripe.com. An empty key file = routing off.
+    secrets: [stripe_secret_key]
+    networks: [egress]
 
   gateway-worker:
     environment:
@@ -49,6 +53,7 @@ services:
       MAIL_REAL_RECIPIENTS: ""
       MAIL_CAPTURE_REAL: "0"
     mem_limit: 512m
+    secrets: [stripe_secret_key]  # v2 routing: reconciliation and refunds reach Stripe too
 
   simulator:
     command: ["sh", "-c", "python manage.py migrate --noinput && exec gunicorn config.wsgi:application --bind 0.0.0.0:8001 --workers 2 --timeout 30"]
@@ -109,6 +114,11 @@ services:
 
   mailpit:
     mem_limit: 128m
+
+secrets:
+  # v2 routing: the Stripe sandbox's secret key (sk_test_...), pasted by hand on the server
+  # (docs/v2/ROUTING.md). staging-deploy.sh makes the file empty if it is missing.
+  stripe_secret_key: { file: ./secrets/stripe_secret_key }
 
 networks:
   # Made by the production project (compose.prod.yaml); production must be running first.

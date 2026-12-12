@@ -165,6 +165,10 @@ class FakeSimulator:
         self.tokens = {}  # v2 network tokens: token_ref -> {pan, number, device_id, status}
         self.cryptograms = {}  # cryptogram -> (token_ref, amount, merchant_id, used)
         self.tokens_mode = "normal"  # "normal", "hang"
+        # v2 self-healing: the echo test's answer; "down" makes the acquirer not answer
+        self.health = {"acquirer": "up", "switch": "up", "issuer": "up"}
+        self.held = {"acquirer": 0, "switch": 0}
+        self.stand_ins = 0
 
     def record(self, body, status, reason=None):
         number = body["card"]["number"]
@@ -237,7 +241,27 @@ class FakeSimulator:
             return self.dispute_api(request, body)
         if request.url.path.startswith("/sim/tokens"):
             return self.token_api(request, body)
+        if request.url.path == "/sim/network/health":
+            return self.network_health(request)
         raise AssertionError(f"unexpected call {request.url.path}")
+
+    def network_health(self, request):
+        """v2 self-healing: GET /sim/network/health (NETWORK-CONTRACT.md section 14)."""
+        import httpx
+
+        if self.health["acquirer"] == "down":
+            raise httpx.ConnectError("refused", request=request)
+        switch_up = self.health["switch"] == "up"
+        return self.reply({
+            "object": "network_health", "checked_at": "2026-12-12T10:00:00Z",
+            "nodes": {
+                "acquirer": {"status": "up", "held": self.held["acquirer"],
+                             "oldest_held_seconds": 0},
+                "switch": {"status": self.health["switch"],
+                           "held": self.held["switch"] if switch_up else None,
+                           "oldest_held_seconds": 0 if switch_up else None},
+                "issuer": {"status": self.health["issuer"] if switch_up else "unknown"}},
+            "stand_in_approvals_last_hour": self.stand_ins, "trace": []})
 
     def chargeback(self, payment, amount=None, reason="product_not_received", **extra):
         """v2 chargebacks: the bank charges `payment` back; the feed gets dispute.created."""

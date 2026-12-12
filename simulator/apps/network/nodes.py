@@ -24,6 +24,11 @@ first. A hop names the node and the response code it saw, never the card number.
 - v2 network tokens (section 13): the bank is also the token service (apps/tokens). A 0300
   makes, uses or deletes a token. A 0100 whose DE 2 is a token is swapped back to the real
   card first, if its DE 48 cryptogram is good, and then decided like any other.
+- v2 self-healing (section 14, apps/resilience): the switch watches the issuer. While it is
+  down the switch stands in for plain card payments up to a limit (its hop says
+  "stand_in") and holds captures, cancels and refunds for it ("stored"), and delivers them,
+  with a 0120 advice for each stand-in approval, once it is back. A 0800 echo test asks
+  each node in turn whether the next one is there.
 """
 import time
 from collections.abc import Callable
@@ -74,6 +79,13 @@ def issuer(request: dict, today: tuple[int, int] | None = None) -> dict:
         now = timezone.now().date()
         today = (now.year, now.month)
     mti = request.get("mti")
+    if mti in (iso.STAND_IN_ADVICE, iso.NETWORK_MANAGEMENT):
+        from apps.resilience import service as resilience
+
+        code = (resilience.receive_stand_in(fields) if mti == iso.STAND_IN_ADVICE
+                else iso.APPROVED)
+        response = iso.response_to(request, code)
+        return {"message": response, "trace": [hop(ISSUER, request, response, started)]}
     if mti == iso.TOKEN_REQUEST:
         code, answer = tokens.handle(fields, today)
         response = iso.response_to(request, code)
@@ -132,31 +144,43 @@ def acquirer(request: dict) -> dict:
 
 def switch(request: dict, forward: Callable[[dict], dict],
            forward_to_acquirer: Callable[[dict], dict] | None = None) -> dict:
-    """Route to the issuer through `forward`; an issuer that cannot be reached is a 91.
+    """Route to the issuer through `forward` (v2 self-healing: over a watched link).
 
     v2 chargebacks: a message the issuer started (MTI ending in 2) goes to the one acquirer
     through `forward_to_acquirer` instead.
     """
+    from apps.resilience import service as resilience
+
     started = time.monotonic()
     fields = request.get("fields", {})
-    if request.get("mti") in iso.FROM_ISSUER:
+    mti = request.get("mti")
+    flags: dict = {}
+    if mti == iso.NETWORK_MANAGEMENT:
+        response, downstream = resilience.switch_echo(request, forward)
+        return {"message": response,
+                "trace": [hop(SWITCH, request, response, started), *downstream]}
+    to_issuer = mti not in iso.FROM_ISSUER
+    if not to_issuer:
         forward = forward_to_acquirer or acquirer
         routable = iso.valid_original_data(fields.get("90"))
-    elif request.get("mti") == iso.TOKEN_REQUEST:
+    elif mti == iso.TOKEN_REQUEST:
         routable = isinstance(fields.get("48"), str)  # one token service, at the bank
-    elif request.get("mti") in (*iso.FOLLOW_UPS, iso.DISPUTE_ANSWER):
+    elif mti in (*iso.FOLLOW_UPS, iso.DISPUTE_ANSWER):
         routable = iso.valid_original_data(fields.get("90"))
     else:
         routable = str(fields.get("2", "")).startswith(ROUTED_PREFIXES)
     if not routable:
         response, downstream = iso.response_to(request, iso.NO_SUCH_ISSUER), []
+    elif to_issuer:
+        response, downstream, flags = resilience.switch_to_issuer(request, forward)
     else:
         try:
             reply = forward(request)
             response, downstream = reply["message"], list(reply.get("trace", []))
         except NetworkError:
             response, downstream = iso.response_to(request, iso.ISSUER_UNAVAILABLE), []
-    return {"message": response, "trace": [hop(SWITCH, request, response, started), *downstream]}
+    return {"message": response,
+            "trace": [{**hop(SWITCH, request, response, started), **flags}, *downstream]}
 
 
 class NetworkError(Exception):

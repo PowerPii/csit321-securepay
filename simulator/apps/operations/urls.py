@@ -11,6 +11,7 @@ from apps.disputes import views as dispute_views
 from apps.faults import views as fault_views
 from apps.issuing import views as issuing_views
 from apps.operations import views
+from apps.resilience import views as resilience_views
 from apps.threeds import views as threeds_views
 from apps.tokens import views as token_views
 
@@ -37,6 +38,7 @@ urlpatterns = [
     path("tokens/<str:token_ref>/cryptogram", token_views.cryptogram,
          name="sim-token-cryptogram"),
     path("tokens/<str:token_ref>/delete", token_views.delete, name="sim-token-delete"),
+    path("network/health", resilience_views.health, name="sim-network-health"),
     path("faults", fault_views.faults, name="sim-faults"),
     path("faults/<str:fault_id>", fault_views.fault, name="sim-fault"),
 ]

@@ -2,7 +2,6 @@
 import httpx
 import pytest
 
-from apps.ledger.models import LedgerEntry
 from apps.network import iso, nodes, transport
 from apps.operations.models import Authorisation, OperationRecord
 from apps.operations.test_settlement import AUTH, CAN, CAP, MER, authorised  # noqa: F401
@@ -61,8 +60,13 @@ def test_authorisation_from_before_v2_settles_without_the_network(gw, authorised
     assert data["status"] == "approved" and data["network"] is None
 
 
-def test_network_down_at_capture_declines_and_keeps_the_hold(gw, authorised, settings,  # noqa: F811
-                                                            monkeypatch, operation_schema):
+def test_network_down_at_capture_holds_it_until_the_switch_is_back(
+        gw, authorised, settings, monkeypatch, operation_schema):  # noqa: F811
+    """v2 self-healing: a capture is never lost to an outage. Accepted and held (stored),
+    then delivered by the next message that finds the switch up."""
+    from apps.network import acquirer
+    from apps.resilience import service as resilience
+
     settings.SIM_SWITCH_URL = "http://network-switch:8001/net/switch"
 
     def down(request):
@@ -71,10 +75,20 @@ def test_network_down_at_capture_declines_and_keeps_the_hold(gw, authorised, set
     monkeypatch.setattr(transport, "TRANSPORT", httpx.MockTransport(down))
     data = capture(gw)
     operation_schema.validate(data)
-    assert data["status"] == "declined" and data["decline_reason"] == "issuer_unavailable"
-    assert data["network"]["response_code"] == "91"
-    assert Authorisation.objects.get().state == "open"
-    assert not LedgerEntry.objects.filter(operation_id=CAP).exists()
+    assert data["status"] == "approved" and data["network"]["stored"] is True
+    assert data["network"]["response_code"] == "00"
+    assert [h["node"] for h in data["network"]["trace"]] == ["acquirer"]
+    assert data["network"]["trace"][0]["stored"] is True
+    assert Authorisation.objects.get().state == "captured"
+    assert resilience.held(resilience.ACQUIRER_SWITCH) == 1
+
+    # The switch is back: the echo test delivers the capture.
+    settings.SIM_SWITCH_URL = ""
+    monkeypatch.setattr(transport, "TRANSPORT", None)
+    report = acquirer.health()
+    assert report["nodes"]["switch"]["status"] == "up"
+    assert report["nodes"]["acquirer"]["held"] == 0
+    assert resilience.held(resilience.ACQUIRER_SWITCH) == 0
 
 
 @pytest.mark.django_db  # v2 issuing: the issuer looks the authorisation up

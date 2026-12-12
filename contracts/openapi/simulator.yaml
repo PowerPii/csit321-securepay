@@ -398,6 +398,20 @@ paths:
               schema: { type: object }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorised' }
+  /sim/network/health:
+    get:
+      operationId: getNetworkHealth
+      summary: Echo test through the network (v2 self-healing, docs/v2/SELF-HEALING.md)
+      description: The acquirer sends an 0800 echo test to the switch, which tests the issuer (NETWORK-CONTRACT.md section 14). Each node also delivers what it holds for the next one on the way. The answer says which nodes are up, how many messages each holds and how many authorisations the switch approved in the issuer's place in the last hour. Never card data. Signed.
+      responses:
+        '200':
+          description: '`{"object": "network_health", "checked_at", "nodes": {"acquirer", "switch", "issuer"}, "stand_in_approvals_last_hour", "trace"}`, signed. Node status is `up`, `down` or `unknown` (the issuer, when the switch is down).'
+          headers:
+            Simulator-Signature: { $ref: '#/components/headers/Simulator-Signature' }
+          content:
+            application/json:
+              schema: { type: object }
+        '401': { $ref: '#/components/responses/Unauthorised' }
   /sim/disputes/events:
     get:
       operationId: listDisputeEvents

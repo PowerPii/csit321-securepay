@@ -47,6 +47,7 @@ INSTALLED_APPS = [
     "apps.bank",
     "apps.disputes",
     "apps.tokens",
+    "apps.resilience",
 ]
 
 MIDDLEWARE = [
@@ -171,3 +172,11 @@ SIM_ISSUER_URL = env("SIM_ISSUER_URL", "")
 SIM_ACQUIRER_URL = env("SIM_ACQUIRER_URL", "")
 # Per hop. Well under the gateway's 2 s connect / 10 s reply timeouts.
 SIM_NETWORK_TIMEOUT = float(env("SIM_NETWORK_TIMEOUT", "3"))
+# v2 self-healing (docs/v2/SELF-HEALING.md). A node that stops answering is marked down and
+# tried again only every SIM_PROBE_SECONDS, so payments do not each wait for its timeout.
+# While the issuer is down the switch approves plain card payments up to SIM_STANDIN_LIMIT
+# (minor units: S$100.00) for it, at most SIM_STANDIN_PER_CARD times a card a day, and holds
+# captures, cancels and refunds until the issuer is back (store and forward).
+SIM_PROBE_SECONDS = float(env("SIM_PROBE_SECONDS", "5"))
+SIM_STANDIN_LIMIT = int(env("SIM_STANDIN_LIMIT", "10000"))
+SIM_STANDIN_PER_CARD = int(env("SIM_STANDIN_PER_CARD", "2"))

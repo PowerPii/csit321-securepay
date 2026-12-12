@@ -41,6 +41,7 @@ const NAV: { to: string; label: string; page: keyof typeof CAN; group: "Payments
   { to: "/audit", label: "Audit log", page: "audit", group: "Admin" },
   { to: "/security", label: "Security alerts", page: "security", group: "Admin" },
   { to: "/integrity", label: "Integrity and keys", page: "integrity", group: "Admin" },
+  { to: "/network", label: "Network health", page: "network", group: "Admin" },
 ];
 
 /** NFR-PER-03: a new fraud alert shows on the dashboard within 10 seconds (polled every 5). */

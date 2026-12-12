@@ -9,7 +9,7 @@ import { RequireStaff, RoleGate } from "./auth";
 import Layout from "./components/Layout";
 import {
   Accounts, ApiKeys, AuditLog, Blocklist, FraudRules, HistorySearchPage, LimitsPage, CaseDetail, ForgotPassword, FraudAlerts, FraudInsights, FraudReports, Merchants, Overview, PaymentDetail, PaymentsList, Register, ResetPassword,
-  BalancePage, DisputesPage, IssuedCardsPage, IntegrityPage, ModelsPage, RedTeamPage, ReviewQueue, SecurityAlerts, SignIn, Totp, TwoStep, VerifyEmail, WebhookLog,
+  BalancePage, DisputesPage, IssuedCardsPage, IntegrityPage, ModelsPage, NetworkPage, RedTeamPage, ReviewQueue, SecurityAlerts, SignIn, Totp, TwoStep, VerifyEmail, WebhookLog,
 } from "./routes";
 import { theme } from "./theme";
 
@@ -60,6 +60,7 @@ export default function App() {
               <Route path="/insights" element={<RoleGate page="insights"><FraudInsights /></RoleGate>} />
               <Route path="/models" element={<RoleGate page="models"><ModelsPage /></RoleGate>} />
               <Route path="/red-team" element={<RoleGate page="redteam"><RedTeamPage /></RoleGate>} />
+              <Route path="/network" element={<RoleGate page="network"><NetworkPage /></RoleGate>} />
               <Route path="/reports" element={<RoleGate page="reports"><FraudReports /></RoleGate>} />
               <Route path="/search" element={<RoleGate page="search"><HistorySearchPage /></RoleGate>} />
               <Route path="/blocklist" element={<RoleGate page="blocklist"><Blocklist /></RoleGate>} />

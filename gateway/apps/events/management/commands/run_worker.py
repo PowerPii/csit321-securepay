@@ -163,6 +163,13 @@ def sync_disputes():
     run_due()
 
 
+def watch_network():
+    """v2 self-healing: echo test through the card network; open and close incidents."""
+    from apps.resilience.service import run_due
+
+    run_due()
+
+
 JOBS = [
     deliver_outbox,
     send_emails,
@@ -178,4 +185,5 @@ JOBS = [
     release_reserves,
     send_pending_payouts,
     sync_disputes,
+    watch_network,
 ]

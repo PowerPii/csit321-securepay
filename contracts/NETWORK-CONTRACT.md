@@ -95,11 +95,15 @@ The security code (CVC) never leaves the acquirer: there is no data element for 
 | `SIM_SWITCH_URL` | empty | Where the acquirer sends a 0100. Empty = in-process |
 | `SIM_ISSUER_URL` | empty | Where the switch sends a 0100. Empty = in-process |
 | `SIM_NETWORK_TIMEOUT` | `3` | Seconds per hop, well inside the gateway's 10 s reply timeout |
+| `SIM_PROBE_SECONDS` | `5` | v2 self-healing: how long a node that stopped answering is left alone before the next try (section 14) |
+| `SIM_STANDIN_LIMIT` | `10000` | v2: the most the switch approves for a down issuer, in minor units (S$100.00) |
+| `SIM_STANDIN_PER_CARD` | `2` | v2: stand-in approvals per card in 24 hours |
 
 A node that cannot be reached, times out, or replies without a valid signature is answered
 `91` (issuer unavailable) by the node before it. The acquirer records that as a decline, so
 the gateway gets a normal signed `200 declined` with `decline_reason: issuer_unavailable`,
-never a hang.
+never a hang. v2 self-healing changes what happens next (section 14): the switch may approve
+in the issuer's place, and a capture, cancel or refund is held instead of declined.
 
 ## 5. The `network` object on an operation
 
@@ -329,3 +333,54 @@ The acquirer records the token's last four as the operation's card, and adds
 `network.network_token: {token_last4}` to the operation (never the token number or the
 cryptogram). The bank keeps the card and token numbers encrypted together (AES-256-GCM, the
 token reference as associated data) and finds a token by a keyed hash of its number.
+
+## 14. Self-healing (v2)
+
+Nodes fail. The network keeps payments moving while one is down and puts everything right
+when it is back, with no person involved (`docs/v2/SELF-HEALING.md`). The switch and the
+acquirer keep this state in the simulator database (`apps/resilience`).
+
+**Links that notice.** The acquirer watches its link to the switch, the switch its link to
+the issuer. The first failure (no connection, timeout, bad signature) marks the link
+`down`. For `SIM_PROBE_SECONDS` after that the node does not try at all, so a payment is
+answered at once instead of after a 3 s timeout. The first message after that is the probe;
+if it gets through, the link is `up` again.
+
+**Stand-in (the switch).** While the issuer is down the switch answers a `0100` itself, as
+card networks do (Visa calls it Stand-In Processing). It approves (`00`, with its own DE 38)
+only when all of these hold, otherwise it answers as below:
+
+| Check | If not |
+| --- | --- |
+| No DE 48 (no 3-D Secure proof, no network-token cryptogram: only the bank can check those) | `91` |
+| DE 4 at most `SIM_STANDIN_LIMIT` | `91` |
+| Card number passes Luhn | `14` |
+| DE 14 not in the past | `54` |
+| Fewer than `SIM_STANDIN_PER_CARD` stand-in approvals for this card in 24 hours | `91` |
+
+The switch's hop says `"stand_in": true` and the acquirer adds `network.stand_in: true` to
+the operation. The switch keeps a **`0120` stand-in advice** for the bank: the `0100`'s
+fields plus its DE 38 and DE 39. When the bank gets it, it records the payment as if it had
+approved it: a hold on a debit card's account (even past the balance: the money is owed),
+or the amount on an issued card's spend. Once only, by DE 11 + DE 37. Answer `0130`.
+
+**Store and forward.** A `0220`, `0400` or `0200` that cannot reach the next node is
+accepted (`00`), held and delivered later; the holding node's hop says `"stored": true`
+and the operation gets `network.stored: true`. Held messages go out oldest first, one
+sender per link at a time. While anything is held for a link, a new follow-up queues behind
+it even if the link is up, so the bank always sees an authorisation (or its `0120`) before
+the capture that points at it. A node delivers what it holds whenever a message finds the
+link up, and on every echo test.
+
+Held messages are sealed with AES-256-GCM (a key derived from the signing secret, the
+link, DE 11 and DE 37 as associated data): a `0120` carries the card number. The row keeps
+only a keyed hash of the card, for the stand-in limit.
+
+**Echo test (`0800` / `0810`, DE 70 `301`).** The acquirer sends one to the switch, which
+tests the issuer the same way (always, even if marked down) and answers `00` if the issuer
+replied, `91` if not. The switch's `0810` adds DE 48 `SF` + messages it holds for the issuer
+(6 digits) + the age of the oldest in seconds (6 digits). The gateway's watchdog runs it
+every few seconds through `GET /sim/network/health` (signed), which reports each node as
+`up`, `down` or `unknown` (the issuer, when the switch is down), what the acquirer and the
+switch hold, and the stand-in approvals of the last hour.
+

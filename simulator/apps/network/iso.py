@@ -42,7 +42,15 @@ to the acquirer. As in ISO 8583, the last digit of the MTI says who started the 
   0622/0632 the outcome (issuer administrative advice), DE 48 "WN" (merchant won) or "LS"
             (merchant lost) + case ID.
 
-The security code (CVC) never leaves the acquirer, and no service stores the PAN.
+v2 self-healing (NETWORK-CONTRACT.md section 14, docs/v2/SELF-HEALING.md):
+  0120/0130 stand-in advice: the switch approved an authorisation for the issuer while the
+            issuer could not be reached; the advice is the original 0100's fields with the
+            switch's DE 38 and DE 39, delivered once the issuer is back;
+  0800/0810 network management, DE 70 "301" (echo test): is the next node there? The
+            switch's 0810 adds DE 48 "SF" + messages it holds for the issuer (6 digits) +
+            the age of the oldest in seconds (6 digits).
+
+The security code (CVC) never leaves the acquirer, and no service stores the PAN in clear.
 """
 import secrets
 import string
@@ -61,11 +69,16 @@ DISPUTE_OUTCOME = "0622"  # v2: issuer -> acquirer, who won after a challenge
 TOKEN_REQUEST = "0300"  # nosec B105 (a message type)
 TOKEN_RESPONSE = "0310"  # nosec B105 (a message type)
 TOKEN_CRYPTOGRAM_TAG = "TKC1"  # nosec B105 (a DE 48 tag, not a secret)
+# v2 self-healing: the switch's stand-in advice and the echo test.
+STAND_IN_ADVICE = "0120"
+NETWORK_MANAGEMENT = "0800"
+ECHO_TEST = "301"  # DE 70
 DISPUTE_MESSAGES = (CHARGEBACK, DISPUTE_ANSWER, DISPUTE_OUTCOME)
 FROM_ISSUER = (CHARGEBACK, DISPUTE_OUTCOME)  # the switch sends these to the acquirer
 RESPONSE_MTI = {AUTH_REQUEST: AUTH_RESPONSE, FINANCIAL_REQUEST: "0210", ADVICE: "0230",
                 REVERSAL: "0410", CHARGEBACK: "0432", DISPUTE_ANSWER: "0630",
-                DISPUTE_OUTCOME: "0632", TOKEN_REQUEST: TOKEN_RESPONSE}
+                DISPUTE_OUTCOME: "0632", TOKEN_REQUEST: TOKEN_RESPONSE,
+                STAND_IN_ADVICE: "0130", NETWORK_MANAGEMENT: "0810"}
 # DE 25 for a chargeback: the reason the cardholder gave, as Visa-style codes 10.4, 13.1, 13.3.
 REASON_CODES = {"fraudulent": "1040", "product_not_received": "1301",
                 "product_unacceptable": "1303"}
@@ -177,6 +190,21 @@ def token_request(*, request: str, pan: str | None = None, expiry_month: int | N
     return {"mti": TOKEN_REQUEST, "fields": fields}
 
 
+def echo_test(now: datetime | None = None) -> dict:
+    """A 0800 echo test (v2 self-healing): answered by the next node, if it is there."""
+    now = (now or datetime.now(UTC)).astimezone(UTC)
+    return {"mti": NETWORK_MANAGEMENT, "fields": {
+        "7": now.strftime("%m%d%H%M%S"), "11": _random(_DIGITS, 6), "32": ACQUIRER_ID,
+        "70": ECHO_TEST}}
+
+
+def stand_in_advice(request: dict, auth_code: str) -> dict:
+    """The 0120 the switch keeps for the issuer after approving `request` in its place."""
+    fields = dict(request.get("fields", {}))
+    fields["38"], fields["39"] = auth_code, APPROVED
+    return {"mti": STAND_IN_ADVICE, "fields": fields}
+
+
 def original_data(network: dict) -> str:
     """DE 90 for a follow-up: the authorisation's MTI, STAN and RRN (22 characters)."""
     return f"{AUTH_REQUEST}{network['stan']}{network['rrn']}"
@@ -233,7 +261,8 @@ def response_to(request: dict, code: str, auth_code: str | None = None) -> dict:
     Only an approved authorisation gets an authorisation code (DE 38).
     """
     fields = request.get("fields", {})
-    out = {k: fields[k] for k in ("3", "4", "7", "11", "32", "37", "41", "42", "49", "90")
+    out = {k: fields[k] for k in ("3", "4", "7", "11", "32", "37", "41", "42", "49", "70",
+                                  "90")
            if k in fields}
     if request.get("mti") in DISPUTE_MESSAGES and "48" in fields:
         out["48"] = fields["48"]  # the case, so the sender can match the answer

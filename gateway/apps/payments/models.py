@@ -92,6 +92,13 @@ class Payment(models.Model):
     # v2 network tokens: paid with a saved card, by its device-bound token ending in these
     # digits (docs/v2/NETWORK-TOKENS.md). Blank for a card typed in.
     network_token_last4 = models.CharField(max_length=4, blank=True, default="")
+    # v2 routing (docs/v2/ROUTING.md): the acquirer that took the authorisation, chosen once
+    # just before it was sent; capture, cancel, refund and recovery all go to the same one.
+    # `acquirer_method` is the Stripe sandbox's public test payment method that stood in for
+    # the test card (pm_card_visa, ...), never card data. `route_reason` says why.
+    acquirer = models.CharField(max_length=16, default="securepay")
+    acquirer_method = models.CharField(max_length=64, blank=True, default="")
+    route_reason = models.CharField(max_length=32, blank=True, default="")
     submitted_at = models.DateTimeField(null=True, blank=True)
 
     screening_decision = models.CharField(

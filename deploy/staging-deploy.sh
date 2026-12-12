@@ -50,6 +50,11 @@ main() {
     echo "refusing: DOMAIN in $repo/deploy/.env is empty or production's ($domain)"; exit 1
   fi
   P=(docker compose -p securepay-staging -f deploy/compose.prod.yaml -f deploy/compose.staging.yaml)
+  # v2 routing (docs/v2/ROUTING.md): the Stripe sandbox key is pasted by hand; until then an
+  # empty file keeps Compose happy and routing off.
+  if [ ! -e deploy/secrets/stripe_secret_key ]; then
+    (umask 022; : > deploy/secrets/stripe_secret_key)
+  fi
 
   case "$mode" in
     stop)

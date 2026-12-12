@@ -3,8 +3,8 @@
 // state from the last one, what the nodes are holding for each other, and every outage as an
 // incident that opens, recovers and resolves by itself. Nothing here is a button: the
 // network heals without anyone pressing anything.
-import { Alert, Box, Paper, Stack, Typography } from "@mui/material";
-import { useQuery } from "@tanstack/react-query";
+import { Alert, Box, Paper, Stack, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api/client";
 import { DataTable } from "../components/InsightCharts";
 import { Badge, ErrorAlert, PageHeader, ScrollBox, Section, Tile } from "../components/ui";
@@ -26,6 +26,51 @@ export interface NetworkOverview {
   nodes: Record<NodeName, { status: NodeState; held?: number | null; oldest_held_seconds?: number | null }>;
   stand_in_approvals_last_hour: number;
   incidents: NetworkIncident[];
+}
+
+// v2 routing (docs/v2/ROUTING.md): a second acquirer, the Stripe sandbox.
+export type RoutingMode = "securepay" | "failover" | "stripe";
+export interface RoutingOverview {
+  mode: RoutingMode; updated_at: string | null; stripe_configured: boolean;
+  network_down: "acquirer" | "switch" | null; routed_to_stripe_last_24h: number;
+  by_reason: Record<string, number>;
+}
+const MODES: { key: RoutingMode; label: string; help: string }[] = [
+  { key: "securepay", label: "SecurePay only", help: "Every payment goes through the SecurePay Network." },
+  { key: "failover", label: "Fail over to Stripe", help: "The SecurePay Network; if its acquirer or switch is down, cards the Stripe sandbox can take go there instead. A down bank alone stays with us: the switch stands in for it." },
+  { key: "stripe", label: "Stripe first", help: "Every card the Stripe sandbox can take goes there (for demos). 3-D Secure, SecurePay Bank and saved cards always stay with us." },
+];
+
+export function Routing() {
+  const client = useQueryClient();
+  const q = useQuery({ queryKey: ["routing"], queryFn: () => api<RoutingOverview>("/routing"), refetchInterval: 10_000 });
+  const change = useMutation({
+    mutationFn: (mode: RoutingMode) => api<RoutingOverview>("/routing", { method: "PUT", body: JSON.stringify({ mode }) }),
+    onSuccess: (d) => client.setQueryData(["routing"], d),
+  });
+  const d = q.data;
+  return (
+    <Section title="Routing">
+      {q.error && <ErrorAlert error={q.error} />}
+      {change.error && <ErrorAlert error={change.error} />}
+      {d && (
+        <Stack gap={1.5}>
+          {!d.stripe_configured && (
+            <Alert severity="info">The Stripe sandbox has no test key on this server, so every payment stays on the SecurePay Network whatever is chosen here.</Alert>
+          )}
+          {d.stripe_configured && d.network_down && d.mode === "failover" && (
+            <Alert severity="warning">The SecurePay {d.network_down === "acquirer" ? "Acquirer" : "Switch"} is down: new payments go to the Stripe sandbox.</Alert>
+          )}
+          <ToggleButtonGroup exclusive size="small" value={d.mode} aria-label="Routing policy"
+            onChange={(_, mode: RoutingMode | null) => { if (mode && mode !== d.mode) change.mutate(mode); }}>
+            {MODES.map((m) => <ToggleButton key={m.key} value={m.key} disabled={change.isPending}>{m.label}</ToggleButton>)}
+          </ToggleButtonGroup>
+          <Typography variant="body2" color="text.secondary">{MODES.find((m) => m.key === d.mode)?.help}</Typography>
+          <Typography variant="body2">Sent to the Stripe sandbox in the last 24 hours: <b>{d.routed_to_stripe_last_24h}</b></Typography>
+        </Stack>
+      )}
+    </Section>
+  );
 }
 
 const NODES: { key: NodeName; name: string; role: string }[] = [
@@ -102,6 +147,7 @@ export function NetworkPage() {
             <Tile label="Approved by the switch for the bank (last hour)" value={d.stand_in_approvals_last_hour} />
             <Tile label="Outages healed" value={d.incidents.filter((i) => i.status === "resolved").length} />
           </Box>
+          <Routing />
           <Section title="Incidents">
             {d.incidents.length === 0
               ? <Typography color="text.secondary">No outages yet. Run <code>python chaos/run.py</code> on the server to take a node down on purpose.</Typography>

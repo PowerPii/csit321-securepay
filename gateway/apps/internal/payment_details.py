@@ -277,6 +277,8 @@ def payment_detail(staff: StaffAccount, payment: Payment) -> dict:
         "verification": payment_row(payment)["risk"]["verification"]
         if payment.screening_decision else None,
         "three_d_secure": three_d_secure(payment),
+        # v2 routing (docs/v2/ROUTING.md): which acquirer took it, and why.
+        "acquirer": {"name": payment.acquirer, "reason": payment.route_reason or None},
         "operations": [operation_to_dict(op) for op in ops],
         "refunds": refund_rows,
         # v2 chargebacks (docs/v2/CHARGEBACKS.md)

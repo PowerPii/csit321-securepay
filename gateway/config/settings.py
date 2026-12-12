@@ -66,6 +66,7 @@ INSTALLED_APPS = [
     "apps.disputes",
     "apps.tokens",
     "apps.resilience",
+    "apps.routing",
 ]
 
 MIDDLEWARE = [
@@ -249,6 +250,11 @@ GATEWAY_RULES = {
     # v2 self-healing (docs/v2/SELF-HEALING.md): how often the worker runs the echo test
     # through the card network, which also lets the nodes deliver what they hold.
     "NETWORK_HEALTH_SECONDS": 10,
+    # v2 routing (docs/v2/ROUTING.md): how long checkout waits for the Stripe sandbox, and
+    # how old the watchdog's last echo test may be for failover to trust it (3 checks).
+    "STRIPE_TIMEOUT_SECONDS": 10,
+    "STRIPE_CONNECT_TIMEOUT_SECONDS": 3,
+    "ROUTING_HEALTH_MAX_AGE_SECONDS": 30,
     "IDEMPOTENCY_TTL_HOURS": 24,
     # A key left "in progress" by a crashed request is taken over after this long.
     "IDEMPOTENCY_STALE_SECONDS": 60,
@@ -357,6 +363,14 @@ SIMULATOR_API_KEY = secret("simulator_api_key", "simk_" + "devonly" * 5 + "devon
 SIMULATOR_SIGNING_SECRET = secret(
     "simulator_signing_secret", "simsig_dev-only-signing-secret" if DEBUG else None
 )
+# v2 routing (docs/v2/ROUTING.md): a second acquirer, the Stripe sandbox. Only a test-mode
+# secret key (sk_test_...) is ever used; anything else counts as not configured, so no real
+# money can move. Empty: every payment stays on the SecurePay network.
+STRIPE_SECRET_KEY = secret("stripe_secret_key", "")
+STRIPE_API_URL = env("STRIPE_API_URL", "https://api.stripe.com")
+# securepay | failover | stripe: the first policy, until an administrator changes it.
+ROUTING_DEFAULT_MODE = env("ROUTING_DEFAULT_MODE", "failover")
+
 # CA bundle for the simulator's TLS certificate (Caddy's local CA in the Compose stack);
 # empty means the system trust store.
 SIMULATOR_CA_BUNDLE = env("SIMULATOR_CA_BUNDLE", "")

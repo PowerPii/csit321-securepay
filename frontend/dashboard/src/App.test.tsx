@@ -188,6 +188,21 @@ describe("dashboard", () => {
     expect(screen.queryByRole("list", { name: "Cancel network path" })).toBeNull();
   });
 
+  it("says when a payment went to the Stripe sandbox (v2 routing)", async () => {
+    mockFetch({
+      "GET /me": () => json(operator),
+      "GET /payments/pay_1": () => json(detail({ acquirer: { name: "stripe", reason: "failover_switch_down" },
+        operations: [{ id: "op_1", type: "authorise", status: "succeeded", amount: 8990,
+          simulator_reference: "pi_3QxYz", reconciliation_checks: 0, last_checked_at: null, next_check_at: null,
+          escalated_at: null, created_at: "2026-11-02T06:52:00Z", completed_at: "2026-11-02T06:52:01Z", network: null }] })),
+    });
+    at("/payments/pay_1");
+    expect(await screen.findByText("Acquirer")).toBeTruthy();
+    expect(screen.getByText(/the SecurePay Switch was down, so the gateway failed over/)).toBeTruthy();
+    expect(screen.getByText(/Stripe PaymentIntent pi_3QxYz/)).toBeTruthy();
+    expect(screen.queryByText("Card network")).toBeNull();
+  });
+
   it("lets an operator capture from the payment detail (D4)", async () => {
     const calls = mockFetch({
       "GET /me": () => json(operator),

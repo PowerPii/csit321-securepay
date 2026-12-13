@@ -23,6 +23,7 @@ from apps.internal.views import (
     routing,
     rules,
     security,
+    stream,
     webhooks,
 )
 from apps.reconciliation.views import SimulatorNotificationView
@@ -80,6 +81,9 @@ urlpatterns = [
     path("ledger/entries", ledger.EntryListView.as_view(), name="ledger-entries"),
     path("payouts", ledger.PayoutListView.as_view(), name="payouts"),
     path("bank-account", ledger.BankAccountView.as_view(), name="bank-account"),
+    path("settlements", ledger.SettlementFileListView.as_view(), name="settlements"),
+    path("settlements/<str:file_id>/csv", ledger.SettlementFileCsvView.as_view(),
+         name="settlement-csv"),
     path("disputes", disputes.DisputeListView.as_view(), name="disputes"),
     path("disputes/<str:dispute_id>", disputes.DisputeDetailView.as_view(), name="dispute"),
     path("disputes/<str:dispute_id>/accept", disputes.DisputeAcceptView.as_view(),
@@ -114,6 +118,10 @@ urlpatterns = [
          name="fraud-report-export"),
     path("insights/fraud", insights.FraudInsightsView.as_view(), name="fraud-insights"),
     path("fraud/search", blocklist.HistorySearchView.as_view(), name="fraud-search"),
+    # v2 streaming risk (docs/v2/STREAMING-RISK.md)
+    path("fraud/stream", stream.StreamView.as_view(), name="fraud-stream"),
+    path("fraud/stream/signals/<str:signal_id>/clear", stream.StreamSignalClearView.as_view(),
+         name="fraud-stream-clear"),
     path("blocklist", blocklist.BlocklistView.as_view(), name="blocklist"),
     path("blocklist/<int:entry_id>/remove", blocklist.BlocklistRemoveView.as_view(),
          name="blocklist-remove"),

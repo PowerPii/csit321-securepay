@@ -246,6 +246,15 @@ MERCHANT_AREA = {
     "bin_distinct_ips_1h": "Unusual activity on cards like this one",
 }
 CARD_AREA = "Unusual activity on this card"
+# v2 streaming risk (apps.risk.stream): reasons from an open signal.
+STREAM_TEXT = {
+    "stream_ip": ("This network had a burst of failed payments just now",
+                  "Unusual activity from this network right now"),
+    "stream_bin": ("Cards like this one had a burst of failed payments just now",
+                   "Unusual activity on cards like this one right now"),
+    "stream_merchant": ("This shop's payments are failing unusually often just now",
+                        "Unusual activity at this shop right now"),
+}
 
 
 def feature_sentence(name: str, value: float) -> str:
@@ -269,6 +278,10 @@ def _rule_factor(code: str, rules: dict, features: dict[str, float],
         return {"source": "list", "code": code, "direction": "raises",
                 "text": f"{LIST_TEXT.get(kind, kind)} is {listed}",
                 "area": f"{LIST_TEXT.get(kind, kind)} was flagged before"}
+    if code.startswith("stream_"):  # v2 streaming risk: an open live signal
+        text, area = STREAM_TEXT.get(code, ("A live risk signal is open", "Unusual activity right now"))
+        return {"source": "stream", "code": code, "direction": "raises", "text": text,
+                "area": area}
     if code == "amount_over_limit":
         limit = f" ({money(max_amount)} limit)" if max_amount else ""
         return {"source": "limit", "code": code, "direction": "raises",

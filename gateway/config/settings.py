@@ -256,6 +256,15 @@ GATEWAY_RULES = {
     # networks give 20 to 30 days; 7 keeps it inside a demo week, like RESERVE_HOLD_DAYS.
     "DISPUTE_RESPONSE_DAYS": 7,
     "DISPUTE_SYNC_SECONDS": 10,  # how often the worker reads the acquirer's dispute feed
+    # v2 settlement files (docs/v2/SETTLEMENT-FILES.md), my defaults: a Singapore day's files
+    # are written this long after midnight (so an entry still committing is not missed), and
+    # the worker fills in any missing file from the last this-many days.
+    "SETTLEMENT_FILE_DELAY_MINUTES": 15,
+    "SETTLEMENT_FILE_CATCHUP_DAYS": 7,
+    # v2 streaming risk (docs/v2/STREAMING-RISK.md): the processor reads an event only once
+    # it is this old, so a transaction that took an earlier id but committed a moment later
+    # is not skipped. Rule thresholds can be overridden by code in "STREAM_THRESHOLDS".
+    "STREAM_LAG_SECONDS": 2,
     # v2 self-healing (docs/v2/SELF-HEALING.md): how often the worker runs the echo test
     # through the card network, which also lets the nodes deliver what they hold.
     "NETWORK_HEALTH_SECONDS": 10,

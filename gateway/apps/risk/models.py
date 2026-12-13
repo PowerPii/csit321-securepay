@@ -281,3 +281,95 @@ class RiskModel(models.Model):
 
     def __str__(self) -> str:
         return f"{self.version} ({self.role})"
+
+
+# --- v2 streaming risk (docs/v2/STREAMING-RISK.md) ------------------------------------------
+
+class StreamCursor(models.Model):
+    """How far the stream processor has read the event log (the outbox, by id).
+
+    The row is locked while a batch is applied, and moved in the same transaction as the
+    counters it fed, so each event is counted exactly once even with two workers."""
+
+    name = models.CharField(max_length=32, unique=True)
+    last_event_id = models.BigIntegerField(default=0)
+    processed = models.BigIntegerField(default=0)  # events read since the cursor was made
+    updated_at = models.DateTimeField(null=True, blank=True)
+
+    def __str__(self):
+        return f"{self.name} @ {self.last_event_id}"
+
+
+class StreamCounter(models.Model):
+    """One minute's count of one metric for one key: the window state, kept in Postgres.
+
+    A sliding window is the sum of its minutes. Keys are what screening already keys by,
+    never a raw value: an IP hash, a card range (BIN) or a merchant's public id."""
+
+    kind = models.CharField(max_length=16)  # ip, bin, merchant
+    key = models.CharField(max_length=64)
+    metric = models.CharField(max_length=16)  # failed, approved, refunds, disputes
+    livemode = models.BooleanField(default=False)
+    bucket = models.DateTimeField()  # the start of the minute (UTC)
+    value = models.BigIntegerField(default=0)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["kind", "key", "metric", "livemode", "bucket"],
+                                    name="stream_counter_one_per_minute"),
+        ]
+        indexes = [models.Index(fields=["bucket"], name="stream_counter_bucket_idx")]
+
+
+class StreamSignal(models.Model):
+    """A pattern the stream processor saw, such as a burst of failed cards from one network.
+
+    While open, a `verify` signal makes screening ask for a verification code on matching
+    attempts (it acts like a review-list entry that expires by itself); an `alert` signal
+    only tells analysts. A signal that fires again while open is extended, not duplicated."""
+
+    class Status(models.TextChoices):
+        OPEN = "open"
+        CLEARED = "cleared"  # an analyst closed it early
+        EXPIRED = "expired"
+
+    class Action(models.TextChoices):
+        VERIFY = "verify"
+        ALERT = "alert"
+
+    public_id = models.CharField(max_length=32, unique=True, editable=False)  # sig_...
+    rule = models.CharField(max_length=40)
+    kind = models.CharField(max_length=16)
+    key = models.CharField(max_length=64)
+    display = models.CharField(max_length=100)  # what analysts see instead of the key
+    merchant = models.ForeignKey("merchants.Merchant", on_delete=models.PROTECT, null=True,
+                                 blank=True, related_name="+")
+    livemode = models.BooleanField(default=False)
+    action = models.CharField(max_length=8, choices=Action.choices)
+    status = models.CharField(max_length=8, choices=Status.choices, default=Status.OPEN)
+    value = models.FloatField()  # what was seen when it last fired
+    threshold = models.FloatField()
+    detail = models.CharField(max_length=200)
+    times_fired = models.PositiveIntegerField(default=1)
+    opened_at = models.DateTimeField()
+    last_fired_at = models.DateTimeField()
+    expires_at = models.DateTimeField()
+    cleared_at = models.DateTimeField(null=True, blank=True)
+    cleared_by = models.CharField(max_length=32, blank=True)
+
+    class Meta:
+        ordering = ["-last_fired_at", "-id"]
+        constraints = [
+            models.UniqueConstraint(fields=["rule", "kind", "key", "livemode"],
+                                    condition=Q(status="open"),
+                                    name="stream_signal_one_open_per_key"),
+        ]
+        indexes = [models.Index(fields=["kind", "key", "status"], name="stream_signal_key_idx")]
+
+    def save(self, *args, **kwargs):
+        if not self.public_id:
+            self.public_id = new_id("sig")
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.public_id} {self.rule} {self.status}"

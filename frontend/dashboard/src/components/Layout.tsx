@@ -30,6 +30,7 @@ const NAV: { to: string; label: string; page: keyof typeof CAN; group: "Payments
   { to: "/webhooks", label: "Webhooks", page: "webhooks", group: "Payments" },
   { to: "/reviews", label: "Fraud review", page: "reviews", group: "Fraud" },
   { to: "/alerts", label: "Fraud alerts", page: "alerts", group: "Fraud" },
+  { to: "/live-risk", label: "Live risk", page: "stream", group: "Fraud" },
   { to: "/insights", label: "Fraud insights", page: "insights", group: "Fraud" },
   { to: "/reports", label: "Fraud reports", page: "reports", group: "Fraud" },
   { to: "/red-team", label: "Red team", page: "redteam", group: "Fraud" },

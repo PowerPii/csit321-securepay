@@ -55,6 +55,7 @@ class Attempt:
     ip_hash: str = ""
     device_hash: str = ""
     card_bin: str = ""  # fs-0.3: first 6 digits of the card (issuer range)
+    livemode: bool = False  # v2 streaming risk: test traffic never flags live payments
 
 
 @dataclass
@@ -89,9 +90,10 @@ class FeatureBuilder(Protocol):
 
 @dataclass(frozen=True)
 class ListHit:
-    kind: str  # card, email, ip
+    kind: str  # card, email, ip; for stream signals also bin and merchant
     action: str  # block or verify
     label: str
+    source: str = "list"  # "stream": an open signal from apps.risk.stream (v2)
 
 
 class RiskLists(Protocol):
@@ -102,6 +104,7 @@ class DbRiskLists:
     def lookup(self, attempt: Attempt) -> list[ListHit]:
         from django.db.models import Q
 
+        from apps.risk import stream
         from apps.risk.models import RiskListEntry
 
         keys = [("card", attempt.card_fingerprint), ("email", attempt.email_hash),
@@ -110,11 +113,18 @@ class DbRiskLists:
         for kind, value in keys:
             if value:
                 query |= Q(kind=kind, value_hash=value)
-        if not query:
-            return []
-        return [ListHit(kind, action, label) for kind, action, label in
+        hits = [ListHit(kind, action, label) for kind, action, label in
                 RiskListEntry.objects.filter(query, active=True)
-                .values_list("kind", "action", "label")]
+                .values_list("kind", "action", "label")] if query else []
+        # v2 streaming risk: an open `verify` signal on this network, card range or shop
+        # works like a review-list entry until it expires (docs/v2/STREAMING-RISK.md).
+        hits += [ListHit(s.kind, "verify", s.detail, source="stream")
+                 for s in stream.active_watches(ip_hash=attempt.ip_hash,
+                                                card_bin=attempt.card_bin,
+                                                merchant_id=attempt.merchant_id,
+                                                livemode=attempt.livemode,
+                                                now=attempt.occurred_at)]
+        return hits
 
 
 @dataclass(frozen=True)
@@ -157,6 +167,9 @@ class Rules:
         self._load()
         blocks, verifies = [], []
         for hit in hits:
+            if hit.source == "stream":
+                verifies.append(f"stream_{hit.kind}")
+                continue
             (blocks if hit.action == "block" else verifies).append(
                 f"{'blocklisted' if hit.action == 'block' else 'review_list'}_{hit.kind}")
         if attempt.amount_cents > settings.GATEWAY_RULES["MAX_AMOUNT_CENTS"]:

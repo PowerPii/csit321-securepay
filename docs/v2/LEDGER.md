@@ -97,8 +97,9 @@ audit log. Two payouts at once cannot together take more than the balance.
 
 The bank transfer goes to Kopi Bank (v2 bank sandbox, [BANK.md](BANK.md)): a payout is `pending` until the bank credits the merchant's business account, then `paid`. Paying out of
 `network_clearing` keeps one simple identity, checked on the administrator's Balance page:
-**clearing = fee revenue + every merchant's available + reserve**. A separate bank account,
-filled by the acquirer's settlement files, comes with the "settlement files" Could.
+**clearing = fee revenue + every merchant's available + reserve**. Each merchant gets a daily
+CSV of these movements ([SETTLEMENT-FILES.md](SETTLEMENT-FILES.md)); a separate gateway bank
+account, matched against the acquirer's own settlement file, is still to do.
 
 ## Staff API and dashboard (part 2)
 

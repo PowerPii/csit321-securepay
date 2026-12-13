@@ -170,3 +170,52 @@ class BankAccountView(StaffAPIView):
         except bank.BankUnavailable:
             raise unavailable() from None
         return Response(data)
+
+
+def _settlement_files(view, request):
+    from apps.ledger.models import SettlementFile
+
+    rows = (SettlementFile.objects.select_related("merchant")
+            .filter(livemode=_mode(request)))
+    if view.staff.is_operator:
+        rows = rows.filter(merchant_id=view.staff.merchant_id)
+    return rows
+
+
+class SettlementFileListView(StaffAPIView):
+    """v2 settlement files: the merchant's daily CSVs (operator: own; administrator: all,
+    `merchant=` to filter). GET settlements?mode=&merchant=&page=&page_size="""
+
+    roles = OPERATOR_OR_ADMIN
+
+    def get(self, request):
+        from apps.ledger import settlement
+
+        params = request.query_params
+        rows = _settlement_files(self, request)
+        if not self.staff.is_operator and params.get("merchant"):
+            rows = rows.filter(merchant__public_id=params["merchant"][:32])
+        page = bounded_int(params.get("page"), "page", 1, 1, 100_000)
+        size = bounded_int(params.get("page_size"), "page_size", 25, 1, 100)
+        count = rows.count()
+        data = []
+        for f in rows.order_by("-business_date", "merchant__name")[(page - 1) * size:
+                                                                    page * size]:
+            d = settlement.to_dict(f, base="/internal/settlements")
+            d["merchant_name"] = f.merchant.name
+            data.append(d)
+        return Response({"object": "list", "count": count, "page": page, "page_size": size,
+                         "data": data})
+
+
+class SettlementFileCsvView(StaffAPIView):
+    roles = OPERATOR_OR_ADMIN
+
+    def get(self, request, file_id: str):
+        from apps.common.errors import not_found
+        from apps.ledger import settlement
+
+        f = _settlement_files(self, request).filter(public_id=file_id[:32]).first()
+        if f is None:
+            raise not_found()
+        return settlement.csv_response(f)

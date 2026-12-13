@@ -194,3 +194,35 @@ class Payout(models.Model):
 
     def __str__(self):
         return f"{self.public_id} {self.amount} {self.status}"
+
+
+class SettlementFile(AppendOnlyModel):
+    """v2 settlement files (docs/v2/SETTLEMENT-FILES.md): one merchant's day of money
+    movements as a CSV, built from the ledger after the Singapore day has ended.
+
+    A file is written once and never changed: an entry posted after the file was built goes
+    in the next day's file (the day is chosen by `posted_at`), so a merchant who has already
+    imported a file never sees it change. `sha256` lets them check the download.
+    """
+
+    public_id = models.CharField(max_length=32, unique=True, editable=False)  # stl_...
+    merchant = models.ForeignKey(Merchant, on_delete=models.PROTECT,
+                                 related_name="settlement_files")
+    livemode = models.BooleanField(default=False, editable=False)
+    business_date = models.DateField()  # the day in Asia/Singapore
+    currency = models.CharField(max_length=3, default="SGD")
+    row_count = models.PositiveIntegerField()
+    summary = models.JSONField()
+    content = models.TextField()
+    sha256 = models.CharField(max_length=64)
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
+
+    class Meta:
+        ordering = ["-business_date", "-id"]
+        constraints = [
+            models.UniqueConstraint(fields=["merchant", "livemode", "business_date"],
+                                    name="settlement_file_one_per_merchant_day"),
+        ]
+
+    def __str__(self):
+        return f"{self.public_id} {self.merchant_id} {self.business_date}"

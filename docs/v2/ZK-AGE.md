@@ -116,3 +116,7 @@ phase-2 contributors.
   on Baby Jubjub, checked inside the circuit), so nobody but the bank could.
 - Only Kopi Bank accounts can prove their age. Other test cards cannot buy the M18
   game.
+
+## See also
+
+- [CONFIDENTIAL-COMPUTING.md](CONFIDENTIAL-COMPUTING.md): the next privacy step, a design note on running the card vault and fraud scoring inside hardware enclaves so data is protected while in use.

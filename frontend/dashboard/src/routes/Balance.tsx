@@ -12,7 +12,7 @@ import { useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   api, post, query, type Balance, type GatewayBalance, type LedgerEntry, type LedgerEntryList, type LedgerRules,
-  type BankAccount, type MerchantBalance, type Page, type Payout,
+  type BankAccount, type MerchantBalance, type Page, type Payout, type SettlementFile,
 } from "../api/client";
 import { useStaff } from "../auth";
 import { useMode } from "../mode";
@@ -25,6 +25,8 @@ export const KIND_LABEL: Record<string, string> = {
   refund: "Refund",
   reserve_release: "Reserve released",
   payout: "Payout",
+  dispute: "Chargeback",
+  dispute_won: "Chargeback won",
 };
 
 export const ACCOUNT_LABEL: Record<string, string> = {
@@ -257,6 +259,62 @@ function PayoutsSection() {
   );
 }
 
+// v2 settlement files (docs/v2/SETTLEMENT-FILES.md): one CSV per Singapore day, written by
+// the worker after the day ends, that ties every movement to the ledger. Operators see their
+// own; administrators see every merchant's, with its name.
+function SettlementFilesSection({ admin }: { admin: boolean }) {
+  const [page, setPage] = useState(1);
+  const { mode } = useMode();
+  const list = useQuery({
+    queryKey: ["settlements", mode, page],
+    queryFn: () => api<Page<SettlementFile>>(`/settlements${query({ mode, page })}`),
+    placeholderData: keepPreviousData,
+  });
+  const cols = admin ? 8 : 7;
+  return (
+    <Section title="Settlement files">
+      <Typography variant="body2" color="text.secondary" mb={1}>
+        A CSV for each day your balance moved, written after midnight (Singapore time). Every row is one ledger entry,
+        and gross + fees + reserve + payouts = net.
+      </Typography>
+      <ErrorAlert error={list.error} />
+      <ScrollBox label="Settlement files table">
+        <Table size="small" aria-label="Settlement files">
+          <TableHead><TableRow>
+            <TableCell>Day</TableCell>{admin && <TableCell>Merchant</TableCell>}<TableCell align="right">Entries</TableCell>
+            <TableCell align="right">Gross</TableCell><TableCell align="right">Fees</TableCell><TableCell align="right">Net</TableCell>
+            <TableCell align="right">Closing available</TableCell><TableCell>File</TableCell>
+          </TableRow></TableHead>
+          <TableBody>
+            {list.data?.data.map((f) => (
+              <TableRow key={f.id}>
+                <TableCell sx={{ whiteSpace: "nowrap" }}>{f.date}</TableCell>
+                {admin && <TableCell>{f.merchant_name}</TableCell>}
+                <TableCell align="right">{f.rows}</TableCell>
+                <TableCell align="right">{money(f.summary.gross)}</TableCell>
+                <TableCell align="right">{money(f.summary.fees)}</TableCell>
+                <TableCell align="right">{money(f.summary.net)}</TableCell>
+                <TableCell align="right">{money(f.summary.closing_available)}</TableCell>
+                <TableCell>
+                  <Button size="small" component="a" href={`${f.csv_url}${query({ mode })}`} download={f.filename}
+                    aria-label={`Download the CSV for ${f.date}${admin && f.merchant_name ? `, ${f.merchant_name}` : ""}`}>
+                    CSV
+                  </Button>
+                  {!f.summary.balanced && <Chip size="small" color="error" label="Does not tie" />}
+                </TableCell>
+              </TableRow>
+            ))}
+            {list.data && list.data.data.length === 0 && (
+              <TableRow><TableCell colSpan={cols}><Typography color="text.secondary" textAlign="center" py={1}>No settlement files yet. The first is written after the first day with money movement ends.</Typography></TableCell></TableRow>
+            )}
+          </TableBody>
+        </Table>
+      </ScrollBox>
+      <Pagination page={page} data={list.data} onChange={setPage} />
+    </Section>
+  );
+}
+
 // v2 bank sandbox (docs/v2/BANK.md): the business account at Kopi Bank, read from the
 // bank itself, so the operator sees each payout arrive on the other side. The panel wears the
 // bank's colours (dark roast and ice blue), so it reads as the bank's statement, not ours.
@@ -352,6 +410,7 @@ function MerchantView({ b }: { b: MerchantBalance }) {
       </Box>
       <Box mb={2}><EntriesSection admin={false} /></Box>
       <Box mb={2}><PayoutsSection /></Box>
+      <Box mb={2}><SettlementFilesSection admin={false} /></Box>
       <BankAccountSection />
     </>
   );
@@ -397,7 +456,8 @@ function GatewayView({ b }: { b: GatewayBalance }) {
           </ScrollBox>
         </Section>
       </Box>
-      <EntriesSection admin />
+      <Box mb={2}><EntriesSection admin /></Box>
+      <SettlementFilesSection admin />
     </>
   );
 }

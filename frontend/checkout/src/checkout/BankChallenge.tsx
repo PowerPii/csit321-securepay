@@ -21,7 +21,14 @@ export function BankChallenge({ session, challenge, code, setCode, error, busy, 
   return (
     <form className="form bank-challenge" onSubmit={onSubmit} noValidate aria-labelledby="bank-title">
       <div className="bank-head">
-        <span className="bank-name">{challenge.bank}</span>
+        <span className="bank-name">
+          {/* The bank's own mark: a kopitiam cup seen from above (frontend/bank Brand.tsx). */}
+          <svg className="bank-cup" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+            <circle cx="10" cy="10" r="8" fill="#BFDDEC" />
+            <circle cx="10" cy="10" r="5.6" fill="#5A3A26" />
+          </svg>
+          {challenge.bank}
+        </span>
         <span className="bank-badge">3-D Secure</span>
       </div>
       <h1 id="bank-title">Confirm this payment</h1>
@@ -44,6 +51,13 @@ export function BankChallenge({ session, challenge, code, setCode, error, busy, 
           <p className="tiny muted">Simulated text message (there is no real phone in the sandbox)</p>
           <p>{challenge.bank}: your code to approve {money(session.amount, session.currency)} at {session.merchant.name} is <strong>{challenge.simulated_text_code}</strong>. Never share it.</p>
         </div>
+      )}
+      {challenge.delivery === "bank_app" && (
+        <ol className="bank-steps" aria-label="How to get the code">
+          <li>Open {challenge.bank}{challenge.bank_app_url ? " with the button below" : ""}.</li>
+          <li>Copy the code at the top of the page, or in Messages.</li>
+          <li>Come back to this tab and type it here.</li>
+        </ol>
       )}
       {challenge.delivery === "bank_app" && challenge.bank_app_url && (
         <a className="btn bank-app-link" href={challenge.bank_app_url} target="_blank" rel="noopener noreferrer">

@@ -29,6 +29,25 @@ ampersand) and the bank. The look is "Kopi Peng" (iced coffee):
 | Favicon | The cup on a roast tile (`frontend/bank/public/favicon.svg`) |
 | Drawings | A glass of kopi peng on the welcome page, two ice cubes on the card (`frontend/bank/src/Brand.tsx`) |
 
+### Screens (redesign, 13 Dec 2026)
+
+Signed in, the bank site has four sections, a rail on the left (a tab bar along the bottom on
+phones; the `#hash` keeps the place on reload):
+
+| Section | What it shows |
+| --- | --- |
+| Overview | A checkout waiting for a code (the code as six tiles, with Copy), a note when a shop has answered a dispute, the balance panel (available to spend, then a bar of what is free and what card payments hold, balance and on hold, add sandbox money), the debit card, and the latest five lines |
+| Activity | The statement grouped by day, with All / On hold / Money in / Money out. Each line opens into a receipt: the steps (asked, held, posted or released), type, amount, balance after, how it was approved and the reference. Disputes start from a posted card payment's receipt |
+| Messages | The bank's texts as a phone thread; a waiting code stands out with Copy |
+| Disputes | Each case with a four-step tracker (you disputed it, the shop answers, you decide, closed) and the decision buttons once the shop has answered |
+
+The card face carries a cup seen from above off its top corner, the chip and the Visa mark.
+After the password, the number, expiry and security code each get a Copy button and hide
+again after 60 seconds. The checkout's 3-D Secure screen is drawn as the bank's own (dark
+roast band, ice-blue badge, three steps to get the code from the app), and the dashboard's
+**Your bank account** panel wears the bank's colours, so each reads as Kopi Bank, not
+SecurePay.
+
 Only names changed in the code: payout and transaction references keep their `SPB` prefix,
 so references already shown in demos and documents stay valid.
 

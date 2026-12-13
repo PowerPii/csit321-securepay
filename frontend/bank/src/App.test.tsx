@@ -55,6 +55,7 @@ function reply(status: number, body?: object) {
 let fetchMock: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
+  window.history.replaceState(null, "", "/");
   fetchMock = vi.fn();
   vi.stubGlobal("fetch", fetchMock);
 });
@@ -101,24 +102,46 @@ describe("Kopi Bank", () => {
     expect(screen.getByLabelText("Password").getAttribute("aria-invalid")).toBe("true");
   });
 
-  it("shows balances, the hold and the statement, and reveals the card with the password", async () => {
+  it("shows balances, the waiting code, the latest activity and reveals the card with the password", async () => {
     fetchMock.mockImplementationOnce(() => reply(200, account));
     const { container } = render(<App />);
     expect(await screen.findByText("S$954.10")).toBeTruthy(); // available
     expect(screen.getByText("On hold")).toBeTruthy();
     expect(screen.getByText("−S$45.90")).toBeTruthy();
     expect(screen.getByText("•••• •••• •••• 4242")).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Messages" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "A checkout is waiting for your code" })).toBeTruthy();
     expect(screen.getByLabelText("Code 4 8 2 9 1 3")).toBeTruthy();
-    expect(screen.getByText("Waiting for this code")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Show card details" }));
     fireEvent.change(screen.getByLabelText(/Enter your password/), { target: { value: "correct horse battery" } });
     fetchMock.mockImplementationOnce(() =>
       reply(200, { ...account.card, number: "4571301234567890", cvc: "123" }),
     );
     fireEvent.click(screen.getByRole("button", { name: "Show" }));
-    expect(await screen.findByText("4571 3012 3456 7890")).toBeTruthy();
-    expect(screen.getByText(/CVC 123/)).toBeTruthy();
+    expect(await screen.findAllByText("4571 3012 3456 7890")).toHaveLength(2); // face and details
+    expect(screen.getByText("CVC 123")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Copy card number" })).toBeTruthy();
+    const results = await axe.run(container, { rules: { "color-contrast": { enabled: false } } });
+    expect(results.violations.map((v) => v.id)).toEqual([]);
+  });
+
+  it("moves between sections, shows texts in Messages and filters Activity", async () => {
+    fetchMock.mockImplementationOnce(() => reply(200, account));
+    const { container } = render(<App />);
+    await screen.findByText("Hello, Ana");
+    const nav = screen.getByRole("navigation", { name: "Online banking" });
+    expect(nav.textContent).toContain("1 waiting"); // the code waiting in Messages
+    fireEvent.click(screen.getByRole("link", { name: /Messages/ }));
+    expect(screen.getByRole("heading", { name: "Messages" })).toBeTruthy();
+    expect(screen.getByText("Waiting for this code", { exact: false })).toBeTruthy();
+    expect(window.location.hash).toBe("#messages");
+    fireEvent.click(screen.getByRole("link", { name: /Activity/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Money in" }));
+    expect(screen.queryByText("Demo Shop")).toBeNull();
+    expect(screen.getByText("Sandbox money to start with")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "All" }));
+    fireEvent.click(screen.getByRole("button", { name: /Demo Shop/ }));
+    expect(screen.getByText("Held on your account")).toBeTruthy();
+    expect(screen.getByText("SPB000000001")).toBeTruthy();
     const results = await axe.run(container, { rules: { "color-contrast": { enabled: false } } });
     expect(results.violations.map((v) => v.id)).toEqual([]);
   });
@@ -155,6 +178,7 @@ describe("disputes (v2 chargebacks)", () => {
     fetchMock.mockImplementationOnce(() => reply(200, { ...account, transactions: [posted], messages: [] }));
     const { container } = render(<App />);
     await screen.findByText("Hello, Ana");
+    fireEvent.click(screen.getByRole("button", { name: /Demo Shop/ })); // open the receipt
     fireEvent.click(screen.getByRole("button", { name: /Dispute the payment to Demo Shop/ }));
     const fraud = screen.getByLabelText(/I didn't make this payment/) as HTMLInputElement;
     expect(fraud.disabled).toBe(true);
@@ -177,6 +201,8 @@ describe("disputes (v2 chargebacks)", () => {
       reply(201, { ...account, transactions: [{ ...posted, disputable: false }], messages: [], disputes: [dispute] }),
     );
     fireEvent.click(screen.getByRole("button", { name: "Dispute payment" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Dispute payment" })).toBeNull());
+    fireEvent.click(screen.getByRole("link", { name: /Disputes/ }));
     expect(await screen.findByText(/We gave you the money back/)).toBeTruthy();
     const [path, init] = fetchMock.mock.calls[1];
     expect(path).toBe("/api/disputes");
@@ -200,6 +226,7 @@ describe("disputes (v2 chargebacks)", () => {
     };
     fetchMock.mockImplementationOnce(() => reply(200, { ...account, messages: [], disputes: [answered] }));
     render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Read the answer" }));
     expect(await screen.findByText("Delivered on 3 Dec, signed for by A. Tan.")).toBeTruthy();
     fetchMock.mockImplementationOnce(() =>
       reply(200, { ...account, messages: [], disputes: [{ ...answered, status: "resolved_for_you" }] }),

@@ -32,3 +32,34 @@ export function expiry(month: number, year: number): string {
 export function grouped(number: string): string {
   return number.replace(/(\d{4})(?=\d)/g, "$1 ");
 }
+
+const dayKey = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Singapore" });
+const dayLabel = new Intl.DateTimeFormat("en-SG", {
+  weekday: "short",
+  day: "numeric",
+  month: "short",
+  timeZone: "Asia/Singapore",
+});
+const clock = new Intl.DateTimeFormat("en-SG", {
+  hour: "numeric",
+  minute: "2-digit",
+  timeZone: "Asia/Singapore",
+});
+
+/** The Singapore calendar day of a time, as "2026-12-13", for grouping a statement. */
+export function day(iso: string): string {
+  return dayKey.format(new Date(iso));
+}
+
+/** "Today", "Yesterday" or "Sat, 12 Dec": a statement's day heading. */
+export function dayHeading(iso: string, now: Date = new Date()): string {
+  const d = day(iso);
+  if (d === dayKey.format(now)) return "Today";
+  if (d === dayKey.format(new Date(now.getTime() - 86_400_000))) return "Yesterday";
+  return dayLabel.format(new Date(iso));
+}
+
+/** "3:42 pm" */
+export function time(iso: string): string {
+  return clock.format(new Date(iso));
+}

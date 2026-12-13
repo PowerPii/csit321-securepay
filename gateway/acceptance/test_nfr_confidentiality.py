@@ -328,6 +328,8 @@ MATRIX: dict[tuple[str, str], set[str] | str] = {
     ("internal/reports/fraud/export", "get"): ANALYST_OR_ADMIN,
     ("internal/insights/fraud", "get"): ANALYST_OR_ADMIN,
     ("internal/fraud/search", "get"): ANALYST_OR_ADMIN,
+    ("internal/fraud/stream", "get"): ANALYST_OR_ADMIN,
+    ("internal/fraud/stream/signals/{id}/clear", "post"): ANALYST_OR_ADMIN,
     ("internal/blocklist", "get"): ANALYST_OR_ADMIN,
     ("internal/blocklist", "post"): ANALYST_OR_ADMIN,
     ("internal/blocklist/{n}/remove", "post"): {AD},

@@ -59,6 +59,7 @@ def attempt_for(payment: Payment, ip: str | None, now) -> Attempt:
         email_hash=hashing.email_hash(payment.customer_email),
         ip_hash=hashing.ip_hash(ip),
         card_bin=payment.card_bin,
+        livemode=payment.livemode,
     )
 
 

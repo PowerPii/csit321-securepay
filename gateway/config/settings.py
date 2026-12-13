@@ -261,6 +261,10 @@ GATEWAY_RULES = {
     # the worker fills in any missing file from the last this-many days.
     "SETTLEMENT_FILE_DELAY_MINUTES": 15,
     "SETTLEMENT_FILE_CATCHUP_DAYS": 7,
+    # v2 streaming risk (docs/v2/STREAMING-RISK.md): the processor reads an event only once
+    # it is this old, so a transaction that took an earlier id but committed a moment later
+    # is not skipped. Rule thresholds can be overridden by code in "STREAM_THRESHOLDS".
+    "STREAM_LAG_SECONDS": 2,
     # v2 self-healing (docs/v2/SELF-HEALING.md): how often the worker runs the echo test
     # through the card network, which also lets the nodes deliver what they hold.
     "NETWORK_HEALTH_SECONDS": 10,

@@ -33,7 +33,8 @@ CODE = re.compile(r"^[a-z][a-z0-9_]{2,47}$")
 # Reason codes the gateway itself records; a rule may not reuse them.
 RESERVED_CODES = {"amount_over_limit", "screening_unavailable", "model_score_high",
                   "model_score_medium", "blocklisted_card", "blocklisted_email",
-                  "blocklisted_ip", "review_list_card", "review_list_email", "review_list_ip"}
+                  "blocklisted_ip", "review_list_card", "review_list_email", "review_list_ip",
+                  "stream_ip", "stream_bin", "stream_merchant"}  # v2 streaming risk
 
 
 SEED_IDS = {"card_attempt_burst": "frl_seedcardattemptburst00",

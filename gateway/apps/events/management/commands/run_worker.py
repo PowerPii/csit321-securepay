@@ -177,6 +177,13 @@ def write_settlement_files():
     run_due()
 
 
+def stream_risk():
+    """v2 streaming risk: read new events, update the windows, open or extend signals."""
+    from apps.risk.stream import run_due
+
+    run_due()
+
+
 JOBS = [
     deliver_outbox,
     send_emails,
@@ -194,4 +201,5 @@ JOBS = [
     sync_disputes,
     watch_network,
     write_settlement_files,
+    stream_risk,
 ]

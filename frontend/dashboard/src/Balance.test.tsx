@@ -51,6 +51,15 @@ const capture = {
 };
 const entries = { object: "list", count: 1, page: 1, page_size: 25, kinds: ["capture"], data: [capture] };
 const noPayouts = { object: "list", count: 0, page: 1, page_size: 25, data: [] };
+const noFiles = { object: "list", count: 0, page: 1, page_size: 25, data: [] };
+const settlementFile = {
+  id: "stl_1", object: "settlement_file", livemode: false, merchant_id: "mer_1", merchant_name: "Volt & Co.",
+  date: "2026-12-12", time_zone: "Asia/Singapore", currency: "SGD", rows: 3, sha256: "a".repeat(64),
+  filename: "securepay-settlement-mer_1-2026-12-12-test.csv", created_at: "2026-12-12T16:15:00Z",
+  csv_url: "/internal/settlements/stl_1/csv",
+  summary: { opening_available: 0, opening_reserve: 0, gross: 12000, fees: -378, reserve: -1200, payouts: 0,
+    net: 10422, closing_available: 10422, closing_reserve: 1200, counts: { capture: 1 }, balanced: true },
+};
 
 beforeEach(() => { document.cookie = "csrftoken=tok123"; });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.localStorage.clear(); });
@@ -71,6 +80,7 @@ describe("Balance", () => {
       "GET /balance": () => json(merchantBalance),
       "GET /ledger/entries": () => json(entries),
       "GET /payouts": () => json(noPayouts),
+      "GET /settlements": () => json(noFiles),
       "GET /bank-account": () => json(noBank),
     });
     at("/balance");
@@ -93,6 +103,7 @@ describe("Balance", () => {
       "GET /balance": () => json(merchantBalance),
       "GET /ledger/entries": () => json(entries),
       "GET /payouts": () => json(noPayouts),
+      "GET /settlements": () => json(noFiles),
       "GET /bank-account": () => json(noBank),
     });
     at("/balance");
@@ -119,6 +130,7 @@ describe("Balance", () => {
       "GET /balance": () => json({ ...merchantBalance, available }),
       "GET /ledger/entries": () => json(entries),
       "GET /payouts": () => json(noPayouts),
+      "GET /settlements": () => json(noFiles),
       "GET /bank-account": () => json(noBank),
       "POST /payouts": (body) => {
         const amount = (body as { amount: number }).amount;
@@ -146,6 +158,7 @@ describe("Balance", () => {
       "GET /me": () => json(operator),
       "GET /balance": () => json(merchantBalance),
       "GET /ledger/entries": () => json(entries),
+      "GET /settlements": () => json(noFiles),
       "GET /payouts": () => json({ ...noPayouts, count: 2, data: [
         { id: "po_2", object: "payout", amount: 3000, currency: "SGD", status: "pending", bank_reference: null,
           arrived_at: null, merchant_id: "mer_1", created_at: "2026-11-28T05:01:00Z" },
@@ -174,11 +187,17 @@ describe("Balance", () => {
         merchants: [{ merchant_id: "mer_1", merchant_name: "Volt & Co.", available: 10422, reserve: 1200 }], rules,
       }),
       "GET /ledger/entries": () => json(entries),
+      "GET /settlements": () => json({ ...noFiles, count: 1, data: [settlementFile] }),
     });
     at("/balance");
     expect(await screen.findByText(/The books balance/)).toBeTruthy();
     const merchants = screen.getByRole("table", { name: "Merchant balances" });
     expect(within(merchants).getByText("Volt & Co.")).toBeTruthy();
+    // v2 settlement files: every merchant's day, with a CSV download in the selected mode.
+    const files = await screen.findByRole("table", { name: "Settlement files" });
+    expect(within(files).getByText("2026-12-12")).toBeTruthy();
+    const csv = within(files).getByRole("link", { name: "Download the CSV for 2026-12-12, Volt & Co." });
+    expect(csv.getAttribute("href")).toBe("/internal/settlements/stl_1/csv?mode=test");
     expect(screen.queryByLabelText("Amount (S$)")).toBeNull();
     await expectAccessible();
   });

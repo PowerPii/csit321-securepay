@@ -42,6 +42,7 @@ SCHEMA_FILES = {
     "refund.schema.json": "Refund",
     "balance.schema.json": "Balance",
     "payout.schema.json": "Payout",
+    "settlement-file.schema.json": "SettlementFile",
     "issued-card.schema.json": "IssuedCard",
     "dispute.schema.json": "Dispute",
     "fx-rates.schema.json": "FxRates",

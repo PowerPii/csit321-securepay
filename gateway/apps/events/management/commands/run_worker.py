@@ -170,6 +170,13 @@ def watch_network():
     run_due()
 
 
+def write_settlement_files():
+    """v2 settlement files: each merchant's CSV for the Singapore day that has ended."""
+    from apps.ledger.settlement import run_due
+
+    run_due()
+
+
 JOBS = [
     deliver_outbox,
     send_emails,
@@ -186,4 +193,5 @@ JOBS = [
     send_pending_payouts,
     sync_disputes,
     watch_network,
+    write_settlement_files,
 ]

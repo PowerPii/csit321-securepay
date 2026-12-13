@@ -221,6 +221,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/settlement_files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The merchant's daily settlement files, newest day first (v2)
+         * @description After each Singapore day ends (plus 15 minutes), SecurePay writes one CSV for every
+         *     merchant whose balance moved that day: one row per ledger entry (capture, refund,
+         *     reserve release, payout, chargeback, won chargeback) and a total row. For every row
+         *     and for the day, `gross + fees + reserve + payout = net`. Days with no movement have
+         *     no file. A file is never rewritten: an entry posted later goes in the next day's file.
+         */
+        get: operations["listSettlementFiles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/settlement_files/{file_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        /** One settlement file's details and day summary (v2) */
+        get: operations["getSettlementFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/settlement_files/{file_id}/csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Download the CSV (v2)
+         * @description Columns: entry_id, type, posted_at, occurred_at (Singapore time), payment_id,
+         *     payment_reference, order_reference, refund_id, payout_id, dispute_id, acquirer,
+         *     presentment_currency, presentment_amount, fx_rate, settlement_currency, gross, fee,
+         *     fx_fee, dispute_fee, fees, reserve, payout, net (SGD, two decimals, signed from the
+         *     merchant's side), payout_status, bank_reference, description.
+         */
+        get: operations["downloadSettlementFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/issuing/cards": {
         parameters: {
             query?: never;
@@ -570,6 +639,56 @@ export interface components {
             merchant_id: string;
             /** Format: date-time */
             created_at: string;
+        };
+        /**
+         * SettlementFile
+         * @description One merchant's Singapore day of money movements, as a CSV built from the ledger after the day ended (v2 settlement files, docs/v2/SETTLEMENT-FILES.md). Written once and never changed. Amounts in `summary` are SGD cents, signed from the merchant's side.
+         */
+        SettlementFile: {
+            id: string;
+            /** @constant */
+            object: "settlement_file";
+            livemode: boolean;
+            merchant_id: string;
+            /**
+             * Format: date
+             * @description The business day, in Asia/Singapore.
+             */
+            date: string;
+            /** @constant */
+            time_zone: "Asia/Singapore";
+            /** @constant */
+            currency: "SGD";
+            /** @description Data rows (journal entries), not counting the header and the total row. */
+            rows: number;
+            /** @description SHA-256 of the CSV bytes; also sent as the SecurePay-File-SHA256 header with the download. */
+            sha256: string;
+            filename: string;
+            /** Format: date-time */
+            created_at: string;
+            /** @description Where to download the CSV (text/csv). */
+            csv_url: string;
+            summary: {
+                opening_available: number;
+                opening_reserve: number;
+                /** @description Shoppers' money: captures and won disputes in, refunds and chargebacks out. */
+                gross: number;
+                /** @description Processing, FX and dispute fees. */
+                fees: number;
+                /** @description Reserve held (negative) less reserve released (positive). */
+                reserve: number;
+                /** @description Paid out to the merchant's bank. */
+                payouts: number;
+                /** @description gross + fees + reserve + payouts: the change in the available balance. */
+                net: number;
+                closing_available: number;
+                closing_reserve: number;
+                counts: {
+                    [key: string]: number;
+                };
+                /** @description Every identity above held when the file was written. */
+                balanced: boolean;
+            };
         };
         /**
          * IssuedCard
@@ -1354,6 +1473,94 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Payout"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    listSettlementFiles: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The newest `limit` files; `has_more` says whether there are older ones. */
+            200: {
+                headers: {
+                    "SecurePay-Signature": components["headers"]["Signature"];
+                    "SecurePay-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        object: "list";
+                        has_more: boolean;
+                        data: components["schemas"]["SettlementFile"][];
+                    };
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    getSettlementFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file, signed. */
+            200: {
+                headers: {
+                    "SecurePay-Signature": components["headers"]["Signature"];
+                    "SecurePay-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettlementFile"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    downloadSettlementFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The CSV, signed like every reply. */
+            200: {
+                headers: {
+                    "SecurePay-Signature": components["headers"]["Signature"];
+                    "SecurePay-Request-Id": components["headers"]["RequestId"];
+                    /** @description SHA-256 of the body, the same as the file's `sha256`. */
+                    "SecurePay-File-SHA256"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
                 };
             };
             401: components["responses"]["Unauthenticated"];

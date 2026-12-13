@@ -749,6 +749,25 @@ export interface Payout {
   created_at: string;
 }
 
+/** v2 settlement files (docs/v2/SETTLEMENT-FILES.md): one merchant's Singapore day as a CSV. */
+export interface SettlementFile {
+  id: string;
+  livemode: boolean;
+  merchant_id: string;
+  merchant_name?: string;
+  date: string;
+  rows: number;
+  sha256: string;
+  filename: string;
+  created_at: string;
+  csv_url: string;
+  summary: {
+    opening_available: number; opening_reserve: number; gross: number; fees: number; reserve: number;
+    payouts: number; net: number; closing_available: number; closing_reserve: number;
+    counts: Record<string, number>; balanced: boolean;
+  };
+}
+
 /** v2 bank sandbox: the merchant's business account, as Kopi Bank reports it. */
 export interface BankAccount {
   bank: string;

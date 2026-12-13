@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.securepay.local/schemas/settlement-file.schema.json",
+  "title": "SettlementFile",
+  "description": "One merchant's Singapore day of money movements, as a CSV built from the ledger after the day ended (v2 settlement files, docs/v2/SETTLEMENT-FILES.md). Written once and never changed. Amounts in `summary` are SGD cents, signed from the merchant's side.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "object", "livemode", "merchant_id", "date", "time_zone", "currency", "rows", "sha256", "filename", "created_at", "summary", "csv_url"],
+  "properties": {
+    "id": {"type": "string", "pattern": "^stl_[0-9A-Za-z]{24}$"},
+    "object": {"const": "settlement_file"},
+    "livemode": {"type": "boolean"},
+    "merchant_id": {"type": "string", "pattern": "^mer_[0-9A-Za-z]{24}$"},
+    "date": {"type": "string", "format": "date", "description": "The business day, in Asia/Singapore."},
+    "time_zone": {"const": "Asia/Singapore"},
+    "currency": {"const": "SGD"},
+    "rows": {"type": "integer", "minimum": 1, "description": "Data rows (journal entries), not counting the header and the total row."},
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$", "description": "SHA-256 of the CSV bytes; also sent as the SecurePay-File-SHA256 header with the download."},
+    "filename": {"type": "string"},
+    "created_at": {"type": "string", "format": "date-time"},
+    "csv_url": {"type": "string", "description": "Where to download the CSV (text/csv)."},
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["opening_available", "opening_reserve", "gross", "fees", "reserve", "payouts", "net", "closing_available", "closing_reserve", "counts", "balanced"],
+      "properties": {
+        "opening_available": {"type": "integer"},
+        "opening_reserve": {"type": "integer"},
+        "gross": {"type": "integer", "description": "Shoppers' money: captures and won disputes in, refunds and chargebacks out."},
+        "fees": {"type": "integer", "maximum": 0, "description": "Processing, FX and dispute fees."},
+        "reserve": {"type": "integer", "description": "Reserve held (negative) less reserve released (positive)."},
+        "payouts": {"type": "integer", "maximum": 0, "description": "Paid out to the merchant's bank."},
+        "net": {"type": "integer", "description": "gross + fees + reserve + payouts: the change in the available balance."},
+        "closing_available": {"type": "integer"},
+        "closing_reserve": {"type": "integer"},
+        "counts": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 1}},
+        "balanced": {"type": "boolean", "description": "Every identity above held when the file was written."}
+      }
+    }
+  }
+}

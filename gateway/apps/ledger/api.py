@@ -56,3 +56,46 @@ class PayoutDetailView(MerchantAPIView):
         if payout is None:
             raise not_found()
         return Response(payouts.to_dict(payout))
+
+
+class SettlementFileListView(MerchantAPIView):
+    """GET /v1/settlement_files?limit=  the newest days first (v2 settlement files)."""
+
+    def get(self, request):
+        from apps.ledger import settlement
+        from apps.ledger.models import SettlementFile
+
+        limit = bounded_int(request.query_params.get("limit"), "limit", 10, 1, 100)
+        rows = (SettlementFile.objects.filter(merchant=request.user,
+                                              livemode=request.auth.livemode)
+                .select_related("merchant").order_by("-business_date", "-id"))
+        page = list(rows[:limit + 1])
+        return Response({"object": "list", "has_more": len(page) > limit,
+                         "data": [settlement.to_dict(f) for f in page[:limit]]})
+
+
+def _own_file(request, file_id: str):
+    from apps.ledger.models import SettlementFile
+
+    f = (SettlementFile.objects.select_related("merchant")
+         .filter(public_id=file_id[:32], merchant=request.user,
+                 livemode=request.auth.livemode).first())
+    if f is None:
+        raise not_found()
+    return f
+
+
+class SettlementFileDetailView(MerchantAPIView):
+    def get(self, request, file_id: str):
+        from apps.ledger import settlement
+
+        return Response(settlement.to_dict(_own_file(request, file_id)))
+
+
+class SettlementFileCsvView(MerchantAPIView):
+    """The CSV itself, signed like every reply; `SecurePay-File-SHA256` repeats `sha256`."""
+
+    def get(self, request, file_id: str):
+        from apps.ledger import settlement
+
+        return settlement.csv_response(_own_file(request, file_id))

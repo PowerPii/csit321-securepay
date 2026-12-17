@@ -12,7 +12,7 @@ import { useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   api, post, query, type Balance, type GatewayBalance, type LedgerEntry, type LedgerEntryList, type LedgerRules,
-  type BankAccount, type MerchantBalance, type Page, type Payout, type SettlementFile,
+  type BankAccount, type MerchantBalance, type Page, type Payout, type SettlementFile, type Statement,
 } from "../api/client";
 import { useStaff } from "../auth";
 import { useMode } from "../mode";
@@ -315,6 +315,49 @@ function SettlementFilesSection({ admin }: { admin: boolean }) {
   );
 }
 
+// v2 monthly statements: a PDF for each Singapore month the operator's balance existed, with
+// every payment, refund, fee, reserve movement and payout, and the opening and closing balance.
+// The current month is "to date" until it ends.
+function StatementsSection() {
+  const { mode } = useMode();
+  const list = useQuery({
+    queryKey: ["statements", mode],
+    queryFn: () => api<{ object: "list"; count: number; data: Statement[] }>(`/statements${query({ mode })}`),
+  });
+  return (
+    <Section title="Monthly statements">
+      <Typography variant="body2" color="text.secondary" mb={1}>
+        A PDF for each month: payments, refunds, fees, reserve and payouts, with your opening and closing balance.
+      </Typography>
+      <ErrorAlert error={list.error} />
+      <ScrollBox label="Monthly statements table">
+        <Table size="small" aria-label="Monthly statements">
+          <TableHead><TableRow>
+            <TableCell>Month</TableCell><TableCell>Status</TableCell><TableCell>File</TableCell>
+          </TableRow></TableHead>
+          <TableBody>
+            {list.data?.data.map((s) => (
+              <TableRow key={s.month}>
+                <TableCell sx={{ whiteSpace: "nowrap" }}>{s.label}</TableCell>
+                <TableCell>{s.complete ? "Complete" : "To date"}</TableCell>
+                <TableCell>
+                  <Button size="small" component="a" href={`${s.pdf_url}${query({ mode })}`} download={s.filename}
+                    aria-label={`Download the statement for ${s.label}`}>
+                    PDF
+                  </Button>
+                </TableCell>
+              </TableRow>
+            ))}
+            {list.data && list.data.data.length === 0 && (
+              <TableRow><TableCell colSpan={3}><Typography color="text.secondary" textAlign="center" py={1}>No statements yet.</Typography></TableCell></TableRow>
+            )}
+          </TableBody>
+        </Table>
+      </ScrollBox>
+    </Section>
+  );
+}
+
 // v2 bank sandbox (docs/v2/BANK.md): the business account at Kopi Bank, read from the
 // bank itself, so the operator sees each payout arrive on the other side. The panel wears the
 // bank's colours (dark roast and ice blue), so it reads as the bank's statement, not ours.
@@ -410,6 +453,7 @@ function MerchantView({ b }: { b: MerchantBalance }) {
       </Box>
       <Box mb={2}><EntriesSection admin={false} /></Box>
       <Box mb={2}><PayoutsSection /></Box>
+      <Box mb={2}><StatementsSection /></Box>
       <Box mb={2}><SettlementFilesSection admin={false} /></Box>
       <BankAccountSection />
     </>

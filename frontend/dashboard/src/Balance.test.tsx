@@ -52,6 +52,7 @@ const capture = {
 const entries = { object: "list", count: 1, page: 1, page_size: 25, kinds: ["capture"], data: [capture] };
 const noPayouts = { object: "list", count: 0, page: 1, page_size: 25, data: [] };
 const noFiles = { object: "list", count: 0, page: 1, page_size: 25, data: [] };
+const noStatements = { object: "list", count: 0, data: [] };
 const settlementFile = {
   id: "stl_1", object: "settlement_file", livemode: false, merchant_id: "mer_1", merchant_name: "Volt & Co.",
   date: "2026-12-12", time_zone: "Asia/Singapore", currency: "SGD", rows: 3, sha256: "a".repeat(64),
@@ -81,6 +82,7 @@ describe("Balance", () => {
       "GET /ledger/entries": () => json(entries),
       "GET /payouts": () => json(noPayouts),
       "GET /settlements": () => json(noFiles),
+      "GET /statements": () => json(noStatements),
       "GET /bank-account": () => json(noBank),
     });
     at("/balance");
@@ -104,6 +106,7 @@ describe("Balance", () => {
       "GET /ledger/entries": () => json(entries),
       "GET /payouts": () => json(noPayouts),
       "GET /settlements": () => json(noFiles),
+      "GET /statements": () => json(noStatements),
       "GET /bank-account": () => json(noBank),
     });
     at("/balance");
@@ -131,6 +134,7 @@ describe("Balance", () => {
       "GET /ledger/entries": () => json(entries),
       "GET /payouts": () => json(noPayouts),
       "GET /settlements": () => json(noFiles),
+      "GET /statements": () => json(noStatements),
       "GET /bank-account": () => json(noBank),
       "POST /payouts": (body) => {
         const amount = (body as { amount: number }).amount;
@@ -159,6 +163,7 @@ describe("Balance", () => {
       "GET /balance": () => json(merchantBalance),
       "GET /ledger/entries": () => json(entries),
       "GET /settlements": () => json(noFiles),
+      "GET /statements": () => json(noStatements),
       "GET /payouts": () => json({ ...noPayouts, count: 2, data: [
         { id: "po_2", object: "payout", amount: 3000, currency: "SGD", status: "pending", bank_reference: null,
           arrived_at: null, merchant_id: "mer_1", created_at: "2026-11-28T05:01:00Z" },
@@ -175,6 +180,30 @@ describe("Balance", () => {
     const payouts = screen.getByRole("table", { name: "Payouts" });
     expect(within(payouts).getByText("On its way to the bank")).toBeTruthy();
     expect(within(payouts).getByText("SPB00000000A")).toBeTruthy();
+    await expectAccessible();
+  });
+
+  it("offers a PDF statement for each month in the selected mode", async () => {
+    mockFetch({
+      "GET /me": () => json(operator),
+      "GET /balance": () => json(merchantBalance),
+      "GET /ledger/entries": () => json(entries),
+      "GET /payouts": () => json(noPayouts),
+      "GET /settlements": () => json(noFiles),
+      "GET /bank-account": () => json(noBank),
+      "GET /statements": () => json({ object: "list", count: 2, data: [
+        { object: "statement", month: "2026-12", label: "December 2026", complete: false,
+          filename: "securepay-statement-mer_1-2026-12.pdf", pdf_url: "/internal/statements/2026-12/pdf" },
+        { object: "statement", month: "2026-11", label: "November 2026", complete: true,
+          filename: "securepay-statement-mer_1-2026-11.pdf", pdf_url: "/internal/statements/2026-11/pdf" }] }),
+    });
+    at("/balance");
+    const table = await screen.findByRole("table", { name: "Monthly statements" });
+    expect(await within(table).findByText("To date")).toBeTruthy();
+    expect(within(table).getByText("Complete")).toBeTruthy();
+    const pdf = within(table).getByRole("link", { name: "Download the statement for November 2026" });
+    expect(pdf.getAttribute("href")).toBe("/internal/statements/2026-11/pdf?mode=test");
+    expect(pdf.getAttribute("download")).toBe("securepay-statement-mer_1-2026-11.pdf");
     await expectAccessible();
   });
 

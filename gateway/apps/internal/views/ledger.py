@@ -233,3 +233,31 @@ class SettlementFileCsvView(StaffAPIView):
         if f is None:
             raise not_found()
         return settlement.csv_response(f)
+
+
+class StatementListView(StaffAPIView):
+    """v2 monthly statements (docs/v2/STATEMENTS.md): the months the operator can download,
+    newest first, this month (to date) included. GET statements?mode="""
+
+    roles = (Role.MERCHANT_OPERATOR,)
+
+    def get(self, request):
+        from apps.ledger import statements
+
+        merchant = self.staff.merchant
+        months = statements.available_months(merchant, _mode(request))
+        return Response({"object": "list", "count": len(months),
+                         "data": [statements.to_dict(merchant, y, m) for y, m in months]})
+
+
+class StatementPdfView(StaffAPIView):
+    """One month's statement as a PDF. GET statements/<YYYY-MM>/pdf?mode="""
+
+    roles = (Role.MERCHANT_OPERATOR,)
+
+    def get(self, request, month: str):
+        from apps.ledger import statements
+
+        merchant, live = self.staff.merchant, _mode(request)
+        year, mon = statements.parse_month(month[:7], merchant, live)
+        return statements.pdf_response(merchant, year, mon, livemode=live)

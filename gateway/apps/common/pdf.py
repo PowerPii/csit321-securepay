@@ -1,4 +1,4 @@
-"""A small PDF writer for one-page documents such as receipts (no third-party library).
+"""A small PDF writer for documents such as receipts and statements (no third-party library).
 
 Text uses the PDF standard fonts Helvetica and Helvetica-Bold, which every PDF reader has, so
 nothing is embedded. Characters outside Latin-1 are replaced with "?".
@@ -50,18 +50,32 @@ class Page:
 
 def render(page: Page, title: str = "") -> bytes:
     """The page as a complete PDF file."""
-    content = "\n".join(page.ops).encode("latin-1")
+    return render_pages([page], title=title)
+
+
+def render_pages(pages: list[Page], title: str = "") -> bytes:
+    """Several A4 pages, in order, as one PDF file (monthly statements)."""
+    if not pages:
+        raise ValueError("a PDF needs at least one page")
+    n = len(pages)
+    # 1 catalog, 2 pages, 3 and 4 the fonts, 5 the info; then each page and its contents.
+    kids = " ".join(f"{6 + 2 * i} 0 R" for i in range(n))
     objects = [
         b"<< /Type /Catalog /Pages 2 0 R >>",
-        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-        (f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {PAGE_W} {PAGE_H}] "
-         "/Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> /Contents 4 0 R >>").encode(),
-        b"<< /Length %d >>\nstream\n" % len(content) + content + b"\nendstream",
+        f"<< /Type /Pages /Kids [{kids}] /Count {n} >>".encode(),
         b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
         (b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold "
          b"/Encoding /WinAnsiEncoding >>"),
         f"<< /Title ({_text(title)}) /Producer (SecurePay) >>".encode("latin-1"),
     ]
+    for i, page in enumerate(pages):
+        content = "\n".join(page.ops).encode("latin-1")
+        objects.append(
+            (f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {PAGE_W} {PAGE_H}] "
+             f"/Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents {7 + 2 * i} 0 R >>")
+            .encode())
+        objects.append(b"<< /Length %d >>\nstream\n" % len(content) + content
+                       + b"\nendstream")
     out = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
     offsets = []
     for number, body in enumerate(objects, start=1):
@@ -71,6 +85,6 @@ def render(page: Page, title: str = "") -> bytes:
     out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objects) + 1)
     for offset in offsets:
         out += b"%010d 00000 n \n" % offset
-    out += (b"trailer\n<< /Size %d /Root 1 0 R /Info %d 0 R >>\nstartxref\n%d\n%%%%EOF\n"
-            % (len(objects) + 1, len(objects), xref))
+    out += (b"trailer\n<< /Size %d /Root 1 0 R /Info 5 0 R >>\nstartxref\n%d\n%%%%EOF\n"
+            % (len(objects) + 1, xref))
     return bytes(out)

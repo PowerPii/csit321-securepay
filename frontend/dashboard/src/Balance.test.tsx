@@ -58,6 +58,7 @@ const capture = {
 const entries = { object: "list", count: 1, page: 1, page_size: 25, kinds: ["capture"], data: [capture] };
 const noPayouts = { object: "list", count: 0, page: 1, page_size: 25, data: [] };
 const noFiles = { object: "list", count: 0, page: 1, page_size: 25, data: [] };
+const noStatements = { object: "list", count: 0, data: [] };
 const settlementFile = {
   id: "stl_1", object: "settlement_file", livemode: false, merchant_id: "mer_1", merchant_name: "Volt & Co.",
   date: "2026-12-12", time_zone: "Asia/Singapore", currency: "SGD", rows: 3, sha256: "a".repeat(64),
@@ -88,6 +89,7 @@ describe("Balance", () => {
       "GET /payouts": () => json(noPayouts),
       "GET /settlements": () => json(noFiles),
       "GET /merchant": () => json(ownMerchant()),
+      "GET /statements": () => json(noStatements),
     });
     at("/balance");
     expect(await screen.findByText(/^Test mode\. /)).toBeTruthy();
@@ -111,6 +113,7 @@ describe("Balance", () => {
       "GET /payouts": () => json(noPayouts),
       "GET /settlements": () => json(noFiles),
       "GET /merchant": () => json(ownMerchant()),
+      "GET /statements": () => json(noStatements),
     });
     at("/balance");
     expect(await screen.findByRole("heading", { name: "Balance" })).toBeTruthy();
@@ -138,6 +141,7 @@ describe("Balance", () => {
       "GET /payouts": () => json(noPayouts),
       "GET /settlements": () => json(noFiles),
       "GET /merchant": () => json(ownMerchant()),
+      "GET /statements": () => json(noStatements),
       "POST /payouts": (body) => {
         const amount = (body as { amount: number }).amount;
         available -= amount;
@@ -167,6 +171,7 @@ describe("Balance", () => {
       "GET /balance": () => json(merchantBalance),
       "GET /ledger/entries": () => json(entries),
       "GET /settlements": () => json(noFiles),
+      "GET /statements": () => json(noStatements),
       "GET /payouts": () => json({ ...noPayouts, count: 1, data: [
         { id: "po_1", object: "payout", amount: 5000, currency: "SGD", status: "pending", bank_reference: null,
           arrived_at: null, account_last4: "6789", merchant_id: "mer_1", created_at: "2026-11-28T05:00:00Z" }] }),
@@ -201,6 +206,30 @@ describe("Balance", () => {
       { bank: "Kopi Bank", account_name: "Volt & Co. Pte. Ltd.", account_number: "000-00000-0" },
       { bank: "Kopi Bank", account_name: "Volt & Co. Pte. Ltd.", account_number: "482-10482-1" },
     ]);
+  });
+
+  it("offers a PDF statement for each month in the selected mode", async () => {
+    mockFetch({
+      "GET /me": () => json(operator),
+      "GET /balance": () => json(merchantBalance),
+      "GET /ledger/entries": () => json(entries),
+      "GET /payouts": () => json(noPayouts),
+      "GET /settlements": () => json(noFiles),
+      "GET /merchant": () => json(ownMerchant()),
+      "GET /statements": () => json({ object: "list", count: 2, data: [
+        { object: "statement", month: "2026-12", label: "December 2026", complete: false,
+          filename: "securepay-statement-mer_1-2026-12.pdf", pdf_url: "/internal/statements/2026-12/pdf" },
+        { object: "statement", month: "2026-11", label: "November 2026", complete: true,
+          filename: "securepay-statement-mer_1-2026-11.pdf", pdf_url: "/internal/statements/2026-11/pdf" }] }),
+    });
+    at("/balance");
+    const table = await screen.findByRole("table", { name: "Monthly statements" });
+    expect(await within(table).findByText("To date")).toBeTruthy();
+    expect(within(table).getByText("Complete")).toBeTruthy();
+    const pdf = within(table).getByRole("link", { name: "Download the statement for November 2026" });
+    expect(pdf.getAttribute("href")).toBe("/internal/statements/2026-11/pdf?mode=test");
+    expect(pdf.getAttribute("download")).toBe("securepay-statement-mer_1-2026-11.pdf");
+    await expectAccessible();
   });
 
   it("shows administrators the gateway books without a payout form", async () => {

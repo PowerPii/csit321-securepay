@@ -352,3 +352,8 @@ main:has(.banking) { max-width: 1160px; }
 .paynow-summary dt { color: var(--muted, #5b6470); }
 .paynow-summary dd { margin: 0; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
 .paynow-summary .amount { font-size: 1.25rem; }
+
+/* v2 monthly statements, under Activity. */
+.statements { list-style: none; margin: 0; padding: 0; }
+.statements li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.statement-month { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }

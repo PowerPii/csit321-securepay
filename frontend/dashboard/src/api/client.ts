@@ -826,3 +826,12 @@ export interface SettlementFile {
   };
 }
 
+/** v2 monthly statements (gateway/apps/ledger/statements.py): one PDF per Singapore month. */
+export interface Statement {
+  object: "statement";
+  month: string;
+  label: string;
+  complete: boolean;
+  filename: string;
+  pdf_url: string;
+}

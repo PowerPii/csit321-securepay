@@ -34,7 +34,10 @@ def captured_payment(shop, amount=None):
     payment = Payment.objects.get(public_id=shop.create_payment(valid_body()).json()["id"])
     browser = APIClient()
     base = f"/checkout/{payment.checkout_session_id}"
-    card = {"number": "4242424242424242", "expiry_month": 12, "expiry_year": 2030,
+    from conftest import FakeSimulator
+
+    number = FakeSimulator.KOPI_CARD if payment.livemode else "4242424242424242"  # v2: live takes Kopi cards only
+    card = {"number": number, "expiry_month": 12, "expiry_year": 2030,
             "cvc": "123", "privacy_consent": True}
     browser.post(f"{base}/card", card, format="json")
     browser.post(f"{base}/submit", {}, format="json")

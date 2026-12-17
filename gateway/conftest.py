@@ -146,7 +146,9 @@ class FakeSimulator:
     """
 
     APPROVE = frozenset({"4242424242424242", "5555555555554444", "4000000000003220"})
-    APPROVE_PREFIXES = ("42424200", "55555500", "40003220")  # the demo ranges (SIMULATOR-CONTRACT.md 5)
+    APPROVE_PREFIXES = ("42424200", "55555500", "40003220",  # the demo ranges (SIMULATOR-CONTRACT.md 5)
+                        "457120")  # v2: a Kopi Bank card, the only kind live payments take
+    KOPI_CARD = "4571200000074242"  # a Kopi Bank card for live payments in tests (v2)
     DECLINE: ClassVar = {"4000000000009995": "insufficient_funds",
                          "4000000000000002": "card_declined"}
     HANG = frozenset({"4000000000000119", "4000000000000127", "4000000000000135"})

@@ -315,6 +315,9 @@ MATRIX: dict[tuple[str, str], set[str] | str] = {
     ("internal/payouts", "post"): {OP},
     ("internal/settlements", "get"): {OP, AD},
     ("internal/settlements/{id}/csv", "get"): {OP, AD},
+    # v2 monthly statements (docs/v2/STATEMENTS.md): the operator's own months only
+    ("internal/statements", "get"): {OP},
+    ("internal/statements/{id}/pdf", "get"): {OP},
     ("internal/issuing/cards", "get"): {OP, AD},
     ("internal/issuing/cards", "post"): {OP},
     ("internal/issuing/cards/{id}", "get"): {OP, AD},

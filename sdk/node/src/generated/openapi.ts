@@ -193,7 +193,7 @@ export interface paths {
          * Pay out from the available balance to the merchant's bank (v2)
          * @description The gateway locks the merchant's available account, checks the balance and posts the
          *     payout to the ledger in one transaction, so two payouts at once can never take more
-         *     than is available. The reply is `pending`; Kopi Bank then credits the merchant's business account and the payout is `paid` with the bank's `bank_reference` (docs/v2/BANK.md).
+         *     than is available. The reply is `pending`; Kopi Bank then credits the merchant's own Kopi Bank account (added on the dashboard and confirmed with the bank) and the payout is `paid` with the bank's `bank_reference` (docs/v2/BANK.md). With no confirmed account: 409 `payout_account_missing`.
          */
         post: operations["createPayout"];
         delete?: never;

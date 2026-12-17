@@ -6,19 +6,23 @@ import {
   useMediaQuery, useTheme,
 } from "@mui/material";
 import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { api, type Staff } from "../api/client";
+import { api, post, type Staff } from "../api/client";
 import { CAN, useSignOut, useStaff } from "../auth";
 import { minSec, useIdleSignOut } from "../idle";
 import { ModeProvider, useMode } from "../mode";
-import { SrOnly, visuallyHidden } from "./ui";
+import { DEVELOPER_PAGES, isSimpleView, SIMPLE_LABELS } from "../simple";
+import { ErrorAlert, SrOnly, visuallyHidden } from "./ui";
 import { Wordmark } from "./Wordmark";
 
 const SIDEBAR = 232;
 
+type Group = "Payments" | "Developers" | "Fraud" | "Admin";
+interface NavItem { to: string; label: string; page: keyof typeof CAN; group: Group }
+
 // Grouped so a long menu scans in three short lists (rebrand, 19 Nov 2026).
-const NAV: { to: string; label: string; page: keyof typeof CAN; group: "Payments" | "Fraud" | "Admin" }[] = [
+const NAV: NavItem[] = [
   { to: "/overview", label: "Overview", page: "payments", group: "Payments" },
   { to: "/payments", label: "Payments", page: "payments", group: "Payments" },
   { to: "/payment-links", label: "Payment links", page: "links", group: "Payments" },
@@ -103,6 +107,51 @@ function ModeSwitch() {
   );
 }
 
+/** The menu for this person. v2 simple seller view: an operator's developer pages move to a
+ *  Developers group at the end, and leave the menu until developer tools are on. */
+export function menuFor(staff: Staff): NavItem[] {
+  const operator = staff.role === "merchant_operator";
+  const simple = isSimpleView(staff);
+  const dev = (n: NavItem) => (operator ? DEVELOPER_PAGES.indexOf(n.to) : -1);
+  return NAV.filter((n) => CAN[n.page].includes(staff.role) && !hiddenFor(staff, n.page))
+    .filter((n) => !(simple && dev(n) >= 0))
+    .map((n) => ({
+      ...n,
+      label: simple ? SIMPLE_LABELS[n.to] ?? n.label : n.label,
+      group: dev(n) >= 0 ? "Developers" as const : n.group,
+    }))
+    .map((n, i) => ({ n, i }))
+    .sort((a, b) => (dev(a.n) >= 0 ? 1000 + dev(a.n) : a.i) - (dev(b.n) >= 0 ? 1000 + dev(b.n) : b.i))
+    .map(({ n }) => n);
+}
+
+/** v2 simple seller view: an operator turns the developer pages on or off for themselves. */
+function DeveloperToolsSwitch() {
+  const staff = useStaff();
+  const client = useQueryClient();
+  const change = useMutation({
+    mutationFn: (on: boolean) => post<Staff>("/me/developer-tools", { on }),
+    onSuccess: (me) => client.setQueryData(["me"], me),
+  });
+  if (staff.role !== "merchant_operator") return null;
+  const on = staff.developer_tools !== false;
+  return (
+    <Box mb={1}>
+      <FormControlLabel
+        sx={{ m: 0, gap: 1 }}
+        control={<Switch size="small" checked={on} disabled={change.isPending}
+          inputProps={{ role: "switch", "aria-describedby": "developer-tools-help" }}
+          onChange={(e) => change.mutate(e.target.checked)} />}
+        label={<Typography variant="body2" fontWeight={600}>Developer tools</Typography>}
+      />
+      <Typography id="developer-tools-help" variant="caption" color="text.secondary" display="block">
+        API keys, webhooks and issued cards, for a website built by a developer.
+      </Typography>
+      <ErrorAlert error={change.error} />
+    </Box>
+  );
+}
+
 function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const staff = useStaff();
   const location = useLocation();
@@ -114,7 +163,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       <Wordmark />
       <Typography variant="body2" color="text.secondary" mt={0.5} mb={3}>Dashboard</Typography>
       <List component="nav" aria-label="Main" disablePadding sx={{ flexGrow: 1 }}>
-        {NAV.filter((n) => CAN[n.page].includes(staff.role) && !hiddenFor(staff, n.page)).map((n, i, shown) => {
+        {menuFor(staff).map((n, i, shown) => {
           const active = location.pathname.startsWith(n.to);
           const groupStart = i === 0 || shown[i - 1].group !== n.group;
           return (
@@ -141,6 +190,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         })}
       </List>
       <Paper sx={{ p: 1.5, bgcolor: "transparent" }}>
+        <DeveloperToolsSwitch />
         <Typography fontWeight={600} variant="body2" noWrap title={staff.email}>{staff.name}</Typography>
         <Typography variant="body2" color="text.secondary">{staff.role_label}</Typography>
         <Stack alignItems="flex-start" mt={0.5}>

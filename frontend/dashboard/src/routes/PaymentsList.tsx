@@ -1,7 +1,7 @@
 // D3 Payments: tiles, filters (date, status, risk decision, search), table, paging.
 // Merchant operators see their merchant; analysts and administrators see every merchant.
 import {
-  Alert, Box, MenuItem, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField,
+  Alert, Box, Button, MenuItem, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField,
   Typography,
 } from "@mui/material";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
@@ -9,8 +9,9 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { api, query, type Merchant, type PaymentList } from "../api/client";
 import { useStaff } from "../auth";
 import { useMode } from "../mode";
+import { canOfferRefund, isSimpleView } from "../simple";
 import { Pagination } from "../components/Pagination";
-import { Badge, ErrorAlert, PageHeader, Tile } from "../components/ui";
+import { Badge, ErrorAlert, PageHeader, SrOnly, Tile } from "../components/ui";
 import { cardLabel, money, riskLabel, shortDate, STATUS_LABELS, statusLabel, statusTone } from "../format";
 
 // UC-29 / FR-MER-07: one choice for every payment that was not authorised. The gateway
@@ -28,6 +29,8 @@ export default function PaymentsList() {
   const page = Number(filters.page || 1);
   const allMerchants = staff.merchant === null;
   const isAdmin = staff.role === "administrator";
+  // v2 simple seller view: a Refund button on each payment that can still be refunded.
+  const simple = isSimpleView(staff);
   // UC-20: an invalid date range is not searched; the operator is asked to correct it.
   const badRange = !!filters.from && !!filters.to && filters.from > filters.to;
 
@@ -137,6 +140,7 @@ export default function PaymentsList() {
               <TableCell>Card</TableCell>
               <TableCell>Risk decision</TableCell>
               <TableCell>Customer</TableCell>
+              {simple && <TableCell><SrOnly>Refund</SrOnly></TableCell>}
             </TableRow>
           </TableHead>
           <TableBody>
@@ -167,11 +171,21 @@ export default function PaymentsList() {
                 <TableCell sx={{ whiteSpace: "nowrap" }}>{cardLabel(p.card)}</TableCell>
                 <TableCell>{p.risk && <Badge label={riskLabel(p.risk)} />}</TableCell>
                 <TableCell>{p.customer ?? "guest"}</TableCell>
+                {simple && (
+                  <TableCell>
+                    {canOfferRefund(p) && (
+                      <Button size="small" variant="outlined" aria-label={`Refund ${p.reference}`}
+                        onClick={(e) => { e.stopPropagation(); navigate(`/payments/${p.id}/refund`); }}>
+                        Refund
+                      </Button>
+                    )}
+                  </TableCell>
+                )}
               </TableRow>
             ))}
             {data && data.data.length === 0 && (
               <TableRow>
-                <TableCell colSpan={9}>
+                <TableCell colSpan={simple ? 10 : 9}>
                   <Typography color="text.secondary" py={2} textAlign="center">No payments match these filters.</Typography>
                 </TableCell>
               </TableRow>

@@ -67,6 +67,9 @@ export interface Staff {
   idle_warning_minutes?: number; // ... and warned this many minutes in
   backup_codes_left?: number; // one-time backup codes for two-step verification
   backup_codes?: string[]; // only in the reply that finishes first-time setup, shown once
+  /** v2 simple seller view: false leaves the developer pages out of an operator's menu (they
+   *  stay reachable by address); null for analysts and administrators. */
+  developer_tools?: boolean | null;
 }
 
 export interface Card { brand: string; last4: string }

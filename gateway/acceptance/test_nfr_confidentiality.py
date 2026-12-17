@@ -271,6 +271,7 @@ MATRIX: dict[tuple[str, str], set[str] | str] = {
     ("internal/me", "get"): STAFF,
     ("internal/me/backup-codes", "get"): STAFF,
     ("internal/me/backup-codes", "post"): STAFF,
+    ("internal/me/developer-tools", "post"): {OP},  # v2 simple seller view
     ("internal/me/passkeys", "get"): STAFF,
     ("internal/me/passkeys/register/options", "post"): STAFF,
     ("internal/me/passkeys/register", "post"): STAFF,

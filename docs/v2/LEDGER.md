@@ -101,6 +101,53 @@ The bank transfer goes to Kopi Bank (v2 bank sandbox, [BANK.md](BANK.md)): a pay
 CSV of these movements ([SETTLEMENT-FILES.md](SETTLEMENT-FILES.md)); a separate gateway bank
 account, matched against the acquirer's own settlement file, is still to do.
 
+## Automatic payouts (small-merchant revision)
+
+A seller with no IT team should not have to remember to press Pay out. Once a day, after
+`AUTO_PAYOUT_HOUR_SGT` (9 AM Singapore time), the worker's `pay_out_automatically` job
+(`apps/ledger/auto_payouts.py`, checked every 5 minutes) pays each merchant's whole available
+balance to its Kopi Bank account, through the same `payouts.create` as a manual payout, so
+the lock, the minimum and the ledger lines are the same.
+
+* **Once a day:** the payout's `scheduled_for` is that Singapore day, and the database allows
+  one automatic payout per merchant, mode, currency and day
+  (`payout_one_automatic_per_day`, migration `ledger/0008`). A restart, a second worker or
+  `manage.py auto_payouts` run again pays nothing twice. Manual payouts have no
+  `scheduled_for` and are never limited by it.
+* **Below S$1.00** nothing is paid, and the day is not used up: a later check that day pays
+  once there is enough.
+* **Who:** test-mode balances of every merchant that is not suspended, deactivated or
+  rejected (so a seller still waiting for approval sees it work), and live-mode balances of
+  active merchants only. The reserve is never paid out; it joins the available balance when
+  it is released.
+* **Pay out early:** the Balance page's Pay out still works; the automatic payout then sends
+  whatever is left.
+* **Seller tier wait:** `PAYOUT_WAIT_DAYS` gives each seller tier a payout wait
+  (`business` 0, `personal` 7 for now, a placeholder for the team to settle). Money from
+  captures newer than the wait stays in the available balance and is left out of every
+  payout, automatic or manual (`payouts.payable`). The tier is read from
+  `merchant.seller_tier` when that field exists; until the sign-up work adds it, every
+  merchant is `business`, so nothing waits.
+* `GET /internal/balance` (operator) adds `auto_payout`: `hour_sgt`, `next_run_at`,
+  `wait_days`. `GET /internal/payouts` rows add `automatic`. The `/v1` payout object is
+  unchanged.
+* For a demo: `python manage.py auto_payouts --any-hour` makes today's automatic payouts at
+  once.
+
+## "You got paid" email (small-merchant revision)
+
+When a payment is captured, in the same transaction as its ledger entry
+(`apps/payments/settlement.py`), `apps/merchants/paid_email.py` queues one plain email per
+seller address (the merchant's contact email and each active operator, once each), sent by
+the worker like every other email (Mailpit in development). Kind `payment_received`
+(migration `events/0011`). A repeated or late capture answer sends nothing again.
+
+It says the amount, what it was for (first line item, the description, or the order
+reference), the card brand and last four digits, the date and reference, what reached the
+balance after the fee, what the reserve holds and for how long, when the money goes to the
+bank, and links to the payment and its refund page in the dashboard. It never carries the
+shopper's email address or a full card number. Test payments say `[Test]` in the subject.
+
 ## Staff API and dashboard (part 2)
 
 | Endpoint | Merchant operator | Administrator | Fraud analyst |

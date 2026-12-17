@@ -260,7 +260,8 @@ def complete(payment: Payment, request_id: str, ip: str | None = None,
         if token:  # a card typed before switching to PayNow is not used
             transaction.on_commit(lambda: vault.discard(token))
         payment.card_token = payment.card_brand = payment.card_last4 = ""  # nosec B105
-        payment.card_fingerprint = payment.card_bin = payment.network_token_last4 = ""
+        payment.card_fingerprint = payment.card_bin = ""
+        payment.network_token_last4 = ""  # nosec B105 - clears a field, no password
         payment.route_reason = "paynow"
         if customer_token:
             link_payment(payment, customer_token)

@@ -1,13 +1,16 @@
-"""Merchant self-registration (FR-MER-01, FR-MER-02, UC-15; wireframe D7).
+"""Merchant self-registration (FR-MER-01, FR-MER-02, UC-15; wireframe D7; v2 test-mode sign-up,
+docs/v2/SIGN-UP.md).
 
-1. `register()`: checks the business details, then creates a pending merchant and an inactive
-   merchant operator account, and queues an email verification link (valid for
-   MERCHANT_VERIFICATION_LINK_TTL_HOURS, works once). A UEN that is already registered is an
-   error, as UC-15 says. An email address that already has an account gets the same reply as
+1. `register()`: a name, an email and a password (and whether the seller is a business or a
+   personal seller with no UEN). Creates a pending merchant and an inactive merchant operator
+   account, and queues an email verification link (valid for
+   MERCHANT_VERIFICATION_LINK_TTL_HOURS, works once). A UEN, if given, must not be registered
+   already, as UC-15 says. An email address that already has an account gets the same reply as
    a new one; its holder is told by email instead, so the form cannot be used to find out
    which addresses have accounts.
-2. `verify_email()`: activates the operator account (it can now sign in, but the merchant has
-   no API key until approval) and notifies every administrator (FR-MER-02).
+2. `verify_email()`: activates the operator account and the merchant in test mode at once, with
+   no wait for an administrator. Live mode waits for the one go-live check
+   (apps/merchants/golive.py), and that is when administrators are notified (FR-MER-02).
 
 An unverified registration whose link has expired no longer holds its UEN or email address:
 the next registration that needs either one removes it. A rejected registration frees both.
@@ -60,22 +63,41 @@ def _text(body: dict, field: str, label: str, max_length: int) -> str:
     return value
 
 
+def _optional(body: dict, field: str, label: str, max_length: int) -> str:
+    value = body.get(field)
+    if value in (None, ""):
+        return ""
+    return _text(body, field, label, max_length)
+
+
 def clean(body: dict) -> dict:
-    """The D7 fields, checked one by one so the page can mark the field to correct."""
-    name = _text(body, "business_name", "business name", 120)
-    uen = _text(body, "registration_number", "registration number (UEN)", 10).upper()
-    uen = uen.replace(" ", "")
-    if not UEN_PATTERN.match(uen):
+    """v2 sign-up: a name, an email and a password, checked one by one so the page can mark
+    the field to correct. The UEN and website are optional here (they are asked for at
+    go-live); if given they must be valid."""
+    seller_type = body.get("seller_type") or Merchant.SellerType.BUSINESS
+    if seller_type not in Merchant.SellerType.values:
+        raise invalid("invalid_field", "Choose business or personal seller.",
+                      param="seller_type")
+    personal = seller_type == Merchant.SellerType.PERSONAL
+    name = _text(body, "business_name", "your name" if personal else "business name", 120)
+    uen = _optional(body, "registration_number", "registration number (UEN)", 12)
+    uen = uen.upper().replace(" ", "")
+    if personal and uen:
+        raise invalid("invalid_field", "Personal sellers have no UEN. Choose business if your "
+                      "business is registered.", param="registration_number")
+    if uen and not UEN_PATTERN.match(uen):
         raise invalid("invalid_field", "Enter a valid UEN, for example 202612345K.",
                       param="registration_number")
-    website = _text(body, "website", "website", 300)
-    try:
-        URLValidator(schemes=["https", "http"])(website)
-    except ValidationError:
-        raise invalid("invalid_field", "Enter the website as an address starting with "
-                      "https://.", param="website") from None
-    contact = _text(body, "contact_name", "contact name", 120)
-    email = _text(body, "email", "contact email", 254).lower()
+    website = _optional(body, "website", "website", 300)
+    if website:
+        try:
+            URLValidator(schemes=["https", "http"])(website)
+        except ValidationError:
+            raise invalid("invalid_field", "Enter the website as an address starting with "
+                          "https://.", param="website") from None
+    contact = _optional(body, "contact_name", "contact name", 120) or (name if personal
+                                                                       else "")
+    email = _text(body, "email", "email", 254).lower()
     try:
         validate_email(email)
     except ValidationError:
@@ -87,11 +109,8 @@ def clean(body: dict) -> dict:
         validate_password(password, get_user_model()(username=email, email=email))
     except ValidationError as exc:
         raise invalid("weak_password", " ".join(exc.messages), param="password") from None
-    if body.get("confirmed") is not True:
-        raise invalid("missing_field", "Confirm that the business details are correct.",
-                      param="confirmed")
     return {"name": name, "uen": uen, "website": website, "contact": contact, "email": email,
-            "password": password[:256]}
+            "password": password[:256], "seller_type": seller_type}
 
 
 def _stale(merchant: Merchant) -> bool:
@@ -109,8 +128,11 @@ def _remove(merchant: Merchant) -> None:
 
 
 def _purge_stale(uen: str, email: str) -> None:
+    match = Q(staff__user__email__iexact=email)
+    if uen:
+        match |= Q(registration_number=uen)
     candidates = Merchant.objects.filter(
-        Q(registration_number=uen) | Q(staff__user__email__iexact=email),
+        match,
         status=Merchant.Status.PENDING, email_verified_at__isnull=True).distinct()
     for merchant in candidates:
         if _stale(merchant):
@@ -136,7 +158,7 @@ def register(request, body: dict) -> str:
     User = get_user_model()
     with transaction.atomic():
         _purge_stale(data["uen"], data["email"])
-        if Merchant.objects.filter(registration_number=data["uen"]).exclude(
+        if data["uen"] and Merchant.objects.filter(registration_number=data["uen"]).exclude(
                 status=Merchant.Status.REJECTED).exists():
             raise already_registered()
         if User.objects.filter(Q(username__iexact=data["email"])
@@ -151,13 +173,15 @@ def register(request, body: dict) -> str:
             return sent_message(data["email"])
         merchant = Merchant(
             name=data["name"], registration_number=data["uen"], website=data["website"],
-            contact_name=data["contact"], contact_email=data["email"])
+            contact_name=data["contact"], contact_email=data["email"],
+            seller_type=data["seller_type"],
+            live_status=Merchant.LiveStatus.NOT_STARTED)  # test mode until go-live
         try:
             with transaction.atomic():
                 merchant.save()
         except IntegrityError:  # the same UEN registered a moment ago
             raise already_registered() from None
-        first, _, last = data["contact"].partition(" ")
+        first, _, last = (data["contact"] or data["name"]).partition(" ")
         user = User(username=data["email"], email=data["email"], first_name=first[:150],
                     last_name=last[:150], is_active=False)
         user.set_password(data["password"])
@@ -171,15 +195,17 @@ def register(request, body: dict) -> str:
             f"Hello {first},\n\nThank you for registering {merchant.name} with SecurePay. "
             f"Open this link within {hours} hours to verify your email address:\n\n"
             f"{mail.dashboard_link('register/verify', token)}\n\n"
-            "After that an administrator reviews the registration. Once it is approved you "
-            "can sign in and generate your API key.\n\nIf you did not register, ignore this "
+            "After that you can sign in and try everything in test mode straight away. "
+            "When you are ready to take real payments, send your bank details from the "
+            "dashboard and we check them once.\n\nIf you did not register, ignore this "
             "email.",
             discard_after=timezone.now() + _ttl())
         audit("merchant.registered", actor_type=AuditEvent.ActorType.STAFF,
               actor_id=account.public_id, merchant_id=merchant.public_id,
               target_type="merchant", target_id=merchant.public_id,
               request_id=getattr(request, "request_id", ""),
-              details={"registration_number": merchant.registration_number})
+              details={"registration_number": merchant.registration_number,
+                       "seller_type": merchant.seller_type})
     return sent_message(data["email"])
 
 
@@ -197,19 +223,12 @@ def verify_email(request, token) -> Merchant:
         user.is_active = True
         user.save(update_fields=["is_active"])
         merchant.email_verified_at = timezone.now()
-        merchant.save(update_fields=["email_verified_at", "updated_at"])
+        # v2: test mode opens at once; live payments wait for the go-live request.
+        merchant.status = Merchant.Status.ACTIVE
+        merchant.save(update_fields=["email_verified_at", "status", "updated_at"])
         audit("merchant.email_verified", actor_type=AuditEvent.ActorType.STAFF,
               actor_id=account.public_id, merchant_id=merchant.public_id,
               target_type="merchant", target_id=merchant.public_id,
-              request_id=getattr(request, "request_id", ""))
-        notified = mail.notify_administrators(
-            f"new merchant registration: {merchant.name}",
-            f"Hello,\n\n{merchant.name} (UEN {merchant.registration_number}) has registered "
-            f"and verified {merchant.contact_email}. It is waiting for approval.\n\n"
-            f"Contact: {merchant.contact_name}\nWebsite: {merchant.website}\n\n"
-            f"Review it at {mail.dashboard_link('merchants')}.")
-        audit("merchant.administrators_notified", actor_type=AuditEvent.ActorType.SYSTEM,
-              actor_id="registration", merchant_id=merchant.public_id,
-              target_type="merchant", target_id=merchant.public_id,
-              details={"administrators": notified})
+              request_id=getattr(request, "request_id", ""),
+              details={"test_mode_open": True})
     return merchant

@@ -36,9 +36,8 @@ def _dollars(cents: int) -> str:
 def seller_tier(merchant) -> str:
     """The merchant's seller tier: "business", or "personal" for a seller without a UEN.
 
-    Hook for the proposed personal seller tier: merchants carry no tier yet, so every one is
-    a business seller. Once the tier exists as `Merchant.seller_tier`, it is read here and
-    PAYOUT_WAIT_DAYS applies its longer wait with no other change.
+    `Merchant.seller_tier` follows `Merchant.seller_type` (docs/v2/SIGN-UP.md), and
+    PAYOUT_WAIT_DAYS gives each tier its wait.
     """
     return getattr(merchant, "seller_tier", "") or "business"
 

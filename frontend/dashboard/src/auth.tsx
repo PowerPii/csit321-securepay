@@ -69,6 +69,7 @@ export const CAN: Record<string, Role[]> = {
   integrity: ["administrator"],
   network: ["administrator"],
   keys: ["merchant_operator"],
+  golive: ["merchant_operator"],
   webhooks: ["merchant_operator", "administrator"],
   balance: ["merchant_operator", "administrator"],
   cards: ["merchant_operator", "administrator"],

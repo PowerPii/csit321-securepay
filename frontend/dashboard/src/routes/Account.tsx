@@ -1,9 +1,9 @@
-// Signed-out account pages: D7 business registration and its email verification, and the
+// Signed-out account pages: D7 sign-up (v2: test mode first) and its email verification, and the
 // forgot / reset password pages (FR-ACC-07 to FR-ACC-09, FR-MER-01).
 // Emailed links carry their token in the URL fragment (#token=...), which browsers never send
 // to a server; the page reads it once and removes it from the address bar.
 import {
-  Alert, Box, Button, Checkbox, FormControlLabel, Link as MuiLink, Stack, TextField, Typography,
+  Alert, Box, Button, Link as MuiLink, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography,
 } from "@mui/material";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link as RouterLink } from "react-router-dom";
@@ -31,12 +31,14 @@ function fieldError(error: unknown, field: string): string | undefined {
   return error instanceof ApiError && error.body?.error?.param === field ? error.message : undefined;
 }
 
-// --- D7 Register your business -------------------------------------------------------------
+// --- D7 Sign up (v2 test-mode sign-up, docs/v2/SIGN-UP.md) -------------------------------------
+// A name, an email and a password. Test mode opens as soon as the email is verified; the UEN,
+// bank account and the one administrator check come later, at go-live.
 
 const STEPS = [
   "Verify your email from the link we send",
-  "An administrator reviews the registration",
-  "Once approved, sign in and generate API keys",
+  "Sign in and try everything in test mode straight away",
+  "When you are ready for real payments, add your bank account and we check it once",
 ];
 
 function WhatHappensNext({ children }: { children?: React.ReactNode }) {
@@ -51,16 +53,17 @@ function WhatHappensNext({ children }: { children?: React.ReactNode }) {
   );
 }
 
+type SellerType = "business" | "personal";
+
 export function Register() {
-  const [form, setForm] = useState({
-    business_name: "", registration_number: "", website: "", contact_name: "", email: "", password: "",
-  });
+  const [sellerType, setSellerType] = useState<SellerType>("business");
+  const [form, setForm] = useState({ business_name: "", email: "", password: "" });
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [confirmed, setConfirmed] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [sent, setSent] = useState("");
   const [busy, setBusy] = useState(false);
   const mismatch = confirmPassword !== "" && confirmPassword !== form.password;
+  const personal = sellerType === "personal";
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -68,7 +71,7 @@ export function Register() {
     setBusy(true);
     setError(null);
     try {
-      const reply = await post<{ message: string }>("/register", { ...form, confirmed });
+      const reply = await post<{ message: string }>("/register", { ...form, seller_type: sellerType });
       setSent(reply.message);
     } catch (err) {
       setError(err);
@@ -84,34 +87,46 @@ export function Register() {
       error={!!fieldError(error, name)} helperText={fieldError(error, name)} {...extra}
     />
   );
-  const general = !!error && !(error instanceof ApiError && error.body?.error?.param && error.body.error.param !== "confirmed");
+  const general = !!error && !(error instanceof ApiError && error.body?.error?.param
+    && error.body.error.param in form);
 
   return (
     <Card maxWidth={900}>
       <Box sx={{ display: "grid", gap: 4, gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "3fr 2fr" } }}>
         <Box>
           <Wordmark />
-          <Typography variant="h5" component="h1" mt={2}>Register your business</Typography>
+          <Typography variant="h5" component="h1" mt={2}>Start selling with SecurePay</Typography>
           <Typography color="text.secondary" variant="body2" mt={0.5} mb={3}>
-            Create a merchant account to accept test payments.
+            Sign up in a minute and try payments in test mode. No UEN or bank details yet.
           </Typography>
           {sent ? (
             <Stack gap={2}>
               <Alert severity="success" role="status">{sent}</Alert>
               <Typography variant="body2" color="text.secondary">
-                No email? Check the spam folder. The link works once; if it expires, register again.
+                No email? Check the spam folder. The link works once; if it expires, sign up again.
               </Typography>
               <SignInLink />
             </Stack>
           ) : (
             <Box component="form" onSubmit={submit} noValidate>
+              <Typography variant="body2" fontWeight={600} mb={1} id="seller-type-label">I am selling as</Typography>
+              <ToggleButtonGroup exclusive fullWidth size="small" value={sellerType} aria-labelledby="seller-type-label"
+                onChange={(_, value: SellerType | null) => value && setSellerType(value)} sx={{ mb: 1 }}>
+                <ToggleButton value="business">A registered business</ToggleButton>
+                <ToggleButton value="personal">Myself, no UEN</ToggleButton>
+              </ToggleButtonGroup>
+              <Typography variant="body2" color="text.secondary" mb={2}>
+                {personal
+                  ? "For home businesses and side hustles. You confirm who you are with Singpass before going live, and shoppers see your name as on your NRIC."
+                  : "You give your UEN when you go live."}
+              </Typography>
               <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "1fr 1fr" } }}>
-                {field("business_name", "Business name", { autoFocus: true, autoComplete: "organization" })}
-                {field("registration_number", "Registration number (UEN)", { placeholder: "202612345K" })}
-                {field("website", "Website", { placeholder: "https://", autoComplete: "url" })}
-                {field("contact_name", "Contact name", { autoComplete: "name" })}
                 <Box sx={{ gridColumn: { sm: "1 / -1" } }}>
-                  {field("email", "Contact email", { type: "email", autoComplete: "email" })}
+                  {field("business_name", personal ? "Your name" : "Business name",
+                    { autoFocus: true, autoComplete: personal ? "name" : "organization" })}
+                </Box>
+                <Box sx={{ gridColumn: { sm: "1 / -1" } }}>
+                  {field("email", "Email", { type: "email", autoComplete: "email" })}
                 </Box>
                 {field("password", "Password", { type: "password", autoComplete: "new-password",
                   helperText: fieldError(error, "password") ?? "At least 12 characters" })}
@@ -119,17 +134,21 @@ export function Register() {
                   value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)}
                   error={mismatch} helperText={mismatch ? "The passwords do not match." : undefined} />
               </Box>
-              <FormControlLabel sx={{ mt: 1 }}
-                control={<Checkbox checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />}
-                label={<Typography variant="body2">I confirm the business details are correct</Typography>} />
-              {fieldError(error, "confirmed") && <Alert severity="error">{fieldError(error, "confirmed")}</Alert>}
-              <Button type="submit" variant="contained" size="large" fullWidth sx={{ mt: 1 }}
-                disabled={busy || !confirmed || mismatch || !confirmPassword}>
-                Register business
+              {personal && (
+                <Alert severity="info" sx={{ mt: 2 }}>
+                  Selling from home? HDB and URA allow small home businesses that do not disturb
+                  neighbours: no signboards, no staff who do not live with you, and no customers
+                  queueing at your door. Food sold from home must also follow SFA&apos;s home-based
+                  food rules.
+                </Alert>
+              )}
+              <Button type="submit" variant="contained" size="large" fullWidth sx={{ mt: 2 }}
+                disabled={busy || mismatch || !confirmPassword}>
+                Sign up
               </Button>
               {general && <Alert severity="error" role="alert" sx={{ mt: 2 }}>{message(error)}</Alert>}
               <Typography variant="body2" textAlign="center" mt={2}>
-                Already registered? <SignInLink text="Sign in" />
+                Already have an account? <SignInLink text="Sign in" />
               </Typography>
             </Box>
           )}
@@ -142,7 +161,10 @@ export function Register() {
   );
 }
 
-interface Verified { merchant: { id: string; name: string; status: string }; email: string }
+interface Verified {
+  merchant: { id: string; name: string; status: string; seller_type?: string; live_status?: string };
+  email: string;
+}
 
 // A verification link works once, so the request is sent once per page load even if React
 // runs the effect twice (development StrictMode).
@@ -169,10 +191,10 @@ export function VerifyEmail() {
       <Wordmark />
       {state.done ? (
         <>
-          <Typography variant="h5" component="h1" mt={2}>Registration received</Typography>
+          <Typography variant="h5" component="h1" mt={2}>You are in</Typography>
           <Typography variant="body2" mt={1}>
-            Your email is verified. An administrator will review {state.done.merchant.name}. You can sign in, but no
-            API key is issued until approval. We will email {state.done.email} when it is decided.
+            Your email is verified. Sign in to try {state.done.merchant.name} in test mode now: make a payment link
+            and pay it with a test card. Nobody needs to approve anything until you go live.
           </Typography>
           <Box mt={3}><WhatHappensNext /></Box>
           <Button component={RouterLink} to="/login" variant="contained" fullWidth>Sign in</Button>

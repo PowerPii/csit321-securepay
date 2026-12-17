@@ -53,6 +53,15 @@ class IsActiveMerchant(permissions.BasePermission):
             raise exceptions.PermissionDenied(
                 "This merchant account is not active.", code="merchant_not_active"
             )
+        # v2 (docs/v2/SIGN-UP.md): a personal seller has no API, and a live key works only
+        # while the merchant's go-live is approved.
+        if request.user.is_personal:
+            raise exceptions.PermissionDenied(
+                "Personal sellers take payments with payment links and QR codes only.",
+                code="personal_seller_no_api")
+        if request.auth.livemode and not request.user.can_go_live:
+            raise exceptions.PermissionDenied(
+                "This merchant cannot take live payments yet.", code="merchant_not_live")
         return True
 
 

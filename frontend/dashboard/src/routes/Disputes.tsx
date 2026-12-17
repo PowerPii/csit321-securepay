@@ -29,6 +29,39 @@ export const DISPUTE_REASON: Record<Dispute["reason"], string> = {
 };
 const EVIDENCE_MIN = 20;
 
+/** v2 small-merchant revision: each reason in plain words, for a shop owner who has never
+ *  met a chargeback: what the shopper told their bank, and what proof helps a challenge. */
+export const DISPUTE_EXPLAINED: Record<Dispute["reason"], { meaning: string; proof: string }> = {
+  fraudulent: {
+    meaning: "The cardholder told their bank they did not make this payment. Their card may have been stolen, "
+      + "or they may not recognise your shop's name on their statement.",
+    proof: "Proof the cardholder bought it: the delivery address and who received it, your messages with them, "
+      + "or earlier orders they paid for.",
+  },
+  product_not_received: {
+    meaning: "The shopper told their bank the order never arrived.",
+    proof: "Proof of delivery: the date, the tracking number and who signed for it, or a photo of the handover.",
+  },
+  product_unacceptable: {
+    meaning: "The shopper told their bank the item was faulty or not what you described.",
+    proof: "What you promised and what you sent: your listing at the time, photos of the item, and any messages "
+      + "where you offered a return or a replacement.",
+  },
+  other: {
+    meaning: "The shopper's bank took the payment back for another reason.",
+    proof: "Anything that shows the shopper got what they paid for: the order, the delivery and your messages with them.",
+  },
+};
+
+/** How long is left to answer, in words. */
+export function timeLeft(iso: string, now = Date.now()): string {
+  const ms = new Date(iso).getTime() - now;
+  if (ms <= 0) return "the deadline has passed";
+  const days = Math.floor(ms / 86_400_000);
+  if (days === 0) return "less than a day left";
+  return days === 1 ? "1 day left" : `${days} days left`;
+}
+
 function DisputeDialog({ id, operator, onClose }: { id: string | null; operator: boolean; onClose: () => void }) {
   const client = useQueryClient();
   const [challenging, setChallenging] = useState(false);
@@ -61,9 +94,13 @@ function DisputeDialog({ id, operator, onClose }: { id: string | null; operator:
               <Row label="Taken back" value={`${money(d.amount)} plus a ${money(d.fee)} dispute fee`} />
               <Row label="Reason" value={DISPUTE_REASON[d.reason]} />
               <Row label="Opened" value={longDate(d.created_at)} />
-              {open && <Row label="Answer by" value={longDate(d.respond_by)} />}
+              {open && <Row label="Answer by" value={`${longDate(d.respond_by)} (${timeLeft(d.respond_by)})`} />}
               {d.closed_at && <Row label="Closed" value={longDate(d.closed_at)} />}
               {d.evidence && <Row label="Your evidence" value={<Box sx={{ whiteSpace: "pre-wrap" }}>{d.evidence}</Box>} />}
+            </Box>
+            <Box>
+              <Typography variant="subtitle2" component="h3">What this means</Typography>
+              <Typography variant="body2" color="text.secondary">{DISPUTE_EXPLAINED[d.reason].meaning}</Typography>
             </Box>
             {d.status === "won" && <Alert severity="success">The shopper's bank sided with you: {money(d.amount)} came back. The fee stays.</Alert>}
             {d.status === "lost" && <Alert severity="info">The shopper keeps the money.</Alert>}
@@ -71,7 +108,7 @@ function DisputeDialog({ id, operator, onClose }: { id: string | null; operator:
             {open && operator && challenging && (
               <TextField label="Your evidence" multiline minRows={4} value={evidence} autoFocus
                 onChange={(e) => setEvidence(e.target.value)} inputProps={{ maxLength: 1000 }}
-                helperText={`What shows the payment was right: delivery date, tracking number, who signed for it. ${EVIDENCE_MIN} to 1,000 characters.`} />
+                helperText={`${DISPUTE_EXPLAINED[d.reason].proof} ${EVIDENCE_MIN} to 1,000 characters.`} />
             )}
             {open && operator && !challenging && (
               <DialogContentText>
@@ -119,6 +156,12 @@ export function DisputesPage() {
   return (
     <>
       <PageHeader title="Disputes" subtitle="Payments a shopper's bank charged back" />
+      <Typography variant="body2" color="text.secondary" mb={2} maxWidth={720}>
+        A dispute means a shopper asked their bank to take a payment back. The bank takes the amount and a dispute
+        fee from your balance straight away. If the shopper is right, accept it. If the sale was fine, send your proof
+        before the deadline and the bank decides: if it sides with you, the amount comes back, but the fee does not.
+        If you do nothing by the deadline, the dispute is accepted for you.
+      </Typography>
       <ErrorAlert error={list.error} />
       {operator && d && d.needs_response > 0 && (
         <Alert severity="warning" sx={{ mb: 2 }}>
@@ -158,7 +201,14 @@ export function DisputesPage() {
                     <TableCell>
                       <Badge label={DISPUTE_STATUS[row.status]} tone={row.status === "needs_response" ? "dark" : "neutral"} />
                     </TableCell>
-                    <TableCell>{row.status === "needs_response" ? shortDate(row.respond_by) : ""}</TableCell>
+                    <TableCell>
+                      {row.status === "needs_response" && (
+                        <>
+                          {shortDate(row.respond_by)}
+                          <Typography variant="caption" color="text.secondary" display="block">{timeLeft(row.respond_by)}</Typography>
+                        </>
+                      )}
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>

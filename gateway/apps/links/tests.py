@@ -14,8 +14,9 @@ from apps.payments.models import Payment
 pytestmark = pytest.mark.django_db(databases=["default", "vault"])
 
 LINK = {"name": "Pandan chiffon cake", "amount": 2500, "description": "Whole cake, 20 cm"}
+# A link payment has no email from the shop, so the checkout asks the shopper for one.
 CARD = {"number": "4242424242424242", "expiry_month": 12, "expiry_year": 2030, "cvc": "123",
-        "privacy_consent": True}
+        "email": "shopper@example.com", "privacy_consent": True}
 
 
 def make(operator, key="dash-link-0001", **body):

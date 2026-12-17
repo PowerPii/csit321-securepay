@@ -38,6 +38,19 @@ def _rules() -> dict:
             "payout_minimum": r["PAYOUT_MIN_CENTS"]}
 
 
+def _auto_payout(merchant) -> dict:
+    """When the balance goes out on its own (v2 automatic payouts)."""
+    from apps.ledger import auto_payouts
+
+    return {"hour_sgt": settings.GATEWAY_RULES["AUTO_PAYOUT_HOUR_SGT"],
+            "next_run_at": rfc3339(auto_payouts.next_run()),
+            "wait_days": payouts.wait_days(merchant)}
+
+
+def _payout_row(payout) -> dict:
+    return {**payouts.to_dict(payout), "automatic": payout.automatic}
+
+
 def _kind_total(kind: str, currency: str = "SGD", livemode: bool = False) -> int:
     total = (LedgerAccount.objects.filter(kind=kind, currency=currency, livemode=livemode)
              .aggregate(t=Sum("lines__amount"))["t"] or 0)
@@ -85,6 +98,7 @@ class BalanceView(StaffAPIView):
             return Response({"object": "balance", "scope": "merchant", "livemode": live,
                              "currency": "SGD", **merchant_balance(merchant, live),
                              "next_release": balances.next_release(merchant, live),
+                             "auto_payout": _auto_payout(merchant),
                              "rules": _rules()})
         merchants = (Merchant.objects.filter(ledger_accounts__livemode=live).distinct()
                      .order_by("name"))
@@ -139,7 +153,7 @@ class PayoutListView(StaffAPIView):
         page = bounded_int(params.get("page"), "page", 1, 1, 100_000)
         size = bounded_int(params.get("page_size"), "page_size", 25, 1, 100)
         count = rows.count()
-        data = [payouts.to_dict(p) for p in rows[(page - 1) * size: page * size]]
+        data = [_payout_row(p) for p in rows[(page - 1) * size: page * size]]
         return Response({"object": "list", "count": count, "page": page, "page_size": size,
                          "data": data})
 
@@ -152,7 +166,7 @@ class PayoutListView(StaffAPIView):
                                 actor_type="staff", actor_id=self.staff.public_id,
                                 request_id=getattr(request, "request_id", ""),
                                 livemode=parse_mode(body.get("mode")))
-        return Response(payouts.to_dict(payout), status=status.HTTP_201_CREATED)
+        return Response(_payout_row(payout), status=status.HTTP_201_CREATED)
 
 
 class BankAccountView(StaffAPIView):

@@ -157,6 +157,13 @@ def release_reserves():
     release()
 
 
+def pay_out_automatically():
+    """v2 automatic payouts: once a day, pay each merchant's available balance to the bank."""
+    from apps.ledger.auto_payouts import run_due
+
+    run_due()
+
+
 def send_pending_payouts():
     """v2 bank sandbox: try again for payouts Kopi Bank has not credited yet."""
     from apps.ledger.payouts import send_pending
@@ -206,6 +213,7 @@ JOBS = [
     run_scheduled_checks,
     record_status_sample,
     release_reserves,
+    pay_out_automatically,
     send_pending_payouts,
     sync_disputes,
     watch_network,

@@ -1,7 +1,8 @@
 """Merchant self-registration (FR-MER-01, FR-MER-02, FR-MER-10, FR-ADM-01; wireframes D7, D8).
 
 Sprint 10 "done when": a new merchant signs up, verifies its email, is approved, gets a key and
-receives a webhook.
+receives a webhook. v2 test-mode sign-up (docs/v2/SIGN-UP.md): verifying the email opens test
+mode at once; only live mode waits for an administrator (apps/merchants/test_golive.py).
 """
 import json
 import re
@@ -94,6 +95,7 @@ def test_registration_creates_a_pending_merchant_and_inactive_operator():
     merchant = Merchant.objects.get(registration_number="202612345K")
     assert merchant.status == "pending" and merchant.email_verified_at is None
     assert merchant.name == "New Shop Pte. Ltd." and merchant.self_registered
+    assert merchant.seller_type == "business" and merchant.live_status == "not_started"
     assert not merchant.api_keys.exists()
     account = StaffAccount.objects.get(merchant=merchant)
     assert account.role == "merchant_operator" and not account.user.is_active
@@ -114,7 +116,7 @@ def test_registration_creates_a_pending_merchant_and_inactive_operator():
     ("email", "nobody", "invalid_field"),
     ("password", "short", "weak_password"),
     ("password", "aisha@newshop.example", "weak_password"),
-    ("confirmed", False, "missing_field"),
+    ("seller_type", "company", "invalid_field"),
 ])
 def test_each_field_is_checked(field, value, code):
     r = register(**{field: value})
@@ -122,6 +124,34 @@ def test_each_field_is_checked(field, value, code):
     error = r.json()["error"]
     assert error["code"] == code and error["param"] == field
     assert not Merchant.objects.exists()
+
+
+def test_name_email_and_password_are_enough():
+    r = post(csrf_client(), "/register", {"business_name": "Kopi Corner", "email":
+                                          "kopi@corner.example", "password": PASSWORD})
+    assert r.status_code == 202, r.content
+    merchant = Merchant.objects.get()
+    assert merchant.registration_number == "" and merchant.website == ""
+    assert merchant.seller_type == "business"
+
+
+def test_personal_seller_signs_up_without_a_uen():
+    r = post(csrf_client(), "/register", {"seller_type": "personal", "business_name":
+                                          "Tan Mei Ling", "email": "meiling@home.example",
+                                          "password": PASSWORD})
+    assert r.status_code == 202, r.content
+    merchant = Merchant.objects.get()
+    assert merchant.seller_type == "personal" and merchant.contact_name == "Tan Mei Ling"
+    r = post(csrf_client(), "/register", {"seller_type": "personal", "business_name": "Lim",
+                                          "registration_number": "202612345K",
+                                          "email": "lim@home.example", "password": PASSWORD})
+    assert r.status_code == 400 and r.json()["error"]["param"] == "registration_number"
+
+
+def test_two_sign_ups_without_a_uen_do_not_clash():
+    assert register(registration_number="", email="one@shop.example").status_code == 202
+    assert register(registration_number="", email="two@shop.example").status_code == 202
+    assert Merchant.objects.filter(registration_number="").count() == 2
 
 
 @pytest.mark.parametrize("uen", ["53123456A", "202612345k", "T08LL1234A"])
@@ -167,17 +197,19 @@ def test_registration_needs_csrf_token():
 
 # --- email verification and the administrator notice (FR-MER-02) -----------------------------
 
-def test_verify_email_activates_the_operator_and_notifies_administrators(admin):
+def test_verify_email_opens_test_mode_with_no_wait_for_an_administrator(admin):
     register()
     token = verify_token()
     r = post(csrf_client(), "/register/verify", {"token": token})
     assert r.status_code == 200, r.content
-    assert r.json()["merchant"]["status"] == "pending"
+    assert r.json()["merchant"]["status"] == "active"
+    assert r.json()["merchant"]["live_status"] == "not_started"
     merchant = Merchant.objects.get()
-    assert merchant.email_verified_at is not None
+    assert merchant.email_verified_at is not None and merchant.is_active_merchant
+    assert not merchant.can_go_live
     assert StaffAccount.objects.get(merchant=merchant).user.is_active
-    (notice,) = emails_to(admin.account.email, "new merchant registration")
-    assert "202612345K" in notice.body and "/dashboard/merchants" in notice.body
+    # Administrators hear about the merchant at go-live, not at sign-up.
+    assert not emails_to(admin.account.email, "new merchant registration")
     # The link works once.
     r = post(csrf_client(), "/register/verify", {"token": token})
     assert r.status_code == 400 and r.json()["error"]["code"] == "link_invalid"
@@ -192,20 +224,32 @@ def test_verification_link_expires(admin):
     assert post(csrf_client(), "/register/verify", {"token": token}).status_code == 400
 
 
-def test_pending_operator_can_sign_in_but_has_no_key():
+def test_verified_operator_gets_a_test_key_but_no_live_key_yet():
     register()
     post(csrf_client(), "/register/verify", {"token": verify_token()})
     client = sign_in("aisha@newshop.example")
     me = client.get("/internal/me").json()
-    assert me["role"] == "merchant_operator" and me["merchant"]["status"] == "pending"
+    assert me["role"] == "merchant_operator" and me["merchant"]["status"] == "active"
+    assert me["merchant"]["live_status"] == "not_started"
     own = client.get("/internal/merchant").json()
-    assert own["api_key"] is None and own["can_generate_key"] is False
+    assert own["can_generate_key"] is True and own["can_generate_live_key"] is False
+    r = post(client, "/merchant/api-key", {"mode": "live"})
+    assert r.status_code == 409 and r.json()["error"]["code"] == "merchant_not_live"
     r = post(client, "/merchant/api-key")
-    assert r.status_code == 409 and r.json()["error"]["code"] == "merchant_not_approved"
+    assert r.status_code == 201 and r.json()["credentials"]["api_key"].startswith("sp_test_")
     assert client.get("/internal/payments").json()["count"] == 0
 
 
-# --- administrator approval (FR-ADM-01) ------------------------------------------------------
+def test_a_pre_v2_pending_registration_still_has_no_key():
+    register()
+    post(csrf_client(), "/register/verify", {"token": verify_token()})
+    Merchant.objects.update(status="pending")  # verified before v2, still waiting
+    client = sign_in("aisha@newshop.example")
+    r = post(client, "/merchant/api-key")
+    assert r.status_code == 409 and r.json()["error"]["code"] == "merchant_not_approved"
+
+
+# --- administrator approval of registrations made before v2 (FR-ADM-01) ---------------------
 
 def test_unverified_registration_cannot_be_approved(admin):
     register()
@@ -219,6 +263,7 @@ def test_unverified_registration_cannot_be_approved(admin):
 def test_approval_tells_the_merchant_and_never_shows_the_key_to_the_admin(admin):
     register()
     post(csrf_client(), "/register/verify", {"token": verify_token()})
+    Merchant.objects.update(status="pending")  # verified before v2
     merchant = Merchant.objects.get()
     r = post(admin, f"/merchants/{merchant.public_id}/approve")
     assert r.status_code == 200, r.content
@@ -230,6 +275,7 @@ def test_approval_tells_the_merchant_and_never_shows_the_key_to_the_admin(admin)
 def test_rejection_gives_a_reason_and_frees_the_business_to_apply_again(admin):
     register()
     post(csrf_client(), "/register/verify", {"token": verify_token()})
+    Merchant.objects.update(status="pending")  # verified before v2
     merchant = Merchant.objects.get()
     r = post(admin, f"/merchants/{merchant.public_id}/reject", {"reason": "UEN not found"})
     assert r.status_code == 200
@@ -267,7 +313,7 @@ def test_operator_of_another_role_cannot_use_d8(admin):
     assert admin.get("/internal/merchant").status_code == 403
 
 
-def test_new_merchant_signs_up_verifies_is_approved_gets_a_key_and_receives_a_webhook(
+def test_new_merchant_signs_up_tests_goes_live_gets_keys_and_receives_a_webhook(
         admin, fake_sim, monkeypatch, settings):
     received = []
 
@@ -278,15 +324,14 @@ def test_new_merchant_signs_up_verifies_is_approved_gets_a_key_and_receives_a_we
     monkeypatch.setattr(delivery, "TRANSPORT", httpx.MockTransport(endpoint))
     settings.WEBHOOK_ALLOWED_PRIVATE_HOSTS = frozenset({"hooks.newshop.example"})
 
-    # 1. Sign up (D7) and verify the email.
+    # 1. Sign up (D7) and verify the email: test mode is open at once.
     assert register().status_code == 202
     assert post(csrf_client(), "/register/verify", {"token": verify_token()}).status_code == 200
     operator = sign_in("aisha@newshop.example")
     assert post(operator, "/merchant/webhook", {"webhook_url": HOOK}).status_code == 200
 
-    # 2. An administrator approves the merchant and its webhook address.
+    # 2. An administrator approves the webhook address (FR-ADM-13).
     merchant = Merchant.objects.get(registration_number="202612345K")
-    assert post(admin, f"/merchants/{merchant.public_id}/approve").status_code == 200
     assert post(admin, f"/merchants/{merchant.public_id}/webhook",
                 {"approved": True}).status_code == 200
 
@@ -298,7 +343,16 @@ def test_new_merchant_signs_up_verifies_is_approved_gets_a_key_and_receives_a_we
     again = post(operator, "/merchant/api-key")
     assert again.status_code == 409 and again.json()["error"]["code"] == "api_key_exists"
     assert "credentials" not in operator.get("/internal/merchant").json()
-    # v2: a live key next to it. The signing secret is shared, so it is kept (null here).
+    # v2: a live key waits for the one go-live check.
+    r = post(operator, "/merchant/api-key", {"mode": "live"})
+    assert r.status_code == 409 and r.json()["error"]["code"] == "merchant_not_live"
+    r = post(operator, "/merchant/go-live", {"bank": "DBS", "account_name": "New Shop Pte. Ltd.",
+                                             "account_number": "123-456789-0",
+                                             "registration_number": "202612345K",
+                                             "confirmed": True})
+    assert r.status_code == 202, r.content
+    assert post(admin, f"/merchants/{merchant.public_id}/live/approve").status_code == 200
+    # The signing secret is shared by both modes, so it is kept (null here).
     live = post(operator, "/merchant/api-key", {"mode": "live"})
     assert live.status_code == 201, live.content
     assert live.json()["credentials"]["api_key"].startswith("sp_live_")

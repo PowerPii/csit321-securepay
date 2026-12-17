@@ -8,7 +8,7 @@ import {
 import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { api } from "../api/client";
+import { api, type Staff } from "../api/client";
 import { CAN, useSignOut, useStaff } from "../auth";
 import { minSec, useIdleSignOut } from "../idle";
 import { ModeProvider, useMode } from "../mode";
@@ -28,6 +28,7 @@ const NAV: { to: string; label: string; page: keyof typeof CAN; group: "Payments
   { to: "/merchants", label: "Merchants", page: "merchants", group: "Payments" },
   { to: "/api-keys", label: "API keys", page: "keys", group: "Payments" },
   { to: "/webhooks", label: "Webhooks", page: "webhooks", group: "Payments" },
+  { to: "/go-live", label: "Go live", page: "golive", group: "Payments" },
   { to: "/reviews", label: "Fraud review", page: "reviews", group: "Fraud" },
   { to: "/alerts", label: "Fraud alerts", page: "alerts", group: "Fraud" },
   { to: "/live-risk", label: "Live risk", page: "stream", group: "Fraud" },
@@ -44,6 +45,12 @@ const NAV: { to: string; label: string; page: keyof typeof CAN; group: "Payments
   { to: "/integrity", label: "Integrity and keys", page: "integrity", group: "Admin" },
   { to: "/network", label: "Network health", page: "network", group: "Admin" },
 ];
+
+/** v2: personal sellers take payments with links and QR codes only, so they have no API keys
+ * or webhooks pages. */
+function hiddenFor(staff: Staff, page: keyof typeof CAN): boolean {
+  return staff.merchant?.seller_type === "personal" && (page === "keys" || page === "webhooks");
+}
 
 /** NFR-PER-03: a new fraud alert shows on the dashboard within 10 seconds (polled every 5). */
 function useUnreadAlerts(enabled: boolean): number {
@@ -106,7 +113,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       <Wordmark />
       <Typography variant="body2" color="text.secondary" mt={0.5} mb={3}>Dashboard</Typography>
       <List component="nav" aria-label="Main" disablePadding sx={{ flexGrow: 1 }}>
-        {NAV.filter((n) => CAN[n.page].includes(staff.role)).map((n, i, shown) => {
+        {NAV.filter((n) => CAN[n.page].includes(staff.role) && !hiddenFor(staff, n.page)).map((n, i, shown) => {
           const active = location.pathname.startsWith(n.to);
           const groupStart = i === 0 || shown[i - 1].group !== n.group;
           return (

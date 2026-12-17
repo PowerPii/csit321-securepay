@@ -58,7 +58,11 @@ export interface Staff {
   name: string;
   role: Role;
   role_label: string;
-  merchant: { id: string; name: string; status?: Merchant["status"] } | null;
+  merchant: {
+    id: string; name: string; status?: Merchant["status"];
+    /** v2 small-merchant revision (docs/v2/SIGN-UP.md). Older gateways leave these out. */
+    seller_type?: SellerType; live_status?: LiveStatus;
+  } | null;
   idle_minutes?: number; // FR-ACC-10: signed out after this many idle minutes
   idle_warning_minutes?: number; // ... and warned this many minutes in
   backup_codes_left?: number; // one-time backup codes for two-step verification
@@ -421,6 +425,41 @@ export interface Merchant {
     contact_email: string;
     email_verified_at: string | null;
   } | null;
+  /** v2 small-merchant revision. Older gateways leave these out. */
+  seller_type?: SellerType;
+  live_status?: LiveStatus;
+  live_status_reason?: string | null;
+  identity?: { name: string | null; nric: string | null; verified_at: string | null } | null;
+  pending_request?: LiveRequest | null;
+}
+
+/** v2 (docs/v2/SIGN-UP.md): a business, or a personal seller with no UEN. */
+export type SellerType = "business" | "personal";
+export type LiveStatus = "not_started" | "pending" | "approved" | "rejected";
+
+/** A go-live (or move-up-to-business) request waiting for an administrator. */
+export interface LiveRequest {
+  id: string;
+  kind: "go_live" | "upgrade";
+  seller_type: SellerType;
+  status: "pending" | "approved" | "rejected";
+  business_name: string;
+  registration_number: string | null;
+  website: string | null;
+  bank: string;
+  account_name: string;
+  account_last4: string;
+  reason: string | null;
+  created_at: string;
+  decided_at: string | null;
+}
+
+export type ChecklistKey = "verify_email" | "create_link" | "test_payment" | "share_link" | "go_live";
+
+export interface Checklist {
+  steps: { key: ChecklistKey; done: boolean; available?: boolean }[];
+  complete: boolean;
+  dismissed: boolean;
 }
 
 /** The signed-in operator's own merchant (D8). */
@@ -450,6 +489,18 @@ export interface OwnMerchant {
   /** `signing_secret` is null when a second key was generated: the shared secret is kept. */
   credentials?: { api_key: string; signing_secret: string | null };
   revoked_keys?: { id: string; mode?: KeyMode; hint: string; created_at: string; revoked_at: string }[];
+  /** v2 small-merchant revision (docs/v2/SIGN-UP.md). Older gateways leave these out. */
+  seller_type?: SellerType;
+  live_status?: LiveStatus;
+  live_status_reason?: string | null;
+  can_use_api?: boolean;
+  website?: string | null;
+  identity?: { verified: boolean; name: string | null; nric: string | null; verified_at: string | null } | null;
+  payout_account?: { bank: string; account_name: string; account_last4: string } | null;
+  pending_request?: LiveRequest | null;
+  limits?: { monthly_cap: number | null; used_this_month: number; left_this_month: number | null;
+    payout_wait_days: number } | null;
+  checklist?: Checklist;
 }
 
 export interface AuditRow {

@@ -8,6 +8,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { api, type PaymentRow } from "../api/client";
 import { useStaff } from "../auth";
 import { Badge, ErrorAlert, PageHeader, Section, Tile, RowAction, visuallyHidden } from "../components/ui";
+import { GetStarted } from "../components/GetStarted";
 import { money, riskLabel, shortDate, statusLabel, statusTone } from "../format";
 
 export interface Overview {
@@ -130,6 +131,7 @@ export default function OverviewPage() {
   return (
     <>
       <PageHeader title="Overview" subtitle={allMerchants ? "All merchants, Singapore time" : `${staff.merchant?.name ?? "Your shop"}, Singapore time`} />
+      {staff.role === "merchant_operator" && <Box mb={2.5}><GetStarted /></Box>}
       <ErrorAlert error={q.error} />
       {d && (
         <Stack gap={2.5}>

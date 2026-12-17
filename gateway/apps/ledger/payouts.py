@@ -18,6 +18,7 @@ from apps.common.errors import ApiError, invalid
 from apps.common.ids import new_id
 from apps.ledger import posting
 from apps.ledger.models import LedgerAccount, Payout
+from apps.merchants import tiers
 
 logger = logging.getLogger(__name__)
 RETRY_AFTER = timedelta(seconds=30)
@@ -41,9 +42,14 @@ def create(merchant, amount, *, actor_type: str, actor_id: str, request_id: str 
         # The lock makes balance check + posting one step: concurrent payouts queue here.
         LedgerAccount.objects.select_for_update().get(pk=available.pk)
         balance = available.balance()
-        if amount > balance:
+        # v2 personal sellers: money from recent payments waits before it can be paid out.
+        held = tiers.held_for_payout(merchant, currency=currency, livemode=livemode)
+        if amount > balance - held:
             raise ApiError(422, "insufficient_balance",
-                           f"Only {_dollars(max(balance, 0))} is available to pay out.",
+                           f"Only {_dollars(max(balance - held, 0))} is available to pay out."
+                           + (f" {_dollars(min(held, max(balance, 0)))} from payments in the "
+                              f"last {tiers.payout_wait_days()} days is still waiting."
+                              if held > 0 else ""),
                            param="amount")
         payout = Payout(public_id=new_id("po"), merchant=merchant, livemode=livemode,
                         amount=amount, currency=currency, requested_by=actor_id,

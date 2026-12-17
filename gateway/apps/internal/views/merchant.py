@@ -27,6 +27,7 @@ from apps.common.timefmt import rfc3339
 from apps.common.views import body_or_empty
 from apps.internal.access import OPERATOR, StaffAPIView
 from apps.internal.views.admin import _webhook_url
+from apps.merchants import golive, tiers
 from apps.merchants.models import ApiKey, Merchant, parse_mode
 
 
@@ -50,13 +51,33 @@ def own_merchant_to_dict(merchant: Merchant) -> dict:
         # v2: one active key per mode. `api_key` stays the test key, as in v1.
         "api_key": _key_to_dict(test_key),
         "live_api_key": _key_to_dict(live_key),
-        "can_generate_key": merchant.is_active_merchant and test_key is None,
-        "can_generate_live_key": merchant.is_active_merchant and live_key is None,
+        "can_generate_key": (merchant.is_active_merchant and not merchant.is_personal
+                             and test_key is None),
+        "can_generate_live_key": (merchant.can_go_live and not merchant.is_personal
+                                  and live_key is None),
         "revoked_keys": [{"id": k.public_id, "mode": k.mode, "hint": k.hint + "…",
                           "created_at": rfc3339(k.created_at),
                           "revoked_at": rfc3339(k.revoked_at)}
                          for k in merchant.api_keys.filter(revoked_at__isnull=False)
                          .order_by("-revoked_at")[:5]],
+        # v2 small-merchant revision (docs/v2/SIGN-UP.md)
+        "seller_type": merchant.seller_type,
+        "live_status": merchant.live_status,
+        "live_status_reason": merchant.live_status_reason or None,
+        "can_use_api": not merchant.is_personal,
+        "website": merchant.website or None,
+        "identity": ({"verified": merchant.identity_verified_at is not None,
+                      "name": merchant.identity_name or None,
+                      "nric": merchant.identity_nric_masked or None,
+                      "verified_at": rfc3339(merchant.identity_verified_at)}
+                     if merchant.is_personal else None),
+        "payout_account": ({"bank": merchant.payout_bank,
+                            "account_name": merchant.payout_account_name,
+                            "account_last4": merchant.payout_account_last4}
+                           if merchant.payout_account_last4 else None),
+        "pending_request": golive.application_to_dict(golive.pending(merchant)),
+        "limits": tiers.limits(merchant),
+        "checklist": golive.checklist(merchant),
     }
 
 
@@ -93,6 +114,11 @@ class OwnApiKeyView(_OwnMerchantView):
             if not merchant.is_active_merchant:
                 raise ApiError(409, "merchant_not_approved", "An API key can be generated once "
                                "an administrator has approved the merchant.")
+            if merchant.is_personal:
+                raise tiers.personal_no_api()
+            if livemode and not merchant.can_go_live:
+                raise ApiError(409, "merchant_not_live", "A live API key can be generated once "
+                               "your go-live request is approved.")
             active = merchant.api_keys.filter(revoked_at__isnull=True)
             if active.filter(livemode=livemode).exists():
                 raise ApiError(409, "api_key_exists", f"This merchant already has an active "
@@ -186,6 +212,8 @@ class OwnWebhookView(_OwnMerchantView):
                                    Merchant.Status.DEACTIVATED):
                 raise ApiError(409, "merchant_not_active", "This merchant cannot change its "
                                "webhook address.")
+            if merchant.is_personal:
+                raise tiers.personal_no_api()
             if url == merchant.webhook_url:
                 return Response(own_merchant_to_dict(merchant))
             merchant.webhook_url = url
@@ -197,4 +225,47 @@ class OwnWebhookView(_OwnMerchantView):
                 f"Hello,\n\n{merchant.name} submitted a webhook address for approval:\n\n{url}"
                 f"\n\nNo webhooks go to it until it is approved. Review it at "
                 f"{mail.dashboard_link('merchants')}.")
+        return Response(own_merchant_to_dict(merchant))
+
+
+class OwnIdentityView(_OwnMerchantView):
+    """GET: the notice a personal seller agrees to. POST {consent, nric, name}: the simulated
+    Singpass Myinfo result (docs/v2/SIGN-UP.md)."""
+
+    def get(self, request):
+        return Response({"notice": golive.IDENTITY_NOTICE,
+                         "notice_version": golive.IDENTITY_NOTICE_VERSION})
+
+    def post(self, request):
+        merchant = golive.verify_identity(self.staff, body_or_empty(request),
+                                          request.request_id)
+        return Response(own_merchant_to_dict(merchant))
+
+
+class OwnGoLiveView(_OwnMerchantView):
+    """POST {bank, account_name, account_number, registration_number?, website?, confirmed}:
+    the one go-live request an administrator checks."""
+
+    def post(self, request):
+        golive.submit_go_live(self.staff, body_or_empty(request), request.request_id)
+        merchant = Merchant.objects.get(pk=self.staff.merchant_id)
+        return Response(own_merchant_to_dict(merchant), status=status.HTTP_202_ACCEPTED)
+
+
+class OwnUpgradeView(_OwnMerchantView):
+    """POST {business_name, registration_number, website?, bank..}: personal seller to
+    business. Same merchant: payments, links and balance stay."""
+
+    def post(self, request):
+        merchant = golive.submit_upgrade(self.staff, body_or_empty(request),
+                                         request.request_id)
+        return Response(own_merchant_to_dict(merchant))
+
+
+class OwnChecklistView(_OwnMerchantView):
+    """POST {action: shared|dismiss|show}: the checklist steps the gateway cannot see."""
+
+    def post(self, request):
+        merchant = golive.mark_checklist(self.staff, body_or_empty(request).get("action"),
+                                         request.request_id)
         return Response(own_merchant_to_dict(merchant))

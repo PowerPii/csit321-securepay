@@ -248,6 +248,13 @@ GATEWAY_RULES = {
     # 180 days (the chargeback window); 7 keeps a release visible within a sprint and a demo.
     "RESERVE_HOLD_DAYS": 7,
     "PAYOUT_MIN_CENTS": 100,  # S$1.00, the smallest payout a merchant can ask for
+    # v2 small-merchant revision: the personal seller tier (docs/v2/SIGN-UP.md) is for
+    # people who sell with no UEN. PLACEHOLDER values, the team still has to set them:
+    # the most live payments a personal seller can take in one Singapore calendar month
+    # (S$5,000), and how many days money from a payment waits before a personal seller
+    # can pay it out (business sellers wait only for the reserve, RESERVE_HOLD_DAYS).
+    "PERSONAL_SELLER_MONTHLY_CAP_CENTS": 500_000,  # PLACEHOLDER: team to set
+    "PERSONAL_SELLER_PAYOUT_WAIT_DAYS": 7,  # PLACEHOLDER: team to set
     # v2 chargebacks (docs/v2/CHARGEBACKS.md), fee and days confirmed by Fifa 2 Dec 2026.
     # The fee each chargeback costs the merchant,
     # kept even when the merchant wins (as Stripe does); real fees are about S$15 to S$25.

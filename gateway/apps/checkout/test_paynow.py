@@ -193,6 +193,13 @@ def test_the_amount_shown_must_match(browser, payment, sim):
     assert sim.paynow == {}
 
 
+def test_no_paynow_without_a_bank_app_to_scan_into(browser, payment, sim, settings):
+    settings.BANK_APP_URL = ""
+    r = start(browser, payment)
+    assert r.status_code == 409 and r.json()["error"]["code"] == "paynow_unavailable"
+    assert sim.paynow == {}
+
+
 def test_a_bank_that_does_not_answer_leaves_the_card_open(browser, payment, sim):
     sim.paynow_mode = "hang"
     r = start(browser, payment)

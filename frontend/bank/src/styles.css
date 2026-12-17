@@ -319,3 +319,11 @@ main:has(.banking) { max-width: 1160px; }
 @media (prefers-reduced-motion: reduce) {
   .chevron { transition: none; }
 }
+
+/* v2 simulated PayNow (PayNow.tsx): pay a shop's checkout QR from this account. */
+.paynow { max-width: 560px; margin: 32px auto; }
+.paynow-summary { display: grid; gap: 8px; margin: 0; }
+.paynow-summary div { display: flex; justify-content: space-between; gap: 12px; }
+.paynow-summary dt { color: var(--muted, #5b6470); }
+.paynow-summary dd { margin: 0; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.paynow-summary .amount { font-size: 1.25rem; }

@@ -130,6 +130,9 @@ def start(payment: Payment, body: dict, request_id: str) -> Payment:
     if payment.currency != "SGD":
         raise invalid("paynow_sgd_only", "PayNow is for payments in Singapore dollars. Pay "
                       "by card instead.")
+    if not settings.BANK_APP_URL:  # no Kopi Bank app to scan the QR into
+        raise ApiError(409, "paynow_unavailable", "PayNow isn't available on this checkout. "
+                       "Pay by card instead.")
     if body.get("privacy_consent") is not True:
         raise invalid("privacy_consent_required", "Agree to the privacy notice to pay.",
                       param="privacy_consent")

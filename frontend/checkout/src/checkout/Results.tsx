@@ -3,6 +3,7 @@ import type { Session } from "../api";
 import { brandName, formatDate, money } from "../format";
 import { Row } from "../ui";
 import { CheckIcon, CrossIcon, WarnIcon, ClockIcon } from "./icons";
+import { PAYNOW_NAME } from "./PayNowPay";
 
 const AUTO_RETURN_SECONDS = 5;
 
@@ -16,6 +17,7 @@ export function Checking({ session }: { session: Session }) {
         <Row label="Merchant">{session.merchant.name}</Row>
         <Row label="Amount">{money(session.amount, session.currency)}</Row>
         {session.card && <Row label="Card">{brandName(session.card.brand)} •••• {session.card.last4}{session.card.network_token_last4 ? " (saved card)" : ""}</Row>}
+        {session.payment_method === "paynow" && <Row label="Paid with">{PAYNOW_NAME}</Row>}
       </dl>
     </div>
   );
@@ -47,6 +49,7 @@ export function Approved({ session }: { session: Session }) {
         <Row label="Payment reference">{session.reference}</Row>
         {session.authorised_at && <Row label="Date">{formatDate(session.authorised_at)}</Row>}
         {session.card && <Row label="Card">{brandName(session.card.brand)} •••• {session.card.last4}{session.card.network_token_last4 ? " (saved card)" : ""}</Row>}
+        {session.payment_method === "paynow" && <Row label="Paid with">{PAYNOW_NAME}</Row>}
         <Row label="Status"><span className="badge dark">Paid</span></Row>
       </dl>
       {session.customer_email_masked && (
@@ -127,7 +130,12 @@ export function NotCompleted({ session }: { session: Session }) {
         {v.icon === "cross" ? <CrossIcon /> : v.icon === "warn" ? <WarnIcon /> : <ClockIcon />}
         {v.title}
       </h1>
-      <p className="muted">{v.text(m)}</p>
+      {session.payment_method === "paynow" && session.paynow ? (
+        // The shopper paid at Kopi Bank, so money did leave their account: the bank gives it back.
+        <p className="muted">Kopi Bank gives the money you paid by PayNow back to your account.{session.result === "declined" ? " You can try a card instead." : ""}</p>
+      ) : (
+        <p className="muted">{v.text(m)}</p>
+      )}
       {session.reference && <p className="muted small">Payment reference {session.reference}</p>}
       {session.result === "pending" && session.reference && (
         // The same reference and status page as the receipt email (apps/guest/receipts.py).

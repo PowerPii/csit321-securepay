@@ -145,6 +145,7 @@ services:
       # outside visitor (apps.status).
       STATUS_GATEWAY_URL: https://gateway.${DOMAIN}
       STATUS_SHOP_URL: https://shop.${DOMAIN}
+      STATUS_BANK_URL: https://bank.${DOMAIN}
     volumes:
       - caddy_ca:/caddy-ca:ro
     secrets:

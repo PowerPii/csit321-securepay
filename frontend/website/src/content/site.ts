@@ -37,6 +37,7 @@ export const NAV = [
   { label: "Security", to: "/security" },
   { label: "Pricing", to: "/pricing" },
   { label: "About", to: "/about" },
+  { label: "Help", to: "/help" },
 ];
 
 export const RULES = {

@@ -7,7 +7,8 @@ from django.utils import timezone
 from apps.status import service
 from apps.status.models import StatusSample
 
-ALL_UP = {"api": True, "database": True, "worker": True, "network": True, "shop": True}
+ALL_UP = {"api": True, "database": True, "worker": True, "network": True, "payouts": True,
+          "bank": True, "shop": True}
 T0 = datetime(2026, 11, 19, 0, 0, tzinfo=UTC)  # 8 am in Singapore
 
 
@@ -82,11 +83,12 @@ def test_record_sample_every_five_minutes_and_prunes_old_ones(monkeypatch):
 def test_check_now_probes_only_configured_parts(settings, monkeypatch):
     calls = []
     monkeypatch.setattr(service, "_answers", lambda url, verify: calls.append(url) or True)
+    monkeypatch.setattr(service, "payouts_moving", lambda: True)
     settings.STATUS_GATEWAY_URL = ""
     settings.STATUS_SHOP_URL = "https://shop.example.test"
     settings.SIMULATOR_URL = "https://sim.example.test/"
     results = service.check_now()
-    assert list(results) == ["database", "worker", "network", "shop"]
+    assert list(results) == ["database", "worker", "network", "payouts", "shop"]
     assert calls == ["https://sim.example.test/healthz", "https://shop.example.test/healthz"]
 
 
@@ -134,7 +136,8 @@ def test_status_json_with_no_samples_yet_and_a_stopped_worker(client):
     assert data["status"] == "partial_outage"
     states = {c["id"]: c["status"] for c in data["components"]}
     assert states == {"api": "operational", "database": "operational", "worker": "outage",
-                      "network": "unknown", "shop": "unknown"}
+                      "network": "unknown", "payouts": "unknown", "bank": "unknown",
+                      "shop": "unknown"}
     assert data["measured_since"] is None and data["incidents"] == []
 
 
@@ -172,3 +175,37 @@ def test_status_json_when_the_rate_limit_counter_cannot_be_read(client, monkeypa
     data = response.json()
     assert data["status"] == "major_outage"
     assert {c["id"]: c["status"] for c in data["components"]}["database"] == "outage"
+
+
+@pytest.mark.django_db
+def test_payouts_are_down_only_when_one_has_waited_too_long_for_the_bank(shop):
+    from apps.ledger.models import Payout
+
+    now = timezone.now()
+    assert service.payouts_moving(now)
+    Payout.objects.create(public_id="po_status_new", merchant=shop.merchant, amount=500,
+                          status=Payout.Status.PENDING, created_at=now - timedelta(minutes=5))
+    Payout.objects.create(public_id="po_status_paid", merchant=shop.merchant, amount=500,
+                          status=Payout.Status.PAID, created_at=now - timedelta(days=2))
+    assert service.payouts_moving(now)  # one just made, one long paid: both normal
+    Payout.objects.create(public_id="po_status_stuck", merchant=shop.merchant, amount=500,
+                          status=Payout.Status.PENDING,
+                          created_at=now - service.PAYOUT_STUCK - timedelta(minutes=1))
+    assert not service.payouts_moving(now)
+
+
+@pytest.mark.django_db(databases=["default", "vault"])
+def test_kopi_bank_is_checked_only_when_its_address_is_set(settings, monkeypatch):
+    asked = []
+
+    def answers(url, verify):
+        asked.append(url)
+        return "bank." not in url
+
+    monkeypatch.setattr(service, "_answers", answers)
+    settings.STATUS_BANK_URL = ""
+    assert "bank" not in service.check_now()
+    settings.STATUS_BANK_URL = "https://bank.example.test"
+    results = service.check_now()
+    assert results["bank"] is False and results["payouts"] is True
+    assert "https://bank.example.test/" in asked

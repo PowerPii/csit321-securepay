@@ -73,6 +73,7 @@ def test_a_business_account_has_its_uen_a_card_and_opens_empty(shop):
     assert account["card"]["last4"] and account["transactions"] == []
     assert account["paynow"]["proxy_type"] == "uen" and account["paynow"]["proxy"] == UEN
     assert sgqr.parse(account["paynow"]["qr_payload"]).proxy == UEN
+    assert account["paynow"]["qr_svg"].startswith("data:image/svg+xml")
 
 
 @pytest.mark.parametrize("extra, code", [

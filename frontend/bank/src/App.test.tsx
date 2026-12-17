@@ -87,7 +87,12 @@ describe("Kopi Bank", () => {
     expect(await screen.findByText("Hello, Ana")).toBeTruthy();
     const [url, init] = fetchMock.mock.calls[1];
     expect(url).toBe("/api/signup");
-    expect(JSON.parse(init.body)).toEqual({ name: "Ana Tan", email: "ana@example.com", password: "correct horse battery" });
+    expect(JSON.parse(init.body)).toEqual({
+      kind: "personal",
+      name: "Ana Tan",
+      email: "ana@example.com",
+      password: "correct horse battery",
+    });
   });
 
   it("shows a field error from the bank", async () => {
@@ -109,7 +114,7 @@ describe("Kopi Bank", () => {
     expect(screen.getByText("On hold")).toBeTruthy();
     expect(screen.getByText("−S$45.90")).toBeTruthy();
     expect(screen.getByText("•••• •••• •••• 4242")).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "A checkout is waiting for your code" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "A checkout is waiting for you" })).toBeTruthy();
     expect(screen.getByLabelText("Code 4 8 2 9 1 3")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Show card details" }));
     fireEvent.change(screen.getByLabelText(/Enter your password/), { target: { value: "correct horse battery" } });
@@ -144,6 +149,52 @@ describe("Kopi Bank", () => {
     expect(screen.getByText("SPB000000001")).toBeTruthy();
     const results = await axe.run(container, { rules: { "color-contrast": { enabled: false } } });
     expect(results.violations.map((v) => v.id)).toEqual([]);
+  });
+
+  it("opens a business account under its UEN", async () => {
+    fetchMock.mockImplementationOnce(() => reply(401, {}));
+    render(<App />);
+    fireEvent.click(await screen.findByRole("tab", { name: "Open an account" }));
+    fireEvent.click(screen.getByRole("radio", { name: /Business/ }));
+    expect(screen.getByRole("heading", { name: "Open a business account" })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Registered business name"), { target: { value: "Kopi Corner Pte. Ltd." } });
+    fireEvent.change(screen.getByLabelText("UEN"), { target: { value: "53123456A" } });
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "hello@kopi.example" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "correct horse battery" } });
+    fetchMock.mockImplementationOnce(() =>
+      reply(201, { ...account, kind: "business", name: "Kopi Corner Pte. Ltd.", registration_number: "53123456A" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Open my account" }));
+    expect(await screen.findByText("Business account", { exact: false })).toBeTruthy();
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({
+      kind: "business",
+      name: "Kopi Corner Pte. Ltd.",
+      email: "hello@kopi.example",
+      password: "correct horse battery",
+      registration_number: "53123456A",
+    });
+  });
+
+  it("approves a card payment in Messages", async () => {
+    const waiting = {
+      ...account,
+      messages: [{ ...account.messages[0], can_approve: true, amount: 60_000, merchant_name: "Demo Shop", last4: "4242" }],
+    };
+    fetchMock.mockImplementationOnce(() => reply(200, waiting));
+    render(<App />);
+    await screen.findByText("Hello, Ana");
+    fireEvent.click(screen.getByRole("link", { name: /Messages/ }));
+    const approved = {
+      ...account,
+      messages: [{ ...waiting.messages[0], status: "authenticated", can_approve: false }],
+    };
+    fetchMock.mockImplementationOnce(() => reply(200, approved));
+    fireEvent.click(screen.getByRole("button", { name: "Approve payment" }));
+    expect(await screen.findByText("Payment approved", { exact: false })).toBeTruthy();
+    const [url, init] = fetchMock.mock.calls[1];
+    expect(url).toBe("/api/approvals/3ds_x");
+    expect(JSON.parse(init.body)).toEqual({ decision: "approve" });
+    expect(screen.queryByRole("button", { name: "Approve payment" })).toBeNull();
   });
 
   it("goes back to sign-in when the session has ended", async () => {

@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from "react";
-import { ApiError, getSession, passkeyOptions, resendCode, verify, verifyPasskey } from "../api";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { ApiError, checkBankApproval, getSession, passkeyOptions, resendCode, verify, verifyPasskey } from "../api";
 import { PasskeyCancelled, passkeysSupported, signWithPasskey } from "../passkeys";
 import { countdown, money } from "../format";
 import { Field } from "../ui";
@@ -7,6 +7,9 @@ import { LockIcon } from "./icons";
 import { Checking } from "./Results";
 import { useSessionExpiry, type SessionFormProps } from "./session";
 import { BankChallenge } from "./BankChallenge";
+
+/** How often the bank's challenge asks whether the shopper approved in the Kopi Bank app. */
+export const BANK_APPROVAL_POLL_MS = 3_000;
 
 export function VerifyCode({
   sessionId,
@@ -20,6 +23,21 @@ export function VerifyCode({
   const [busy, setBusy] = useState(false);
   const [verifying, setVerifying] = useState(false);
   const now = useSessionExpiry({ sessionId, session, onUpdate });
+  const update = useRef(onUpdate);
+  update.current = onUpdate;
+  const inApp = v?.issuer_challenge?.delivery === "bank_app";
+
+  // v2: approved (or declined) in the Kopi Bank app? Asked every few seconds while waiting.
+  useEffect(() => {
+    if (!inApp || verifying) return;
+    let live = true;
+    const t = window.setInterval(() => {
+      checkBankApproval(sessionId)
+        .then((s) => { if (live && s.status !== "verification_required") update.current(s); })
+        .catch(() => undefined); // the bank was slow: ask again next time
+    }, BANK_APPROVAL_POLL_MS);
+    return () => { live = false; window.clearInterval(t); };
+  }, [sessionId, inApp, verifying]);
 
   const fail = (err: unknown) => {
     const e = err instanceof ApiError ? err : new ApiError(0, "unknown_error", "Something went wrong.");

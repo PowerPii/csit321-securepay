@@ -1,13 +1,16 @@
 import { FormEvent, useState } from "react";
-import { Account, bank, BankError } from "./api";
+import { Account, AccountKind, bank, BankError } from "./api";
 import { Glass } from "./Brand";
 
 type Mode = "sign-in" | "sign-up";
 
-/** Sign in, or open a personal account (S$1,000 welcome credit and a debit card). */
+/** Sign in, or open an account: personal (S$1,000 welcome credit and a debit card) or
+ * business (under the company's UEN, for receiving SecurePay payouts). */
 export default function Welcome({ onSignedIn }: { onSignedIn: (a: Account) => void }) {
   const [mode, setMode] = useState<Mode>("sign-in");
+  const [kind, setKind] = useState<AccountKind>("personal");
   const [name, setName] = useState("");
+  const [uen, setUen] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<BankError | null>(null);
@@ -23,7 +26,17 @@ export default function Welcome({ onSignedIn }: { onSignedIn: (a: Account) => vo
     setBusy(true);
     setError(null);
     try {
-      onSignedIn(mode === "sign-in" ? await bank.signIn(email, password) : await bank.signUp(name, email, password));
+      onSignedIn(
+        mode === "sign-in"
+          ? await bank.signIn(email, password)
+          : await bank.signUp({
+              kind,
+              name,
+              email,
+              password,
+              ...(kind === "business" ? { registration_number: uen } : {}),
+            }),
+      );
     } catch (err) {
       setError(err instanceof BankError ? err : new BankError(0, "unknown", "Something went wrong."));
       setBusy(false);
@@ -88,10 +101,47 @@ export default function Welcome({ onSignedIn }: { onSignedIn: (a: Account) => vo
           </button>
         </div>
         <form className="form" onSubmit={submit} noValidate>
-          <h2 id="auth-title">{mode === "sign-in" ? "Sign in to online banking" : "Open a personal account"}</h2>
+          <h2 id="auth-title">
+            {mode === "sign-in"
+              ? "Sign in to online banking"
+              : kind === "business"
+                ? "Open a business account"
+                : "Open a personal account"}
+          </h2>
+          {mode === "sign-up" && (
+            <fieldset className="kinds">
+              <legend>Account type</legend>
+              <label className={kind === "personal" ? "choice on" : "choice"}>
+                <input
+                  type="radio"
+                  name="kind"
+                  value="personal"
+                  checked={kind === "personal"}
+                  onChange={() => setKind("personal")}
+                />
+                <span>
+                  <b>Personal</b>
+                  <span className="tiny muted">For you. A debit card and S$1,000 welcome credit.</span>
+                </span>
+              </label>
+              <label className={kind === "business" ? "choice on" : "choice"}>
+                <input
+                  type="radio"
+                  name="kind"
+                  value="business"
+                  checked={kind === "business"}
+                  onChange={() => setKind("business")}
+                />
+                <span>
+                  <b>Business</b>
+                  <span className="tiny muted">For a registered company. Receives your SecurePay payouts.</span>
+                </span>
+              </label>
+            </fieldset>
+          )}
           {mode === "sign-up" && (
             <div className={error?.param === "name" ? "field has-error" : "field"}>
-              <label htmlFor="name">Your name</label>
+              <label htmlFor="name">{kind === "business" ? "Registered business name" : "Your name"}</label>
               <input
                 id="name"
                 autoComplete="name"
@@ -102,6 +152,26 @@ export default function Welcome({ onSignedIn }: { onSignedIn: (a: Account) => vo
                 required
               />
               {fieldError("name")}
+            </div>
+          )}
+          {mode === "sign-up" && kind === "business" && (
+            <div className={error?.param === "registration_number" ? "field has-error" : "field"}>
+              <label htmlFor="uen">UEN</label>
+              <input
+                id="uen"
+                autoComplete="off"
+                value={uen}
+                onChange={(e) => setUen(e.target.value)}
+                aria-invalid={error?.param === "registration_number" || undefined}
+                aria-describedby={error?.param === "registration_number" ? "registration_number-error" : "uen-hint"}
+                required
+              />
+              {error?.param !== "registration_number" && (
+                <span className="muted tiny" id="uen-hint">
+                  As on your ACRA business profile, for example 202612345K.
+                </span>
+              )}
+              {fieldError("registration_number")}
             </div>
           )}
           <div className={error?.param === "email" ? "field has-error" : "field"}>

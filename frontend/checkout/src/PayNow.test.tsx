@@ -61,7 +61,7 @@ describe("PayNow at the checkout", () => {
     fireEvent.click(screen.getByLabelText(/SecurePay uses my details/));
     fireEvent.click(screen.getByRole("button", { name: "Show PayNow QR" }));
     expect(await screen.findByRole("img", { name: /PayNow QR code for S\$ 89.90 to Demo Shop/ })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "open Kopi Bank" }).getAttribute("href")).toBe(QR.bank_url);
+    expect(screen.getByRole("link", { name: "Open Kopi Bank" }).getAttribute("href")).toBe(QR.bank_url);
     expect(screen.queryByText(/simulated|sandbox|no real money/i)).toBeNull();
     const start = calls.find((c) => c.url.endsWith("/paynow"));
     expect(start?.body).toEqual({ amount: 8990, currency: "SGD", privacy_consent: true });

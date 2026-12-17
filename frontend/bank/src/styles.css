@@ -278,6 +278,27 @@ main:has(.banking) { max-width: 1160px; }
 .field .choice { font-size: 14px; font-weight: 500; text-align: left; }
 .dispute-form textarea { width: 100%; font: inherit; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--field); }
 
+
+/* Account type at sign-up */
+.kinds { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.kinds legend { font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+.kinds .choice > span { display: flex; flex-direction: column; gap: 2px; }
+
+/* Pay and Receive */
+.h3 { font-family: var(--head); font-size: 17px; margin: 8px 0 0; }
+.pay .tabs { margin: 0 -20px 4px; }
+.scan { display: flex; flex-direction: column; gap: 14px; }
+.scan-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.btn.upload { display: inline-flex; align-items: center; position: relative; }
+.inline-form { flex-direction: row; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
+.inline-form .field { flex: 1 1 220px; }
+.camera { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.camera-view { width: 100%; max-width: 420px; aspect-ratio: 1; object-fit: cover; border-radius: var(--radius); background: #1F1712; }
+.row-actions { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.paynow-code { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.qr { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 8px; }
+.approve { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 2px; }
+
 .tiny.mono { font-size: 12px; }
 
 @media (max-width: 900px) {

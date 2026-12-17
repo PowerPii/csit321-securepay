@@ -16,6 +16,7 @@ import re
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
+import segno
 from django.conf import settings
 from django.db import transaction
 from django.db.models import Sum
@@ -161,8 +162,9 @@ def paynow_of(account: BankAccount) -> dict | None:
     else:
         return None
     shown = proxy if proxy_type == sgqr.UEN else f"+65 {proxy[:4]} {proxy[4:]}"
-    return {"proxy_type": label.lower(), "proxy": shown,
-            "qr_payload": sgqr.build(proxy_type, proxy, account.name)}
+    payload = sgqr.build(proxy_type, proxy, account.name)
+    return {"proxy_type": label.lower(), "proxy": shown, "qr_payload": payload,
+            "qr_svg": segno.make(payload, error="m").svg_data_uri(scale=6, border=2)}
 
 
 def register_mobile(account: BankAccount, body: dict) -> None:

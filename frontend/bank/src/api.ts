@@ -20,7 +20,11 @@ export type Transaction = {
     | "dispute_credit"
     | "dispute_reversal"
     | "paynow_payment"
-    | "paynow_refund";
+    | "paynow_refund"
+    | "transfer_out"
+    | "transfer_in"
+    | "paynow_out"
+    | "paynow_in";
   status: "pending" | "posted" | "cancelled";
   amount: number;
   balance_after: number | null;
@@ -57,11 +61,55 @@ export type Message = {
   code: string;
   status: "pending" | "authenticated" | "failed" | "expired";
   text: string;
+  /** The payment can still be approved or declined right here, instead of typing the code. */
+  can_approve?: boolean;
+  amount?: number;
+  merchant_name?: string;
+  last4?: string;
 };
+
+/** How others pay this account by PayNow: its mobile number or UEN, and its QR. */
+export type PayNowCode = {
+  proxy_type: "mobile" | "uen";
+  proxy: string;
+  qr_payload: string;
+  /** The QR as an SVG data URI. */
+  qr_svg?: string;
+};
+
+/** Who an account number belongs to, to confirm before sending money. */
+export type Payee = {
+  object: "payee";
+  account_number: string;
+  name: string;
+  kind: AccountKind;
+};
+
+/** What a scanned PayNow QR (or a typed mobile number or UEN) pays. */
+export type Scanned =
+  | { object: "scan"; type: "checkout"; request_id: string; paynow: PayNowRequest }
+  | {
+      object: "scan";
+      type: "payee";
+      payload: string;
+      name: string;
+      proxy_type: "mobile" | "uen";
+      amount: number | null;
+      amount_editable: boolean;
+      reference: string | null;
+    };
+
+export type AccountKind = "personal" | "business";
 
 export type Account = {
   account_id: string;
+  kind?: AccountKind;
   name: string;
+  /** A business account's UEN. */
+  registration_number?: string | null;
+  /** Null until a personal account links a mobile number. */
+  paynow?: PayNowCode | null;
+  transfer_limit?: { daily: number; left_today: number };
   email: string;
   account_number: string;
   balance: number;
@@ -142,8 +190,13 @@ async function call<T>(method: "GET" | "POST", path: string, body?: object): Pro
 export const bank = {
   account: () => call<Account>("GET", "account"),
   signIn: (email: string, password: string) => call<Account>("POST", "login", { email, password }),
-  signUp: (name: string, email: string, password: string) =>
-    call<Account>("POST", "signup", { name, email, password }),
+  signUp: (details: {
+    kind: AccountKind;
+    name: string;
+    email: string;
+    password: string;
+    registration_number?: string;
+  }) => call<Account>("POST", "signup", details),
   signOut: () => call<void>("POST", "logout"),
   revealCard: (password: string) => call<Card>("POST", "card/reveal", { password }),
   topUp: (amount: number) => call<Account>("POST", "top-up", { amount }),
@@ -155,6 +208,23 @@ export const bank = {
     call<PayNowRequest>("GET", `paynow/${encodeURIComponent(requestId)}`),
   payNow: (requestId: string) =>
     call<{ paynow: PayNowRequest; account: Account }>("POST", `paynow/${encodeURIComponent(requestId)}/pay`),
+  lookUpPayee: (accountNumber: string) => call<Payee>("POST", "payees/lookup", { account_number: accountNumber }),
+  transfer: (accountNumber: string, amount: number, note: string) =>
+    call<{ transaction: string; account: Account }>("POST", "transfers", {
+      account_number: accountNumber,
+      amount,
+      ...(note ? { note } : {}),
+    }),
+  setPayNowMobile: (mobile: string | null) => call<Account>("POST", "paynow-mobile", { mobile }),
+  scan: (what: { payload: string } | { proxy: string }) => call<Scanned>("POST", "scan", what),
+  payCode: (payload: string, amount: number | null, note: string) =>
+    call<{ transaction: string; account: Account }>("POST", "paynow-send", {
+      payload,
+      ...(amount !== null ? { amount } : {}),
+      ...(note ? { note } : {}),
+    }),
+  approvePayment: (threeDsId: string, decision: "approve" | "decline") =>
+    call<Account>("POST", `approvals/${encodeURIComponent(threeDsId)}`, { decision }),
   decide: (caseId: string, decision: "shop_is_right" | "keep_dispute") =>
     call<Account>("POST", `disputes/${encodeURIComponent(caseId)}/decide`, { decision }),
 };

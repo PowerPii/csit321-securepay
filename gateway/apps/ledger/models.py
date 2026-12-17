@@ -185,12 +185,22 @@ class Payout(models.Model):
     bank_reference = models.CharField(max_length=16, blank=True, default="")  # SPB...
     paid_at = models.DateTimeField(null=True, blank=True)
     transfer_attempts = models.PositiveSmallIntegerField(default=0)
+    # v2 automatic payouts: the Singapore day of the scheduled run that made it; null for a
+    # payout someone asked for. At most one automatic payout per merchant, mode and day.
+    scheduled_for = models.DateField(null=True, blank=True)
 
     class Meta:
         ordering = ["-created_at", "-id"]
         constraints = [
             models.CheckConstraint(condition=Q(amount__gt=0), name="payout_amount_positive"),
+            models.UniqueConstraint(fields=["merchant", "livemode", "currency", "scheduled_for"],
+                                    condition=Q(scheduled_for__isnull=False),
+                                    name="payout_one_automatic_per_day"),
         ]
+
+    @property
+    def automatic(self) -> bool:
+        return self.scheduled_for is not None
 
     def __str__(self):
         return f"{self.public_id} {self.amount} {self.status}"

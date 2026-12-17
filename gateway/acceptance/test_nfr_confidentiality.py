@@ -215,6 +215,8 @@ MATRIX: dict[tuple[str, str], set[str] | str] = {
     ("checkout/{id}/agent-pay", "post"): "public",  # agent's Ed25519 signature, in the service
     ("checkout/{id}/age-proof", "post"): "public",  # v2 ZK age proof, checked in the service
     ("checkout/{id}/result", "get"): "public",
+    ("checkout/links/{id}", "get"): "public",  # v2 payment links: the shared link's page
+    ("checkout/links/{id}/start", "post"): "public",
     # Guest status: the emailed code is the credential
     ("guest/status/code", "post"): "public",
     ("guest/status/verify", "post"): "public",
@@ -308,6 +310,10 @@ MATRIX: dict[tuple[str, str], set[str] | str] = {
     ("internal/issuing/cards", "post"): {OP},
     ("internal/issuing/cards/{id}", "get"): {OP, AD},
     ("internal/issuing/cards/{id}/cancel", "post"): {OP},
+    ("internal/payment-links", "get"): {OP},
+    ("internal/payment-links", "post"): {OP},
+    ("internal/payment-links/{id}", "get"): {OP},
+    ("internal/payment-links/{id}/active", "post"): {OP},
     ("internal/disputes", "get"): {OP, AD},
     ("internal/disputes/{id}", "get"): {OP, AD},
     ("internal/disputes/{id}/accept", "post"): {OP},

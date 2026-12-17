@@ -26,3 +26,6 @@ a24f104194155cb799af2ea4b4b4fc94fb2baa1e:sdk/node/test/recovery.test.ts:generic-
 # The comment above first quoted that call and was flagged itself (reworded in the next
 # commit); this entry only covers that commit.
 6d37976980892d9b34e18261fee7c5c84eb18b9e:.gitleaksignore:generic-api-key:23
+
+# Made-up payment-link code in a checkout test, not a secret; renamed in the next commit.
+30d28a29b5609ffe4fed488ec0410491f4714b6b:frontend/checkout/src/LinkPage.test.tsx:generic-api-key:9

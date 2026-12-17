@@ -25,6 +25,7 @@ interface NavItem { to: string; label: string; page: keyof typeof CAN; group: Gr
 const NAV: NavItem[] = [
   { to: "/overview", label: "Overview", page: "payments", group: "Payments" },
   { to: "/payments", label: "Payments", page: "payments", group: "Payments" },
+  { to: "/payment-links", label: "Payment links", page: "links", group: "Payments" },
   { to: "/balance", label: "Balance", page: "balance", group: "Payments" },
   { to: "/disputes", label: "Disputes", page: "disputes", group: "Payments" },
   { to: "/cards", label: "Issued cards", page: "cards", group: "Payments" },

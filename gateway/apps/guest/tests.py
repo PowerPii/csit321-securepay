@@ -374,9 +374,9 @@ def test_status_view_downloads_the_receipt_as_a_pdf(shop, fake_sim):
     assert r["Cache-Control"] == "no-store"
     text = _pdf_text(r.content)
     assert text.startswith("%PDF-1.4") and text.rstrip().endswith("%%EOF")
-    for fact in (payment.reference, "S$45.90", "Visa ending 4242", shop.merchant.name,
-                 "TEST MODE"):
+    for fact in (payment.reference, "S$45.90", "Visa ending 4242", shop.merchant.name):
         assert fact in text
+    assert "TEST MODE" not in text and "simulated" not in text
     assert "4242424242424242" not in text and payment.order_reference not in text
 
 

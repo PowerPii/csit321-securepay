@@ -61,7 +61,7 @@ export function Inbox({ messages }: { messages: Message[] }) {
         </span>
         <span>
           <h2 id="messages-title">Messages</h2>
-          <span className="muted tiny">Texts from Kopi Bank. In the sandbox they arrive here instead of on a phone.</span>
+          <span className="muted tiny">Texts from Kopi Bank.</span>
         </span>
       </header>
       {messages.length === 0 ? (

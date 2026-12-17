@@ -131,7 +131,7 @@ export default function ProveAge({
       </p>
       {!account.birth_date_on_file ? (
         <form onSubmit={addBirthDate} className="form">
-          <p>We do not have your date of birth yet. In this sandbox you can add it once yourself.</p>
+          <p>We do not have your date of birth yet. You can add it once here.</p>
           <div className={error ? "field has-error" : "field"}>
             <label htmlFor="birth-date">Date of birth</label>
             <input

@@ -31,7 +31,7 @@ const account: Account = {
       status: "posted",
       amount: 100_000,
       balance_after: 100_000,
-      description: "Sandbox money to start with",
+      description: "Welcome credit",
       created_at: "2026-12-02T07:00:00Z",
       posted_at: "2026-12-02T07:00:00Z",
     },
@@ -137,7 +137,7 @@ describe("Kopi Bank", () => {
     fireEvent.click(screen.getByRole("link", { name: /Activity/ }));
     fireEvent.click(screen.getByRole("button", { name: "Money in" }));
     expect(screen.queryByText("Demo Shop")).toBeNull();
-    expect(screen.getByText("Sandbox money to start with")).toBeTruthy();
+    expect(screen.getByText("Welcome credit")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "All" }));
     fireEvent.click(screen.getByRole("button", { name: /Demo Shop/ }));
     expect(screen.getByText("Held on your account")).toBeTruthy();

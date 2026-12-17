@@ -4,7 +4,7 @@ import { Glass } from "./Brand";
 
 type Mode = "sign-in" | "sign-up";
 
-/** Sign in, or open a personal account (S$1,000 of sandbox money and a debit card). */
+/** Sign in, or open a personal account (S$1,000 welcome credit and a debit card). */
 export default function Welcome({ onSignedIn }: { onSignedIn: (a: Account) => void }) {
   const [mode, setMode] = useState<Mode>("sign-in");
   const [name, setName] = useState("");
@@ -42,17 +42,17 @@ export default function Welcome({ onSignedIn }: { onSignedIn: (a: Account) => vo
       <section className="intro">
         <div className="intro-head">
           <Glass />
-          <h1>Banking for trying SecurePay</h1>
+          <h1>Everyday banking, made simple</h1>
         </div>
         <p>
-          Kopi Bank is a pretend bank. Open an account, pay with its card at any SecurePay checkout, then come
-          back and watch the money move.
+          Open an account in minutes, pay with your Kopi Bank card at any SecurePay checkout, and see every
+          payment as it happens.
         </p>
         <ol className="order" aria-label="How it works">
           <li>
             <b>Open</b>
             <span>
-              Get <strong>S$1,000 of sandbox money</strong> and a Visa debit card.
+              Get a Visa debit card and <strong>S$1,000 welcome credit</strong>.
             </span>
           </li>
           <li>
@@ -64,7 +64,6 @@ export default function Welcome({ onSignedIn }: { onSignedIn: (a: Account) => vo
             <span>On hold while the shop has only authorised it, taken at capture, back if the shop refunds you.</span>
           </li>
         </ol>
-        <p className="muted small">Nothing here is real money. Please do not use a password you use anywhere else.</p>
       </section>
 
       <section className="box auth" aria-labelledby="auth-title">

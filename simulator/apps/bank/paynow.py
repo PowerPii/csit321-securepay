@@ -237,7 +237,7 @@ def pay(account: BankAccount, request_id: str) -> PayNowRequest:
                       .get(pk=account.pk, kind=BankAccount.Kind.PERSONAL))
             if r.amount > cards.available(holder):
                 raise ApiError(400, "insufficient_funds", "There is not enough money in your "
-                               "account. Add sandbox money first.", "amount")
+                               "account. Add money first.", "amount")
             holder.balance -= r.amount
             holder.save(update_fields=["balance"])
             r.debit = BankTransaction.objects.create(

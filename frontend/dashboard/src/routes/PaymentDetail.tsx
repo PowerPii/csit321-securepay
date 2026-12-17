@@ -265,12 +265,12 @@ function Acquirer({ p }: { p: Detail }) {
   return (
     <Section title="Acquirer">
       <Typography variant="body2">
-        Sent to the <b>Stripe sandbox</b>, not the SecurePay Network: {ROUTE_TEXT[p.acquirer.reason ?? ""] ?? "routed by the gateway"}.
+        Sent to <b>Stripe</b>, not the SecurePay Network: {ROUTE_TEXT[p.acquirer.reason ?? ""] ?? "routed by the gateway"}.
         Capture, cancel and refunds go to Stripe too.
       </Typography>
       {auth?.simulator_reference && (
         <Typography variant="caption" color="text.secondary" display="block" mt={0.5}>
-          Stripe PaymentIntent {auth.simulator_reference} (test mode; Stripe only saw a test payment method, never the card)
+          Stripe PaymentIntent {auth.simulator_reference} (Stripe never saw the card number)
         </Typography>
       )}
     </Section>
@@ -328,7 +328,7 @@ function Operations({ p }: { p: Detail }) {
   return (
     <Section title="Processor operations">
       <Typography variant="body2" color="text.secondary" mb={1}>
-        Every call to the simulator has its own operation ID. An unanswered call is checked again with the same ID;
+        Every call to the card network has its own operation ID. An unanswered call is checked again with the same ID;
         nobody can set its outcome by hand.
       </Typography>
       <ScrollBox label="Processor operations table">
@@ -352,7 +352,7 @@ function Operations({ p }: { p: Detail }) {
                 <TableCell align="right">
                   {p.actions.recheck && o.status === "unresolved" && (
                     <Button size="small" variant="outlined" disabled={recheck.isPending} onClick={() => recheck.mutate(o.id)}>
-                      Re-check with the simulator
+                      Re-check with the card network
                     </Button>
                   )}
                 </TableCell>
@@ -363,7 +363,7 @@ function Operations({ p }: { p: Detail }) {
       </ScrollBox>
       {recheck.data && (
         <Alert severity={recheck.data.settled ? "success" : "warning"} sx={{ mt: 1 }}>
-          {recheck.data.settled ? "The simulator answered; the operation is settled." : "Still no answer from the simulator."}
+          {recheck.data.settled ? "The card network answered; the operation is settled." : "Still no answer from the card network."}
           {isAdmin && " Record a note on your review below."}
         </Alert>
       )}
@@ -403,7 +403,7 @@ function RefundDialog({ p, open, onClose }: { p: Detail; open: boolean; onClose:
           <Alert severity={done.status === "completed" ? "success" : done.status === "failed" ? "error" : "warning"}>
             {done.status === "completed" && `Refunded ${money(done.amount, p.currency)} (${done.reference}).`}
             {done.status === "failed" && `The refund failed (${done.failure_reason}). Nothing was refunded.`}
-            {done.status === "unresolved" && `No answer from the simulator yet. ${money(done.amount, p.currency)} stays reserved until it is confirmed.`}
+            {done.status === "unresolved" && `No answer from the card network yet. ${money(done.amount, p.currency)} stays reserved until it is confirmed.`}
           </Alert>
         ) : (
           <Stack gap={2}>
@@ -541,7 +541,7 @@ export default function PaymentDetail({ refund = false }: { refund?: boolean }) 
       <ErrorAlert error={settle.error} />
       {settle.data && settle.data.pending_operation && (
         <Alert severity="warning" sx={{ mb: 2 }}>
-          The simulator has not answered yet. The {settle.data.pending_operation.type} is being checked with the same
+          The card network has not answered yet. The {settle.data.pending_operation.type} is being checked with the same
           operation ID and this page updates by itself.
         </Alert>
       )}

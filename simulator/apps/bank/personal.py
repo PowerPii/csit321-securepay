@@ -141,7 +141,7 @@ def sign_up(body: dict, request) -> tuple[BankAccount, str]:
                     account=account, kind=BankTransaction.Kind.DEPOSIT,
                     reference=cards.new_reference(), amount=OPENING_DEPOSIT,
                     balance_after=OPENING_DEPOSIT, posted_at=timezone.now(),
-                    description="Sandbox money to start with")
+                    description="Welcome credit")
             return account, _start_session(account)
         except IntegrityError:
             if BankAccount.objects.filter(email=email).exists():
@@ -251,10 +251,10 @@ def top_up(account: BankAccount, body: dict) -> BankTransaction:
     with transaction.atomic():
         account = BankAccount.objects.select_for_update().get(pk=account.pk)
         if account.balance + amount > BALANCE_CAP:
-            raise ApiError(400, "balance_cap", "Sandbox balances stop at S$10,000.", "amount")
+            raise ApiError(400, "balance_cap", "Balances stop at S$10,000.", "amount")
         account.balance += amount
         account.save(update_fields=["balance"])
         return BankTransaction.objects.create(
             account=account, kind=BankTransaction.Kind.DEPOSIT,
             reference=cards.new_reference(), amount=amount, balance_after=account.balance,
-            posted_at=timezone.now(), description="Sandbox money added")
+            posted_at=timezone.now(), description="Money added")

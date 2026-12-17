@@ -109,8 +109,7 @@ def build_measures(now: datetime | None = None, hours: int = WINDOW_HOURS) -> di
         "environment": environment(),
         "window": {"start": rfc3339(start), "end": rfc3339(now), "hours": hours,
                    "settle_minutes": int(SETTLE.total_seconds() // 60)},
-        "population": "every payment on this gateway whose card was submitted in the window: "
-                      "demo and test traffic, all simulated",
+        "population": "every payment on this gateway whose card was submitted in the window",
         "checkout_time": {
             "definition": "card submission to the bank's approval, server side, for payments "
                           "approved without a verification step",

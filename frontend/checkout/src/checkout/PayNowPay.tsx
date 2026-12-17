@@ -10,7 +10,7 @@ import { useSessionExpiry, type SessionFormProps } from "./session";
 /** How often the page asks whether the shopper has paid at the bank. */
 export const PAYNOW_POLL_MS = 4_000;
 
-export const PAYNOW_NAME = "PayNow (Kopi Bank, simulated)";
+export const PAYNOW_NAME = "PayNow";
 
 /** Email (when the shop needs one) and consent, then the QR. */
 export function PayNowStart({ sessionId, session, onUpdate, email, setEmail }: SessionFormProps & {
@@ -71,7 +71,6 @@ export function PayNowStart({ sessionId, session, onUpdate, email, setEmail }: S
       <button className="btn primary" type="submit" disabled={busy}>
         {busy ? "Getting the QR…" : "Show PayNow QR"}
       </button>
-      <p className="muted tiny">Simulated PayNow in the Kopi Bank sandbox: no real money moves.</p>
     </form>
   );
 }
@@ -131,7 +130,7 @@ export function PayNowWaiting({ sessionId, session, onUpdate }: SessionFormProps
       </button>
       <p className="muted tiny">
         {/* Updates every second, so it is not a live region. */}
-        The QR ends in {countdown(qr.expires_at, now)} · Simulated PayNow in the Kopi Bank sandbox: no real money moves.
+        The QR ends in {countdown(qr.expires_at, now)}.
       </p>
     </div>
   );

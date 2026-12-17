@@ -195,7 +195,7 @@ function Updated({ at, onRefresh }: { at: string; onRefresh: () => void }) {
 
 /** The money, as the glass: what can be spent, and how much of the balance card payments
  * are holding. The bar is drawn in SVG so its widths are attributes (the CSP has no
- * inline styles). Sandbox money can be added from here. */
+ * inline styles). Money can be added from here. */
 function Balances({
   account,
   onDone,
@@ -259,7 +259,7 @@ function Balances({
       </dl>
       <div className="topup" role="group" aria-labelledby="topup-title">
         <span id="topup-title" className="tiny topup-label">
-          Add sandbox money
+          Add money
         </span>
         <div className="topups">
           {TOP_UPS.map((amount) => (

@@ -47,8 +47,8 @@ export function BankChallenge({ session, challenge, code, setCode, error, busy, 
         <div><dt>Card</dt><dd>Visa ending {challenge.card_last4}</dd></div>
       </dl>
       {challenge.simulated_text_code && (
-        <div className="sim-text" role="note" aria-label="Simulated text message">
-          <p className="tiny muted">Simulated text message (there is no real phone in the sandbox)</p>
+        <div className="sim-text" role="note" aria-label={`Text message from ${challenge.bank}`}>
+          <p className="tiny muted">Text message from {challenge.bank}</p>
           <p>{challenge.bank}: your code to approve {money(session.amount, session.currency)} at {session.merchant.name} is <strong>{challenge.simulated_text_code}</strong>. Never share it.</p>
         </div>
       )}

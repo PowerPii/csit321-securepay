@@ -62,7 +62,7 @@ describe("PayNow at the checkout", () => {
     fireEvent.click(screen.getByRole("button", { name: "Show PayNow QR" }));
     expect(await screen.findByRole("img", { name: /PayNow QR code for S\$ 89.90 to Demo Shop/ })).toBeTruthy();
     expect(screen.getByRole("link", { name: "open Kopi Bank" }).getAttribute("href")).toBe(QR.bank_url);
-    expect(screen.getAllByText(/Simulated PayNow/).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/simulated|sandbox|no real money/i)).toBeNull();
     const start = calls.find((c) => c.url.endsWith("/paynow"));
     expect(start?.body).toEqual({ amount: 8990, currency: "SGD", privacy_consent: true });
   });
@@ -87,7 +87,7 @@ describe("PayNow at the checkout", () => {
     expect(screen.getByText("Scan to pay with PayNow")).toBeTruthy();
     await act(() => vi.advanceTimersByTimeAsync(PAYNOW_POLL_MS));
     expect(await screen.findByText("Payment successful")).toBeTruthy();
-    expect(screen.getByText("PayNow (Kopi Bank, simulated)")).toBeTruthy();
+    expect(screen.getByText("PayNow")).toBeTruthy();
     expect(checks).toBe(2);
   });
 

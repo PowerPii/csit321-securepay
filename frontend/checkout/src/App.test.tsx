@@ -73,15 +73,16 @@ describe("checkout page", () => {
     expect(screen.getByText("Wireless mouse × 1")).toBeTruthy();
   });
 
-  it("marks a test payment \"Test mode\" and a live one \"Demo\" (v2)", async () => {
+  it("shows no test-mode or demo label on a test or a live payment", async () => {
     mockFetch({ [SID]: () => json(session()) });
     const view = render(<App path={`/pay/${SID}`} />);
-    expect(await screen.findByText("Test mode")).toBeTruthy();
+    expect(await screen.findByText("Card number")).toBeTruthy();
+    expect(screen.queryByText(/test mode|test cards|^demo$|simulated|sandbox|no real money/i)).toBeNull();
     view.unmount();
     mockFetch({ [SID]: () => json(session({ livemode: true })) });
     render(<App path={`/pay/${SID}`} />);
-    expect(await screen.findByText("Demo")).toBeTruthy();
-    expect(screen.queryByText("Test mode")).toBeNull();
+    expect(await screen.findByText("Card number")).toBeTruthy();
+    expect(screen.queryByText(/test mode|test cards|^demo$|simulated|sandbox|no real money/i)).toBeNull();
   });
 
   it("tells a signed-in customer the payment joins their history and fills in the email", async () => {
@@ -272,7 +273,7 @@ describe("checkout page", () => {
     render(<App path={`/pay/${SID}`} />);
     expect(await screen.findByText("Confirm this payment")).toBeTruthy();
     expect(screen.getByText(/phone ending 21/)).toBeTruthy();
-    expect(screen.getByRole("note", { name: "Simulated text message" }).textContent).toContain("135790");
+    expect(screen.getByRole("note", { name: "Text message from Kopi Bank" }).textContent).toContain("135790");
     fireEvent.change(screen.getByLabelText("Code from your bank"), { target: { value: "135790" } });
     fireEvent.click(screen.getByRole("button", { name: "Confirm with my bank" }));
     expect(await screen.findByText("Payment successful")).toBeTruthy();
@@ -292,7 +293,7 @@ describe("checkout page", () => {
     });
     render(<App path={`/pay/${SID}`} />);
     expect(await screen.findByText(/Messages in your Kopi Bank app/)).toBeTruthy();
-    expect(screen.queryByRole("note", { name: "Simulated text message" })).toBeNull();
+    expect(screen.queryByRole("note", { name: "Text message from Kopi Bank" })).toBeNull();
     const link = screen.getByRole("link", { name: "Open Kopi Bank (new tab)" });
     expect(link.getAttribute("href")).toBe("https://bank.localhost");
     expect(link.getAttribute("rel")).toContain("noopener");

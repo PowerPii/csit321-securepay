@@ -63,7 +63,7 @@ function Identity() {
         {consent && (
           <Stack gap={2} mt={1} maxWidth={420}>
             <Alert severity="info">
-              Sandbox: there is no real Singpass here. Enter what Myinfo would return, for example a Myinfo test persona.
+              Enter your name and NRIC exactly as Myinfo holds them.
             </Alert>
             <TextField label="NRIC or FIN" value={nric} onChange={(e) => setNric(e.target.value)} required
               placeholder="S1234567D" error={!!fieldError(save.error, "nric")} helperText={fieldError(save.error, "nric")} />

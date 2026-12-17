@@ -231,7 +231,7 @@ def test_once_paid_the_payment_is_authorised_like_a_card_payment(browser, paymen
     payment.refresh_from_db()
     assert payment.route_reason == "paynow" and payment.screening_decision == "allow"
     receipt = OutboundEmail.objects.get(kind=OutboundEmail.Kind.RECEIPT)
-    assert "Paid with:  PayNow (Kopi Bank, simulated)" in body_of(receipt)
+    assert "Paid with:  PayNow" in body_of(receipt)
     # the shop sees an ordinary authorised payment, with no card
     api = shop.get(f"/v1/payments/{payment.public_id}").json()
     payment_schema.validate(api)
@@ -241,7 +241,7 @@ def test_once_paid_the_payment_is_authorised_like_a_card_payment(browser, paymen
                   headers={"Idempotency-Key": str(uuid.uuid4())})
     assert r.status_code == 200 and r.json()["status"] == "captured"
     paid = OutboundEmail.objects.get(kind=OutboundEmail.Kind.PAYMENT_RECEIVED)
-    assert "Paid with:  PayNow (Kopi Bank, simulated)" in body_of(paid)
+    assert "Paid with:  PayNow" in body_of(paid)
     # a second poll changes nothing
     assert check(browser, payment).json()["status"] == "captured"
     assert len(sim.calls("/sim/authorise")) == 1

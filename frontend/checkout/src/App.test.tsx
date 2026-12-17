@@ -115,7 +115,7 @@ describe("checkout page", () => {
     fireEvent.change(screen.getByLabelText("Name on card"), { target: { value: "Tan Wei Ming" } });
     fireEvent.click(screen.getByRole("button", { name: "Pay S$ 89.90" }));
     // FR-ACC-12: nothing is sent until the privacy notice is agreed to.
-    expect(await screen.findByText("Agree to the privacy notice to pay.")).toBeTruthy();
+    expect(await screen.findByText("Tick the box above to agree to the privacy notice, then press Pay.")).toBeTruthy();
     expect(calls.filter((c) => c.url.endsWith("/card"))).toHaveLength(0);
     fireEvent.click(screen.getByRole("checkbox", { name: /I agree that SecurePay uses my details/ }));
     fireEvent.click(screen.getByRole("button", { name: "Pay S$ 89.90" }));

@@ -47,6 +47,7 @@ def payment_row(payment: Payment, refunded: int = 0) -> dict:
                   **({"network_token_last4": payment.network_token_last4}
                      if payment.network_token_last4 else {})}
                  if payment.card_last4 else None),
+        "payment_method": payment.payment_method,  # v2: "card" or "paynow" (simulated)
         "risk": ({"decision": payment.screening_decision,
                   "verification": verification_state(payment)}
                  if payment.screening_decision else None),

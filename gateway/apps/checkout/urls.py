@@ -24,5 +24,11 @@ urlpatterns = [
          name="checkout-age-proof"),  # v2 ZK age proofs (docs/v2/ZK-AGE.md)
     path("<str:session_id>/agent-pay", views.AgentPayView.as_view(),
          name="checkout-agent-pay"),  # v2 agentic payments (docs/v2/AGENTIC.md)
+    path("<str:session_id>/paynow", views.PayNowView.as_view(),
+         name="checkout-paynow"),  # v2 simulated PayNow (docs/v2/PAYNOW.md)
+    path("<str:session_id>/paynow/check", views.PayNowCheckView.as_view(),
+         name="checkout-paynow-check"),
+    path("<str:session_id>/paynow/cancel", views.PayNowCancelView.as_view(),
+         name="checkout-paynow-cancel"),
     path("<str:session_id>/result", views.ResultView.as_view(), name="checkout-result"),
 ]

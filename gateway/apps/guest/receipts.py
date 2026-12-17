@@ -18,6 +18,18 @@ from apps.events.models import OutboundEmail
 from apps.fx.currencies import format_amount
 
 BRANDS = {"visa": "Visa", "mastercard": "Mastercard"}
+PAYNOW = "PayNow (Kopi Bank, simulated)"
+
+
+def paid_with(payment, no_card: str = "Card") -> str:
+    """How the shopper paid, as a receipt shows it: brand and last four, or v2 simulated
+    PayNow (docs/v2/PAYNOW.md)."""
+    if payment.payment_method == "paynow":
+        return PAYNOW
+    if not payment.card_last4:
+        return no_card
+    return (f"{BRANDS.get(payment.card_brand, payment.card_brand.title() or 'Card')} "
+            f"ending {payment.card_last4}")
 
 
 def money(amount: int, currency: str = "SGD") -> str:
@@ -30,15 +42,15 @@ def status_link(reference: str) -> str:
 
 def body_for(payment) -> str:
     when = payment.authorised_at.astimezone(ZoneInfo(settings.DASHBOARD_TIME_ZONE))
-    card = (f"{BRANDS.get(payment.card_brand, payment.card_brand.title() or 'Card')} "
-            f"ending {payment.card_last4}" if payment.card_last4 else "Card")
+    card = paid_with(payment)
+    label = "Paid with:" if payment.payment_method == "paynow" else "Card:     "
     lines = [
         f"Thank you. Your payment to {payment.merchant.name} was approved.",
         "",
         f"Amount:     {money(payment.amount, payment.currency)}",
         f"Paid to:    {payment.merchant.name}",
         f"Date:       {when:%d %b %Y, %H:%M} (Singapore time)",
-        f"Card:       {card}",
+        f"{label}  {card}",
         f"Reference:  {payment.reference}",
     ]
     if payment.line_items:
@@ -74,16 +86,17 @@ def queue_receipt(payment) -> OutboundEmail | None:
 def refund_body_for(refund) -> str:
     payment = refund.payment
     when = refund.completed_at.astimezone(ZoneInfo(settings.DASHBOARD_TIME_ZONE))
-    card = (f"{BRANDS.get(payment.card_brand, payment.card_brand.title() or 'Card')} "
-            f"ending {payment.card_last4}" if payment.card_last4 else "The card you paid with")
+    by_paynow = payment.payment_method == "paynow"
+    card = paid_with(payment, "The card you paid with")
     full = refund.amount == payment.amount
+    to = "your Kopi Bank account, by PayNow" if by_paynow else "your card"
     lines = [
-        f"{payment.merchant.name} refunded {money(refund.amount, payment.currency)} to your card.",
+        f"{payment.merchant.name} refunded {money(refund.amount, payment.currency)} to {to}.",
         "",
         f"Refund:      {money(refund.amount, payment.currency)}{' (full refund)' if full else ''}",
         f"From:        {payment.merchant.name}",
         f"Date:        {when:%d %b %Y, %H:%M} (Singapore time)",
-        f"Card:        {card}",
+        f"{'Paid with:  ' if by_paynow else 'Card:       '} {card}",
         f"Refund ref:  {refund.reference}",
         f"Payment:     {payment.reference} ({money(payment.amount, payment.currency)})",
         "",
@@ -140,8 +153,7 @@ def receipt_pdf(payment) -> bytes:
         raise no_receipt()
     tz = ZoneInfo(settings.DASHBOARD_TIME_ZONE)
     when = payment.authorised_at.astimezone(tz)
-    card = (f"{BRANDS.get(payment.card_brand, payment.card_brand.title() or 'Card')} "
-            f"ending {payment.card_last4}" if payment.card_last4 else "Card")
+    card = paid_with(payment)
     page = pdf.Page()
     left, right = 56, pdf.PAGE_W - 56
 
@@ -162,12 +174,14 @@ def receipt_pdf(payment) -> bytes:
     page.text(left, y, money(payment.amount, payment.currency), size=26, bold=True, colour=NAVY)
     y += 34
     rows = [("Date", f"{when:%d %b %Y, %H:%M} (Singapore time)"),
-            ("Card", card),
+            ("Paid with" if payment.payment_method == "paynow" else "Card", card),
             ("Payment reference", payment.reference)]
     if payment.status == PaymentStatus.CAPTURED:
         rows.append(("Charged", money(payment.captured_amount or payment.amount, payment.currency)))
     else:
-        rows.append(("Status", "Approved; the shop charges the card when it sends the order"))
+        rows.append(("Status", "Approved; the shop takes the payment when it sends the order"
+                     if payment.payment_method == "paynow" else
+                     "Approved; the shop charges the card when it sends the order"))
     for label, value in rows:
         page.line(left, y, right)
         y += 20

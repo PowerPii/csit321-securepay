@@ -162,6 +162,21 @@ def authorise(operation: Operation, payment: Payment, card,
     return _call(operation, "POST", "/sim/authorise", json=body)
 
 
+def authorise_paynow(operation: Operation, payment: Payment) -> Answer:
+    """v2 simulated PayNow (docs/v2/PAYNOW.md): the authorisation for a payment the shopper
+    already paid at Kopi Bank. No card and no routing: it goes to the SecurePay simulator,
+    which approves it once if the bank's PayNow request is paid for this payment."""
+    body = {
+        "operation_id": operation.public_id,
+        "merchant_id": payment.merchant.public_id,
+        "payment_id": payment.public_id,
+        "amount": operation.settlement_amount,
+        "currency": "SGD",
+        "paynow": {"request_id": payment.paynow_request_id},
+    }
+    return _call(operation, "POST", "/sim/authorise", json=body)
+
+
 def capture(operation: Operation, authorisation_id: str) -> Answer:
     """Capture `operation.amount` of the authorisation (section 4); the rest is released."""
     if _on_stripe(operation):

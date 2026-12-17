@@ -86,6 +86,18 @@ def expire_if_due(payment: Payment, request_id: str = "") -> Payment:
     waiting = (PaymentStatus.CREATED, PaymentStatus.VERIFICATION_REQUIRED)
     if payment.status not in waiting or timezone.now() < payment.checkout_expires_at:
         return payment
+    if payment.status == PaymentStatus.CREATED and payment.paynow_request_id:
+        # v2 simulated PayNow: stop the QR first. If the shopper paid it just in time, the
+        # payment goes ahead; if the bank does not answer, it expires and the worker gives
+        # back anything paid (apps/checkout/paynow.py).
+        from apps.checkout import paynow
+
+        try:
+            stopped = paynow.stop(payment, request_id)
+        except ApiError:
+            stopped = payment
+        if stopped.status != PaymentStatus.CREATED:
+            return stopped
     with transaction.atomic():
         payment = Payment.objects.select_for_update(of=("self",)).select_related("merchant").get(
             pk=payment.pk)
@@ -166,7 +178,24 @@ def to_dict(payment: Payment) -> dict:
         "return_url": return_url_for(payment),
         "verification": verification_to_dict(payment),
         "age_check": age_to_dict(payment),  # v2 ZK age proofs (docs/v2/ZK-AGE.md)
+        # v2 simulated PayNow (docs/v2/PAYNOW.md): how the shopper pays, and the QR
+        "payment_method": payment.payment_method,
+        "paynow": _paynow_dict(payment),
     }
+
+
+def _paynow_dict(payment: Payment) -> dict | None:
+    from apps.checkout import paynow
+
+    return paynow.to_dict(payment)
+
+
+def paynow_open(payment: Payment) -> ApiError | None:
+    """v2 simulated PayNow: a card cannot pay while the shopper may still pay the QR."""
+    if payment.paynow_request_id and payment.status == PaymentStatus.CREATED:
+        return ApiError(409, "paynow_in_progress", "This payment is waiting for PayNow. "
+                        "Choose \"Pay by card instead\" first.")
+    return None
 
 
 def _clean_email(value) -> str:
@@ -258,6 +287,8 @@ def submit(payment: Payment, request_id: str, ip: str | None = None,
             raise _session_closed(payment)
         if payment.status != PaymentStatus.CREATED:
             return payment  # a double click or a reload; the first submission owns it
+        if (busy := paynow_open(payment)) is not None:
+            raise busy
         age_require(payment)  # v2: an age-restricted order needs the bank's proof first
         if not payment.card_token:
             raise invalid("card_required", "Enter your card details first.")

@@ -121,6 +121,8 @@ def pay(payment: Payment, body, request_id: str, ip: str | None) -> Payment:
                 "merchant").get(pk=payment.pk)
             if payment.status != PaymentStatus.CREATED:
                 raise checkout._session_closed(payment)
+            if (busy := checkout.paynow_open(payment)) is not None:
+                raise busy  # v2 simulated PayNow: the shopper chose to pay by QR
             operation = _start(payment, mandate, card, request_id, ip)
         AgentAttempt.objects.create(
             mandate=mandate, payment=payment if refused is None else None,

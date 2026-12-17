@@ -49,6 +49,10 @@ class StaffAccount(models.Model):
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.ACTIVE)
     status_reason = models.CharField(max_length=200, blank=True)
     status_changed_at = models.DateTimeField(null=True, blank=True)
+    # v2 small-merchant revision (17 Dec 2026): a merchant operator's dashboard shows the
+    # simple seller view, with API keys, webhooks and issued cards out of the menu, until
+    # they turn developer tools on. None: not chosen yet (see `developer_tools_on`).
+    developer_tools = models.BooleanField(null=True, blank=True)
 
     class Meta:
         constraints = [
@@ -103,6 +107,19 @@ class StaffAccount(models.Model):
     @staticmethod
     def lock_duration() -> timedelta:
         return timedelta(minutes=settings.GATEWAY_RULES["STAFF_LOCKOUT_MINUTES"])
+
+    def developer_tools_on(self) -> bool | None:
+        """Whether the dashboard shows this operator the developer pages. None for analysts
+        and administrators, who always see the full menu. Until the operator chooses, a
+        merchant that already uses the API (a key has been used, or a webhook address is
+        set) keeps the developer pages; a new seller starts in the simple view."""
+        if not self.is_operator:
+            return None
+        if self.developer_tools is not None:
+            return self.developer_tools
+        merchant = self.merchant
+        return bool(merchant.webhook_url) or merchant.api_keys.filter(
+            last_used_at__isnull=False).exists()
 
 
 class AccountToken(models.Model):

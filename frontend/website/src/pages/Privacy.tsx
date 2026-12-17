@@ -10,7 +10,7 @@ import { usePageTitle } from "../components/usePageTitle";
    PRIVACY_NOTICE_VERSION (gateway settings + frontend/checkout/src/Privacy.tsx) when the short
    notice on the payment page changes. */
 
-export const PRIVACY_UPDATED = "2 December 2026";
+export const PRIVACY_UPDATED = "18 December 2026";
 
 const contact = (
   <Link component={RouterLink} to="/contact">
@@ -60,9 +60,29 @@ const SECTIONS: LegalSection[] = [
               "To let you sign in, see your payments and correct your details",
             ],
             [
-              "A business registers, or staff use the dashboard",
-              "Business name, registration number (UEN), website, contact name and email; staff name, work email, password hash, two-factor secret, sign-in records",
-              "To approve merchants, secure staff sign-in, and keep an audit trail of staff actions",
+              "You pay with Scan and Pay",
+              "Your email address if the shop asks for it; from Kopi Bank, only that the payment was made, its amount and reference. No card details",
+              "To finish the payment, send the receipt and return the money if the payment can’t go ahead",
+            ],
+            [
+              "You sign up as a seller, or staff use the dashboard",
+              "Your name, email address, password hash, two-factor secret and sign-in records; a business’s name, UEN and website if you add them",
+              "To run your account, secure sign-in, and keep an audit trail of what each person did",
+            ],
+            [
+              "A seller goes live",
+              "The Kopi Bank account for payouts: the name on it and its number (encrypted; only the last four digits are shown again)",
+              "To pay the seller, and to check with Kopi Bank that the account is theirs",
+            ],
+            [
+              "A personal seller confirms who they are with Singpass",
+              "The name on your NRIC, a masked NRIC number (such as S****567D) and a keyed one-way digest of it. The full NRIC number is never stored",
+              "To show shoppers who they’re paying, make sure one person holds one personal seller account, and pay only to an account in your name",
+            ],
+            [
+              "A payment is disputed",
+              "The dispute’s reason from the shopper’s bank, and the evidence the seller sends to challenge it",
+              "To pass the seller’s answer to the bank and keep a record of the outcome",
             ],
             [
               "You check a payment as a guest",
@@ -119,13 +139,14 @@ const SECTIONS: LegalSection[] = [
           head={["Provider", "What it does", "Where"]}
           rows={[
             ["Google Cloud", "Runs the server with this website, the gateway, databases, demo shop and emails", "Singapore"],
+            ["Kopi Bank", "Receives sellers’ payouts, takes Scan and Pay payments, and issues the cards it sends 3-D Secure codes for. Run by the project team on the same server", "Singapore"],
             ["Resend", "Delivers emails such as receipts and verification codes to real inboxes", "Outside Singapore (Japan region)"],
             ["GitHub", "Hosts our public source code repository", "United States"],
           ]}
         />
         <p>
-          The merchant you pay sees your email address, what you bought and the payment result, as any shop would. On this demo the only
-          shop is Volt & Co., which the team runs.
+          The seller you pay sees your email address, what you bought and the payment result, as any shop would. A seller can export
+          their own payments and payouts as files for their accounts.
         </p>
         <p>
           <strong>Overseas transfers.</strong> Where a provider handles data outside Singapore, we chose providers that publish their own
@@ -166,6 +187,8 @@ const SECTIONS: LegalSection[] = [
             ["Verification and guest status codes", "10 minutes"],
             ["Personal data in payment and screening records", "12 months, then deleted or anonymised by a daily clean-up"],
             ["Customer accounts", "While you use the account, or until you ask us to close it"],
+            ["Seller accounts, payout account details and identity records (masked NRIC, digest, name)", "While the seller account is open. They aren’t removed automatically yet: ask us through the contact page and we delete them when the account closes"],
+            ["Dispute reasons and evidence", "With the payment they belong to. Ask us and we delete the evidence text"],
             ["Database backups", "14 days. Backups never contain card numbers"],
             ["Server logs", "Rotated by size, usually a few days to weeks"],
             ["Emails to made-up demo addresses (such as @example.com) in the team’s demo inbox. Emails to real addresses are never copied there", "Held in memory only, and gone when the inbox restarts or newer emails push them out"],
@@ -255,7 +278,15 @@ const SECTIONS: LegalSection[] = [
       <p>
         We wrote this policy ourselves, as students, following the PDPA’s obligations and the PDPC’s published guidance. It has not been
         reviewed by a lawyer, it is not legal advice, and it doesn’t claim that SecurePay meets every legal requirement a real payment
-        business would have. It describes honestly what this prototype does with personal data.
+        business would have. It describes honestly what this prototype does with personal data. Sellers should also read the{" "}
+        <Link component={RouterLink} to="/seller-terms">
+          seller terms
+        </Link>
+        , and anyone can read the{" "}
+        <Link component={RouterLink} to="/refund-policy">
+          refund policy
+        </Link>
+        .
       </p>
     ),
   },

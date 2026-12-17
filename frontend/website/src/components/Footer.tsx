@@ -37,12 +37,15 @@ const COLUMNS = [
     ],
   },
   {
-    title: "Trust",
+    title: "Help and trust",
     links: [
+      { label: "Help centre", to: "/help" },
       { label: "System status", to: "/status" },
       { label: "Security", to: "/security" },
       { label: "Privacy policy", to: "/privacy" },
       { label: "Terms of use", to: "/terms" },
+      { label: "Seller terms", to: "/seller-terms" },
+      { label: "Refund policy", to: "/refund-policy" },
     ],
   },
 ];
@@ -92,6 +95,8 @@ export function Footer() {
             {[
               ["Privacy", "/privacy"],
               ["Terms", "/terms"],
+              ["Refunds", "/refund-policy"],
+              ["Help", "/help"],
               ["Status", "/status"],
             ].map(([label, to]) => (
               <Link key={to} component={RouterLink} to={to} underline="hover" sx={{ color: "rgba(255,255,255,0.75)", fontSize: "inherit" }}>

@@ -20,6 +20,7 @@ from zoneinfo import ZoneInfo
 
 import httpx
 from django.conf import settings
+from django.db import DatabaseError
 from django.utils import timezone
 
 from apps.common.timefmt import rfc3339
@@ -52,6 +53,10 @@ COMPONENTS = [
       "scheduled checks.")),
     ("network", "Card network (simulator)",
      "The simulated card network that approves or declines test payments."),
+    ("payouts", "Payouts",
+     "Sending sellers' money to their Kopi Bank accounts, by hand or on the daily schedule."),
+    ("bank", "Kopi Bank",
+     "Kopi Bank's online banking, where sellers receive payouts and shoppers pay by Scan and Pay."),
     ("shop", "Demo shop",
      "Volt & Co., the demo store that pays through SecurePay."),
 ]
@@ -62,8 +67,13 @@ INCIDENT_TITLES = {
     "database": "Database not answering",
     "worker": "Background worker stopped: webhooks, emails and reconciliation waited",
     "network": "Card network simulator not answering: payments could not be sent",
+    "payouts": "Payouts waiting longer than usual to reach Kopi Bank",
+    "bank": "Kopi Bank not answering: payouts and Scan and Pay waited",
     "shop": "Demo shop not answering",
 }
+# A payout the ledger has moved but Kopi Bank has not credited yet is normally sent within a
+# minute; one still waiting after this long means payouts are stuck.
+PAYOUT_STUCK = timedelta(minutes=30)
 
 
 # --- Recording (worker) ---------------------------------------------------------------------
@@ -84,13 +94,28 @@ def databases_ok() -> bool:
     return "database" not in problems and "vault" not in problems
 
 
+def payouts_moving(now: datetime | None = None) -> bool:
+    """False when a payout has waited longer than PAYOUT_STUCK for Kopi Bank to credit it."""
+    from apps.ledger.models import Payout
+
+    now = now or timezone.now()
+    try:
+        return not Payout.objects.filter(status=Payout.Status.PENDING,
+                                         created_at__lt=now - PAYOUT_STUCK).exists()
+    except DatabaseError:
+        return False
+
+
 def check_now() -> dict:
     """Ask every part once. The probe URLs come from settings only, never from a request."""
-    results = {"database": databases_ok(), "worker": True}
+    results = {"database": databases_ok(), "worker": True, "payouts": payouts_moving()}
     if settings.STATUS_GATEWAY_URL:
         results["api"] = _answers(f"{settings.STATUS_GATEWAY_URL}/healthz", True)
     results["network"] = _answers(f"{settings.SIMULATOR_URL.rstrip('/')}/healthz",
                                   settings.SIMULATOR_CA_BUNDLE or True)
+    if settings.STATUS_BANK_URL:
+        # The bank's site, and the bank itself (it runs in the simulator, checked above).
+        results["bank"] = results["network"] and _answers(f"{settings.STATUS_BANK_URL}/", True)
     if settings.STATUS_SHOP_URL:
         results["shop"] = _answers(f"{settings.STATUS_SHOP_URL}/healthz", True)
     return {cid: results[cid] for cid in IDS if cid in results}

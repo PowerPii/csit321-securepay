@@ -31,6 +31,17 @@ const SECTIONS: LegalSection[] = [
           <li>It does not accept, hold or move real money. No card is ever charged.</li>
         </ul>
         <p>These terms cover this website, the gateway and its payment pages, the staff dashboard, the API and the Volt & Co. demo shop.</p>
+        <p>
+          If you sell with SecurePay, the{" "}
+          <Link component={RouterLink} to="/seller-terms">
+            seller terms
+          </Link>{" "}
+          also apply. How refunds work for shoppers and sellers is in the{" "}
+          <Link component={RouterLink} to="/refund-policy">
+            refund policy
+          </Link>
+          .
+        </p>
       </>
     ),
   },

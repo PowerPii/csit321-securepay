@@ -10,6 +10,7 @@ import axe from "axe-core";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import App from "./App";
+import { HELP_ARTICLES, HELP_BY_SLUG } from "./content/help";
 import { headlineFor } from "./pages/Status";
 import { theme } from "./theme";
 
@@ -176,7 +177,12 @@ describe("status page", () => {
 });
 
 describe("legal pages", () => {
-  for (const [path, title] of [["/privacy", "Privacy policy"], ["/terms", "Terms of use"]] as const) {
+  for (const [path, title] of [
+    ["/privacy", "Privacy policy"],
+    ["/terms", "Terms of use"],
+    ["/seller-terms", "Seller terms"],
+    ["/refund-policy", "Refund policy"],
+  ] as const) {
     it(`${title}: links in the text are underlined, not told apart by colour alone`, async () => {
       visit(path);
       await screen.findByRole("heading", { level: 1, name: title });
@@ -199,6 +205,43 @@ describe("legal pages", () => {
       expect(scroller.getAttribute("role")).toBe("region");
       expect(scroller.getAttribute("aria-label")).toBeTruthy();
     }
+  });
+});
+
+describe("help centre", () => {
+  it("lists articles for sellers and shoppers, and each one opens", async () => {
+    visit("/help");
+    await screen.findByRole("heading", { level: 1, name: "How can we help?" });
+    expect(screen.getByRole("heading", { level: 2, name: /sellers/i })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 2, name: /shoppers/i })).toBeTruthy();
+    for (const slug of HELP_ARTICLES.map((a) => a.slug)) {
+      expect(document.querySelector(`main a[href="/help/${slug}"]`)).toBeTruthy();
+    }
+    await expectNoAxeViolations();
+  });
+
+  for (const article of HELP_ARTICLES) {
+    it(`${article.title}: opens, has no dead links inside the site, and passes axe`, async () => {
+      visit(`/help/${article.slug}`);
+      await screen.findByRole("heading", { level: 1, name: article.title });
+      const known = new Set(["/", "/help", "/status", "/contact", "/terms", "/privacy", "/seller-terms", "/refund-policy", "/pricing", "/security", "/developers", "/product", "/about"]);
+      for (const a of document.querySelectorAll<HTMLAnchorElement>("main a[href^='/']")) {
+        const path = a.getAttribute("href")!.split("#")[0];
+        if (path.startsWith("/help/")) expect(HELP_BY_SLUG[path.slice(6)]).toBeTruthy();
+        else expect(known.has(path)).toBe(true);
+      }
+      await expectNoAxeViolations();
+    });
+  }
+
+  it("an unknown article is a dead end with a way back", async () => {
+    visit("/help/no-such-article");
+    expect(await screen.findByRole("heading", { level: 1, name: /doesn’t exist/ })).toBeTruthy();
+  });
+
+  it("help articles never call the service a test, sandbox or simulation", () => {
+    const text = JSON.stringify(HELP_ARTICLES);
+    expect(text).not.toMatch(/\b(test mode|sandbox|simulat\w*|demo)\b/i);
   });
 });
 

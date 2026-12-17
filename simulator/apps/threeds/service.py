@@ -54,12 +54,11 @@ BANK = "Kopi Bank"
 
 
 def bank_account_for(pan: str) -> str:
-    """The personal account whose debit card this is, or "" (v2 bank sandbox)."""
+    """The account whose debit card this is, or "" (v2 Kopi Bank)."""
     digits = digits_only(pan)
     if not bank_cards.is_debit(digits):
         return ""
-    account = (BankAccount.objects.filter(card_pan_hash=bank_cards.pan_hash(digits),
-                                          kind=BankAccount.Kind.PERSONAL)
+    account = (BankAccount.objects.filter(card_pan_hash=bank_cards.pan_hash(digits))
                .values_list("account_id", flat=True).first())
     return account or ""
 

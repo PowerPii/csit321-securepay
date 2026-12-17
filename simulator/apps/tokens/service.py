@@ -132,8 +132,7 @@ def card_status(pan: str, yymm: str, today: tuple[int, int]) -> str:
             return iso.EXPIRED_CARD
         return iso.APPROVED if card.status == IssuedCard.Status.ACTIVE else iso.RESTRICTED_CARD
     if bank_cards.is_debit(pan):
-        account = BankAccount.objects.filter(card_pan_hash=bank_cards.pan_hash(pan),
-                                             kind=BankAccount.Kind.PERSONAL).first()
+        account = BankAccount.objects.filter(card_pan_hash=bank_cards.pan_hash(pan)).first()
         if account is None:
             return iso.INVALID_CARD_NUMBER
         if yymm != _yymm(account.card_expiry_year, account.card_expiry_month):

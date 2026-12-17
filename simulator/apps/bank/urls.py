@@ -18,4 +18,10 @@ urlpatterns = [
     # v2 simulated PayNow (docs/v2/PAYNOW.md)
     path("paynow/<str:request_id>", views.paynow_request, name="bank-paynow"),
     path("paynow/<str:request_id>/pay", views.paynow_pay, name="bank-paynow-pay"),
+    # transfers and PayNow between account holders
+    path("payees/lookup", views.payee_lookup, name="bank-payee-lookup"),
+    path("transfers", views.transfer, name="bank-transfers"),
+    path("paynow-mobile", views.paynow_mobile, name="bank-paynow-mobile"),
+    path("scan", views.scan, name="bank-scan"),
+    path("paynow-send", views.paynow_send, name="bank-paynow-send"),
 ]

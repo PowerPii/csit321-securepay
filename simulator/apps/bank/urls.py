@@ -15,4 +15,7 @@ urlpatterns = [
     # v2 ZK age proofs (docs/v2/ZK-AGE.md)
     path("birth-date", views.birth_date, name="bank-birth-date"),
     path("age-credential", views.age_credential, name="bank-age-credential"),
+    # v2 simulated PayNow (docs/v2/PAYNOW.md)
+    path("paynow/<str:request_id>", views.paynow_request, name="bank-paynow"),
+    path("paynow/<str:request_id>/pay", views.paynow_pay, name="bank-paynow-pay"),
 ]

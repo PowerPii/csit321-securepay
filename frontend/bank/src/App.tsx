@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Account, bank, BankError } from "./api";
 import Banking from "./Banking";
+import PayNow, { parseRequestId } from "./PayNow";
 import ProveAge, { parseRequest } from "./ProveAge";
 import Welcome from "./Welcome";
 import { Wordmark } from "./Brand";
@@ -13,6 +14,9 @@ export default function App() {
   // v2 ZK age proofs: a shop's checkout sent the shopper here to prove their age.
   const proving = window.location.pathname === "/prove-age";
   const [ageRequest] = useState(() => (proving ? parseRequest(window.location.hash) : null));
+  // v2 simulated PayNow: a shop's checkout QR opens /paynow#pnr_... (docs/v2/PAYNOW.md).
+  const payingNow = window.location.pathname === "/paynow";
+  const [paynowId] = useState(() => (payingNow ? parseRequestId(window.location.hash) : null));
 
   useEffect(() => {
     bank
@@ -54,6 +58,8 @@ export default function App() {
           <p className="center muted" role="status">
             Loading…
           </p>
+        ) : payingNow ? (
+          <PayNow requestId={paynowId} account={account} onChange={setAccount} />
         ) : account && proving ? (
           <ProveAge request={ageRequest} account={account} onChange={setAccount} />
         ) : account ? (

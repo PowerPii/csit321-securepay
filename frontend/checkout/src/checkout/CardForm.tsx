@@ -6,6 +6,7 @@ import { passkeysSupported } from "../passkeys";
 import { ConsentBox } from "../Privacy";
 import { Field, invalidProps } from "../ui";
 import { LockIcon } from "./icons";
+import { PayNowStart } from "./PayNowPay";
 import { SavedCardPay } from "./SavedCardPay";
 import { useSessionExpiry, type SessionFormProps } from "./session";
 
@@ -31,6 +32,9 @@ export function CardForm({
   // v2 network tokens: a signed-in shopper's saved cards, paid with their passkey.
   const [savedCards, setSavedCards] = useState<CheckoutSavedCard[]>([]);
   const [useNewCard, setUseNewCard] = useState(false);
+  // v2 simulated PayNow (docs/v2/PAYNOW.md): SGD payments only.
+  const [method, setMethod] = useState<"card" | "paynow">("card");
+  const paynowOffered = session.currency === "SGD" && session.payment_method !== undefined;
   const brand = cardBrand(digitsOnly(number));
 
   useEffect(() => {
@@ -124,7 +128,30 @@ export function CardForm({
     );
   }
 
+  const methods = paynowOffered && (
+    <div className="pay-methods" role="group" aria-label="How to pay">
+      <button type="button" className={`method${method === "card" ? " on" : ""}`} aria-pressed={method === "card"}
+        onClick={() => setMethod("card")}>Card</button>
+      <button type="button" className={`method${method === "paynow" ? " on" : ""}`} aria-pressed={method === "paynow"}
+        onClick={() => setMethod("paynow")}>PayNow</button>
+    </div>
+  );
+
+  if (paynowOffered && method === "paynow") {
+    return (
+      <>
+        {methods}
+        <PayNowStart sessionId={sessionId} session={session} onUpdate={onUpdate} email={email} setEmail={setEmail} />
+        <a className="cancel-link" href={session.return_url}>
+          Cancel and return to {session.merchant.name}
+        </a>
+      </>
+    );
+  }
+
   return (
+    <>
+    {methods}
     <form className="form" onSubmit={onSubmit} noValidate aria-labelledby="card-form-title">
       <h1 id="card-form-title" className="sr-only">Pay {money(session.amount, session.currency)} to {session.merchant.name} by card</h1>
       {errors.form && <p className="alert" role="alert">{errors.form}</p>}
@@ -185,5 +212,6 @@ export function CardForm({
         Session expires in {countdown(session.expires_at, now)} · Card details are encrypted and never shared with the shop.
       </p>
     </form>
+    </>
   );
 }

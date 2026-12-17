@@ -21,6 +21,9 @@ PAYMENT_ID = re.compile(r"^pay_[0-9A-Za-z]{24}$")
 CARD_NUMBER = re.compile(r"^[0-9]{13,19}$")
 CVC = re.compile(r"^[0-9]{3,4}$")
 AUTHORISE_FIELDS = {"operation_id", "merchant_id", "payment_id", "amount", "currency", "card"}
+# v2 simulated PayNow (docs/v2/PAYNOW.md): a payment the shopper already made at Kopi Bank
+# comes with {"paynow": {"request_id": ...}} in place of the card.
+PAYNOW_REQUEST_ID = re.compile(r"^pnr_[0-9A-Za-z]{24}$")
 CARD_FIELDS = {"number", "expiry_month", "expiry_year", "cvc"}
 # v2 network tokens (docs/v2/NETWORK-TOKENS.md): a saved card pays with its token number and
 # the token service's one-time cryptogram instead of a security code.
@@ -63,11 +66,13 @@ def to_dict(record: OperationRecord) -> dict:
 
 def parse_authorise(raw: bytes) -> dict:
     body = json_object(raw)
-    for name in AUTHORISE_FIELDS:
+    paid_by_paynow = "paynow" in body and "card" not in body
+    for name in AUTHORISE_FIELDS - ({"card"} if paid_by_paynow else set()):
         if name not in body:
             raise invalid("missing_field", f"'{name}' is required.", name)
+    allowed = AUTHORISE_FIELDS | OPTIONAL_AUTHORISE_FIELDS | {"paynow"}
     for name in body:
-        if name not in AUTHORISE_FIELDS | OPTIONAL_AUTHORISE_FIELDS:
+        if name not in allowed or (name == "paynow" and "card" in body):
             raise invalid("invalid_field", f"Unknown field '{name}'.", name)
     if "authentication" in body:
         _check_authentication(body["authentication"])
@@ -87,6 +92,8 @@ def parse_authorise(raw: bytes) -> dict:
         raise invalid("invalid_field", "'amount' must be 1 to 1000000 cents.", "amount")
     if body["currency"] != "SGD":
         raise invalid("currency_not_supported", "Only SGD is supported.", "currency")
+    if paid_by_paynow:
+        return _check_paynow(body)
     card = body["card"]
     if not isinstance(card, dict) or set(card) not in (CARD_FIELDS, TOKEN_CARD_FIELDS):
         raise invalid("invalid_field", "'card' needs number, expiry_month, expiry_year and cvc "
@@ -109,6 +116,19 @@ def parse_authorise(raw: bytes) -> dict:
                           "not a 3-D Secure proof.", "authentication")
     elif not isinstance(card["cvc"], str) or not CVC.match(card["cvc"]):
         raise invalid("invalid_field", "'card.cvc' must be 3 or 4 digits.", "card.cvc")
+    return body
+
+
+def _check_paynow(body: dict) -> dict:
+    paynow = body["paynow"]
+    if (not isinstance(paynow, dict) or set(paynow) != {"request_id"}
+            or not isinstance(paynow["request_id"], str)
+            or not PAYNOW_REQUEST_ID.match(paynow["request_id"])):
+        raise invalid("invalid_field", "'paynow' needs the request_id of a Kopi Bank PayNow "
+                      "request.", "paynow")
+    if "authentication" in body:
+        raise invalid("invalid_field", "A PayNow payment was approved in the bank; it has no "
+                      "3-D Secure proof.", "authentication")
     return body
 
 
@@ -197,6 +217,39 @@ def record_authorise(body: dict, decision, request_fingerprint: str) -> Operatio
                 post_hold(record.operation_id, record.operation_id, record.amount)
     except IntegrityError:
         # A status query retired the ID, or a duplicate won the race. Report what is there.
+        check_existing(body["operation_id"], request_fingerprint)
+        raise
+    return record
+
+
+def record_paynow_authorise(body: dict, request_fingerprint: str) -> OperationRecord:
+    """v2 simulated PayNow: approve once if the shopper paid the request at Kopi Bank.
+
+    No card network: the money already left the shopper's account, so the acquirer decides
+    alone (approved, or declined paynow_not_paid) and marks the request used, in the same
+    transaction as the record. Raises Existing as record_authorise does."""
+    from apps.bank import paynow
+
+    try:
+        with transaction.atomic():
+            decline_reason = paynow.use_for_authorisation(body)
+            approved = not decline_reason
+            record = OperationRecord(
+                operation_id=body["operation_id"], type=OperationRecord.Type.AUTHORISE,
+                status=(OperationRecord.Status.APPROVED if approved
+                        else OperationRecord.Status.DECLINED),
+                decline_reason=decline_reason, merchant_id=body["merchant_id"],
+                payment_id=body["payment_id"], amount=body["amount"], currency="SGD",
+                simulator_reference=new_id("sim"), request_fingerprint=request_fingerprint,
+                recorded_at=timezone.now())
+            if approved:
+                record.authorisation = Authorisation.objects.create(
+                    operation_id=record.operation_id, merchant_id=record.merchant_id,
+                    payment_id=record.payment_id, authorised_amount=record.amount)
+            record.save(force_insert=True)
+            if approved:
+                post_hold(record.operation_id, record.operation_id, record.amount)
+    except IntegrityError:
         check_existing(body["operation_id"], request_fingerprint)
         raise
     return record
@@ -330,6 +383,7 @@ def record_settlement(body: dict, op_type: str, request_fingerprint: str) -> Ope
                 auth.state = Authorisation.State.CANCELLED
                 auth.save(update_fields=["state", "updated_at"])
                 post_release(record.operation_id, auth.operation_id, auth.authorised_amount)
+                _paynow_back(auth.operation_id, auth.authorised_amount, "PayNow cancelled")
             record.save(force_insert=True)
     except IntegrityError:
         check_existing(body["operation_id"], request_fingerprint)
@@ -381,8 +435,16 @@ def record_refund(body: dict, request_fingerprint: str) -> OperationRecord:
                 auth.refunded_amount += body["amount"]
                 auth.save(update_fields=["refunded_amount", "updated_at"])
                 post_refund(record.operation_id, auth.operation_id, body["amount"])
+                _paynow_back(auth.operation_id, body["amount"], "PayNow refund")
             record.save(force_insert=True)
     except IntegrityError:
         check_existing(body["operation_id"], request_fingerprint)
         raise
     return record
+
+
+def _paynow_back(authorisation_id: str, amount: int, words: str) -> None:
+    """v2 simulated PayNow: a cancel or refund of a PayNow payment pays the shopper back."""
+    from apps.bank import paynow
+
+    paynow.give_back(authorisation_id, amount, words)

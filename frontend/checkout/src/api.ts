@@ -41,6 +41,22 @@ export interface Session {
   verification: Verification | null;
   /** v2 ZK age proofs (docs/v2/ZK-AGE.md): the shop sells age-restricted goods. */
   age_check?: AgeCheck | null;
+  /** v2 simulated PayNow (docs/v2/PAYNOW.md). Older gateways leave both out (card). */
+  payment_method?: "card" | "paynow";
+  paynow?: PayNowQr | null;
+}
+
+/** v2 simulated PayNow: the QR while the shopper can pay it at Kopi Bank. */
+export interface PayNowQr {
+  /** `waiting` until the shopper pays at the bank; then the payment goes ahead. */
+  status: "waiting" | "paid";
+  /** An SVG data URI of the QR, only while waiting. */
+  qr_svg: string | null;
+  /** The same link as the QR, for a shopper on the phone they bank on. */
+  bank_url: string | null;
+  bank: string;
+  reference: string;
+  expires_at: string;
 }
 
 export interface AgeCheck {
@@ -106,6 +122,17 @@ export const addCard = (sessionId: string, card: CardInput & ShownAmount) =>
 
 export const submit = (sessionId: string, shown: ShownAmount) =>
   call(`${encodeURIComponent(sessionId)}/submit`, { method: "POST", body: JSON.stringify(shown) });
+
+// v2 simulated PayNow (docs/v2/PAYNOW.md): show a QR for this payment, ask whether the
+// shopper has paid it at Kopi Bank, or go back to paying by card.
+export const startPayNow = (sessionId: string, body: ShownAmount & { privacy_consent: true; email?: string }) =>
+  call(`${encodeURIComponent(sessionId)}/paynow`, { method: "POST", body: JSON.stringify(body) });
+
+export const checkPayNow = (sessionId: string) =>
+  call(`${encodeURIComponent(sessionId)}/paynow/check`, { method: "POST", body: "{}" });
+
+export const cancelPayNow = (sessionId: string) =>
+  call(`${encodeURIComponent(sessionId)}/paynow/cancel`, { method: "POST", body: "{}" });
 
 // v2 ZK age proofs: what Kopi Bank's page sent back (proof, never a birth date).
 export const sendAgeProof = (sessionId: string, proof: Record<string, unknown>) =>

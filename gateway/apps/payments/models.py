@@ -104,6 +104,14 @@ class Payment(models.Model):
     # birth date is ever received or stored.
     minimum_age = models.PositiveSmallIntegerField(null=True, blank=True)
     age_verified_at = models.DateTimeField(null=True, blank=True)
+    # v2 simulated PayNow (docs/v2/PAYNOW.md): paid by scanning a PayNow QR and paying at
+    # Kopi Bank instead of with a card. `paynow_request_id` is the bank's request (pnr_...)
+    # shown as the QR; `paynow_returned_at` is when the bank gave a paid request's money back
+    # because the payment did not go ahead (blocked, declined or expired).
+    payment_method = models.CharField(max_length=8, default="card",
+                                      choices=[("card", "card"), ("paynow", "paynow")])
+    paynow_request_id = models.CharField(max_length=32, blank=True, default="")
+    paynow_returned_at = models.DateTimeField(null=True, blank=True)
     submitted_at = models.DateTimeField(null=True, blank=True)
 
     screening_decision = models.CharField(

@@ -8,6 +8,7 @@ import { VerifyCode } from "./checkout/VerifyCode";
 import { Checking, Approved, NotCompleted } from "./checkout/Results";
 import { OrderSummary } from "./checkout/OrderSummary";
 import { AgeCheck } from "./checkout/AgeCheck";
+import { PayNowWaiting } from "./checkout/PayNowPay";
 
 export { sessionIdFromPath };
 
@@ -24,7 +25,7 @@ export default function App({ path = window.location.pathname }: { path?: string
   const sessionId = sessionIdFromPath(path);
   const [view, setView] = useState<View>(sessionId ? { kind: "loading" } : { kind: "missing" });
   const stepKey = view.kind === "session"
-    ? `${view.checking || view.session.result === "processing" ? "checking" : view.session.result}`
+    ? `${view.checking || view.session.result === "processing" ? "checking" : view.session.result}${view.session.paynow?.status === "waiting" ? "-paynow" : ""}`
     : view.kind;
   // Not on the first card form: only when the payment moves to another step.
   const panel = useFocusHeadingOnChange(view.kind === "loading" ? "loading" : stepKey === "open" ? "loading" : stepKey);
@@ -75,6 +76,9 @@ export default function App({ path = window.location.pathname }: { path?: string
   } else if (session.result === "open" && session.age_check && !session.age_check.verified) {
     status = "Check your age";
     body = <AgeCheck sessionId={sessionId} session={session} onUpdate={update} />;
+  } else if (session.result === "open" && session.paynow?.status === "waiting") {
+    status = "Pay with PayNow";
+    body = <PayNowWaiting sessionId={sessionId} session={session} onUpdate={update} />;
   } else if (session.result === "open") {
     body = <CardForm sessionId={sessionId} session={session} onUpdate={update} formError={error} />;
   } else if (session.result === "verification_required") {

@@ -107,6 +107,14 @@ def expire_checkout_and_verification():
     jobs.expire_checkout_sessions()
 
 
+def finish_paynow():
+    """v2 simulated PayNow: take payments the shopper paid at Kopi Bank after closing the
+    checkout page, and give back PayNow money for payments that did not go ahead."""
+    from apps.checkout.paynow import finish_due
+
+    finish_due()
+
+
 def purge_card_data():
     """Delete vault card data for attempts that ended without submission."""
     from apps.vault.service import purge_expired
@@ -206,6 +214,7 @@ JOBS = [
     capture_link_payments,
     expire_authorisations,
     expire_checkout_and_verification,
+    finish_paynow,
     purge_card_data,
     purge_idempotency_records,
     purge_passkey_challenges,

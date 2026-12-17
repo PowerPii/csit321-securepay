@@ -14,7 +14,7 @@ from django.http import HttpResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 
-from apps.bank import age, disputes, personal
+from apps.bank import age, disputes, paynow, personal
 from apps.common.http import ApiError
 from apps.common.ids import new_id
 
@@ -147,3 +147,29 @@ def age_credential(request):
     """v2 ZK age proofs: the birth date, a fresh salt and the signed commitment, for the
     bank's own page to prove "old enough" with. Never cached, never shown to a shop."""
     return _reply(age.issue(personal.session_account(request)))
+
+
+def _signed_in_or_none(request):
+    try:
+        return personal.session_account(request)
+    except ApiError:
+        return None
+
+
+@require_GET
+@public
+def paynow_request(request, request_id: str):
+    """v2 simulated PayNow (docs/v2/PAYNOW.md): what a scanned QR asks for. Shown before
+    signing in, as a real PayNow QR shows the shop and amount to anyone who scans it."""
+    return _reply(paynow.public_dict(paynow.get(request_id), _signed_in_or_none(request)))
+
+
+@require_POST
+@public
+def paynow_pay(request, request_id: str):
+    """v2 simulated PayNow: pay the QR from the signed-in account, at once."""
+    account = personal.session_account(request)
+    paid = paynow.pay(account, request_id)
+    account.refresh_from_db()
+    return _reply({"paynow": paynow.public_dict(paid, account),
+                   "account": personal.overview(account)})

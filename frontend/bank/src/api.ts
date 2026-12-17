@@ -12,7 +12,15 @@ export type Card = {
 
 export type Transaction = {
   reference: string;
-  kind: "deposit" | "card_payment" | "card_refund" | "payout" | "dispute_credit" | "dispute_reversal";
+  kind:
+    | "deposit"
+    | "card_payment"
+    | "card_refund"
+    | "payout"
+    | "dispute_credit"
+    | "dispute_reversal"
+    | "paynow_payment"
+    | "paynow_refund";
   status: "pending" | "posted" | "cancelled";
   amount: number;
   balance_after: number | null;
@@ -76,6 +84,21 @@ export type AgeWitness = {
   signature: string;
 };
 
+/** v2 simulated PayNow (docs/v2/PAYNOW.md): what a shop's checkout QR asks for. */
+export type PayNowRequest = {
+  object: "paynow_request";
+  request_id: string;
+  shop: string;
+  reference: string;
+  amount: number;
+  currency: "SGD";
+  status: "open" | "paid" | "cancelled" | "expired";
+  expires_at: string;
+  paid_at: string | null;
+  /** True when the signed-in account paid it. */
+  paid_by_you: boolean;
+};
+
 export class BankError extends Error {
   constructor(
     public status: number,
@@ -128,6 +151,10 @@ export const bank = {
     call<Account>("POST", "disputes", { reference, reason, details }),
   setBirthDate: (birthDate: string) => call<Account>("POST", "birth-date", { birth_date: birthDate }),
   ageCredential: () => call<AgeWitness>("POST", "age-credential"),
+  paynowRequest: (requestId: string) =>
+    call<PayNowRequest>("GET", `paynow/${encodeURIComponent(requestId)}`),
+  payNow: (requestId: string) =>
+    call<{ paynow: PayNowRequest; account: Account }>("POST", `paynow/${encodeURIComponent(requestId)}/pay`),
   decide: (caseId: string, decision: "shop_is_right" | "keep_dispute") =>
     call<Account>("POST", `disputes/${encodeURIComponent(caseId)}/decide`, { decision }),
 };

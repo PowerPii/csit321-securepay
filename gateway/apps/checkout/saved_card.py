@@ -118,6 +118,8 @@ def pay(payment: Payment, body: dict, request_id: str, ip: str | None,
             raise checkout._session_closed(payment)
         if payment.status != PaymentStatus.CREATED:
             return payment
+        if (busy := checkout.paynow_open(payment)) is not None:
+            raise busy  # v2 simulated PayNow: the QR first, or "Pay by card instead"
         previous = payment.card_token
         # Nothing goes into the vault: the token pays. The payment still gets its own opaque
         # card token, as the merchant API promises one once a card is chosen.

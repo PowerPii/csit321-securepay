@@ -140,5 +140,45 @@ class AgentPayView(CheckoutView):
         return Response(service.to_dict(payment))
 
 
+class PayNowView(CheckoutView):
+    """POST {privacy_consent, email?}: v2 simulated PayNow, the QR for this payment
+    (docs/v2/PAYNOW.md). Nothing is taken until the shopper pays it at Kopi Bank."""
+
+    def post(self, request, session_id):
+        from apps.checkout import paynow
+
+        payment = service.load(session_id)
+        payment = paynow.start(payment, self.body(request), request.request_id)
+        return Response(service.to_dict(payment))
+
+
+class PayNowCheckView(CheckoutView):
+    """POST {}: v2 simulated PayNow, asked every few seconds while the QR shows. Answers
+    like submit once the shopper has paid."""
+
+    def post(self, request, session_id):
+        from apps.checkout import paynow
+
+        payment = service.load(session_id)
+        ip = red_team.bot_ip(request, payment) or client_ip(request)
+        payment = paynow.check(payment, request.request_id, ip,
+                               request.COOKIES.get(CUSTOMER_COOKIE))
+        return Response(service.to_dict(payment))
+
+
+class PayNowCancelView(CheckoutView):
+    """POST {}: v2 simulated PayNow, "Pay by card instead". If the QR was already paid,
+    the payment goes ahead with PayNow and the answer says so."""
+
+    def post(self, request, session_id):
+        from apps.checkout import paynow
+
+        payment = service.load(session_id)
+        ip = red_team.bot_ip(request, payment) or client_ip(request)
+        payment = paynow.stop(payment, request.request_id, ip,
+                              request.COOKIES.get(CUSTOMER_COOKIE))
+        return Response(service.to_dict(payment))
+
+
 class ResultView(SessionView):
     pass

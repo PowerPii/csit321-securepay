@@ -80,8 +80,9 @@ def body_for(payment, entry) -> str:
     s = _split(entry)
     when = payment.captured_at.astimezone(ZoneInfo(settings.DASHBOARD_TIME_ZONE))
     amount = format_amount(payment.captured_amount or payment.amount, payment.currency)
-    card = (f"{BRANDS.get(payment.card_brand, payment.card_brand.title() or 'Card')} "
-            f"ending {payment.card_last4}" if payment.card_last4 else "Card")
+    from apps.guest.receipts import paid_with
+
+    card = paid_with(payment)  # brand and last four, or v2 simulated PayNow
     money = format_amount
     lines = [
         f"You got paid {amount} for {what_for(payment)}.",

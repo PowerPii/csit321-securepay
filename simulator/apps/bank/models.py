@@ -52,6 +52,10 @@ class BankTransaction(models.Model):
         # v2 chargebacks (docs/v2/CHARGEBACKS.md)
         DISPUTE_CREDIT = "dispute_credit"  # the money back while the bank disputes a payment
         DISPUTE_REVERSAL = "dispute_reversal"  # taken again: the shop won the dispute
+        # v2 simulated PayNow (docs/v2/PAYNOW.md): the account holder paid a shop's PayNow
+        # QR (posted at once, as PayNow moves money at once), and money the shop sent back.
+        PAYNOW_PAYMENT = "paynow_payment"
+        PAYNOW_REFUND = "paynow_refund"
 
     class Status(models.TextChoices):
         PENDING = "pending"  # authorised, money held, not yet taken
@@ -126,3 +130,46 @@ class BankSession(models.Model):
     account = models.ForeignKey(BankAccount, on_delete=models.CASCADE, related_name="sessions")
     created_at = models.DateTimeField(auto_now_add=True)
     expires_at = models.DateTimeField()
+
+
+class PayNowRequest(models.Model):
+    """A simulated PayNow QR for one SecurePay checkout (v2, docs/v2/PAYNOW.md).
+
+    The gateway asks for it when the shopper picks PayNow; the shopper scans the QR, signs
+    in to Kopi Bank and pays it from their account. The money leaves the account at once
+    (`paid`). The gateway then authorises and captures the payment with the request ID in
+    place of a card; one authorisation only. Nothing here talks to the real PayNow.
+    """
+
+    class Status(models.TextChoices):
+        OPEN = "open"  # waiting for the shopper to pay in the bank
+        PAID = "paid"
+        CANCELLED = "cancelled"  # the checkout stopped it (the shopper paid by card instead)
+        EXPIRED = "expired"  # the checkout session ended unpaid
+
+    request_id = models.CharField(max_length=32, unique=True)  # pnr_...
+    payment_id = models.CharField(max_length=32)
+    merchant_id = models.CharField(max_length=32)
+    merchant_name = models.CharField(max_length=120)
+    reference = models.CharField(max_length=16)  # the payment's SP-XXXX-XXXX
+    amount = models.BigIntegerField()  # SGD cents
+    livemode = models.BooleanField(default=False)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.OPEN)
+    expires_at = models.DateTimeField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    payer = models.ForeignKey(BankAccount, on_delete=models.PROTECT, null=True, blank=True,
+                              related_name="paynow_payments")
+    debit = models.OneToOneField(BankTransaction, on_delete=models.PROTECT, null=True,
+                                 blank=True, related_name="paynow_request")
+    paid_at = models.DateTimeField(null=True, blank=True)
+    # The gateway's authorise operation that used this payment (once only).
+    operation_id = models.CharField(max_length=32, unique=True, null=True, blank=True)
+    refunded_amount = models.BigIntegerField(default=0)  # sent back to the payer
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        constraints = [
+            models.UniqueConstraint(fields=["payment_id"],
+                                    condition=models.Q(status__in=["open", "paid"]),
+                                    name="bank_paynow_one_live_per_payment"),
+        ]

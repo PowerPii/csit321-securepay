@@ -99,6 +99,16 @@ export type PayNowRequest = {
   paid_by_you: boolean;
 };
 
+/** v2 monthly statements: one month of the account as a PDF. */
+export type Statement = {
+  object: "statement";
+  month: string;
+  label: string;
+  complete: boolean;
+  filename: string;
+  pdf_url: string;
+};
+
 export class BankError extends Error {
   constructor(
     public status: number,
@@ -155,6 +165,7 @@ export const bank = {
     call<PayNowRequest>("GET", `paynow/${encodeURIComponent(requestId)}`),
   payNow: (requestId: string) =>
     call<{ paynow: PayNowRequest; account: Account }>("POST", `paynow/${encodeURIComponent(requestId)}/pay`),
+  statements: () => call<{ object: "list"; count: number; data: Statement[] }>("GET", "statements"),
   decide: (caseId: string, decision: "shop_is_right" | "keep_dispute") =>
     call<Account>("POST", `disputes/${encodeURIComponent(caseId)}/decide`, { decision }),
 };

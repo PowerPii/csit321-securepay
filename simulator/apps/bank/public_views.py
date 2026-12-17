@@ -14,7 +14,7 @@ from django.http import HttpResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 
-from apps.bank import age, disputes, paynow, personal
+from apps.bank import age, disputes, paynow, personal, statements
 from apps.common.http import ApiError
 from apps.common.ids import new_id
 
@@ -173,3 +173,19 @@ def paynow_pay(request, request_id: str):
     account.refresh_from_db()
     return _reply({"paynow": paynow.public_dict(paid, account),
                    "account": personal.overview(account)})
+
+
+# v2 monthly statements (docs/v2/STATEMENTS.md): the signed-in account's months, and one
+# month as a PDF.
+@require_GET
+@public
+def statement_list(request):
+    return _reply(statements.listing(personal.session_account(request)))
+
+
+@require_GET
+@public
+def statement_pdf(request, month: str):
+    account = personal.session_account(request)
+    year, mon = statements.parse_month(month, account)
+    return statements.pdf_response(account, year, mon)

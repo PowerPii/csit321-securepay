@@ -4,6 +4,7 @@ import ActivityList from "./Activity";
 import CardPanel from "./CardPanel";
 import Copy from "./Copy";
 import Disputes from "./Disputes";
+import Statements from "./Statements";
 import { Inbox, WaitingCode } from "./Inbox";
 import { sgd, time } from "./format";
 import { Icon, IconName } from "./icons";
@@ -171,6 +172,7 @@ export default function Banking({ account, onChange, onSignedOut }: Props) {
             <ActivityList transactions={account.transactions} onChange={changed} onError={handle} filters level={2} />
           </section>
         )}
+        {section === "activity" && <Statements onError={handle} />}
 
         {section === "messages" && <Inbox messages={account.messages} />}
 

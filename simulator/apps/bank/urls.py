@@ -18,4 +18,7 @@ urlpatterns = [
     # v2 simulated PayNow (docs/v2/PAYNOW.md)
     path("paynow/<str:request_id>", views.paynow_request, name="bank-paynow"),
     path("paynow/<str:request_id>/pay", views.paynow_pay, name="bank-paynow-pay"),
+    # v2 monthly statements (docs/v2/STATEMENTS.md)
+    path("statements", views.statement_list, name="bank-statements"),
+    path("statements/<str:month>.pdf", views.statement_pdf, name="bank-statement-pdf"),
 ]

@@ -125,7 +125,9 @@ describe("Kopi Bank", () => {
   });
 
   it("moves between sections, shows texts in Messages and filters Activity", async () => {
-    fetchMock.mockImplementationOnce(() => reply(200, account));
+    fetchMock
+      .mockImplementationOnce(() => reply(200, account))
+      .mockImplementationOnce(() => reply(200, { object: "list", count: 0, data: [] }));
     const { container } = render(<App />);
     await screen.findByText("Hello, Ana");
     const nav = screen.getByRole("navigation", { name: "Online banking" });
@@ -142,6 +144,32 @@ describe("Kopi Bank", () => {
     fireEvent.click(screen.getByRole("button", { name: /Demo Shop/ }));
     expect(screen.getByText("Held on your account")).toBeTruthy();
     expect(screen.getByText("SPB000000001")).toBeTruthy();
+    const results = await axe.run(container, { rules: { "color-contrast": { enabled: false } } });
+    expect(results.violations.map((v) => v.id)).toEqual([]);
+  });
+
+  it("lists monthly statements under Activity, each a PDF download", async () => {
+    window.history.replaceState(null, "", "/#activity");
+    fetchMock.mockImplementation((url: string) =>
+      url === "/api/statements"
+        ? reply(200, {
+            object: "list",
+            count: 2,
+            data: [
+              { object: "statement", month: "2026-12", label: "December 2026", complete: false,
+                filename: "kopi-bank-statement-7890-2026-12.pdf", pdf_url: "/api/statements/2026-12.pdf" },
+              { object: "statement", month: "2026-11", label: "November 2026", complete: true,
+                filename: "kopi-bank-statement-7890-2026-11.pdf", pdf_url: "/api/statements/2026-11.pdf" },
+            ],
+          })
+        : reply(200, account),
+    );
+    const { container } = render(<App />);
+    expect(await screen.findByRole("heading", { name: "Monthly statements" })).toBeTruthy();
+    const pdf = await screen.findByRole("link", { name: "Download the statement for November 2026 (PDF)" });
+    expect(pdf.getAttribute("href")).toBe("/api/statements/2026-11.pdf");
+    expect(pdf.getAttribute("download")).toBe("kopi-bank-statement-7890-2026-11.pdf");
+    expect(screen.getByText("To date")).toBeTruthy();
     const results = await axe.run(container, { rules: { "color-contrast": { enabled: false } } });
     expect(results.violations.map((v) => v.id)).toEqual([]);
   });

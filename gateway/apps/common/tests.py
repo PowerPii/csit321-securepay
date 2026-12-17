@@ -87,7 +87,7 @@ def test_branded_backend_adds_escaped_html_and_keeps_the_text(settings):
     assert "&lt;Volt &amp; Co.&gt;" in html and "<Volt" not in html
     assert ">Amount</td>" in html and "S$249.00" in html
     assert 'href="https://gateway.example/guest/status?ref=SP-ABCD-1234"' in html
-    assert "TEST MODE" in html
+    assert "TEST MODE" not in html and "simulated" not in html
     assert isinstance(get_connection("apps.common.branded_email.BrandedEmailBackend"),
                       BrandedEmailBackend)
 

@@ -346,8 +346,12 @@ def test_new_merchant_signs_up_tests_goes_live_gets_keys_and_receives_a_webhook(
     # v2: a live key waits for the one go-live check.
     r = post(operator, "/merchant/api-key", {"mode": "live"})
     assert r.status_code == 409 and r.json()["error"]["code"] == "merchant_not_live"
-    r = post(operator, "/merchant/go-live", {"bank": "DBS", "account_name": "New Shop Pte. Ltd.",
-                                             "account_number": "123-456789-0",
+    # The seller opened a Kopi Bank business account; the bank confirms it.
+    fake_sim.bank_accounts["5001234567"] = {"kind": "business", "name": "New Shop Pte. Ltd.",
+                                            "uen": "202612345K"}
+    r = post(operator, "/merchant/go-live", {"bank": "Kopi Bank",
+                                             "account_name": "New Shop Pte. Ltd.",
+                                             "account_number": "500-123456-7",
                                              "registration_number": "202612345K",
                                              "confirmed": True})
     assert r.status_code == 202, r.content

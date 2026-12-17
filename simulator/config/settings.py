@@ -136,6 +136,10 @@ SIMULATOR_API_KEY = secret(
 SIMULATOR_SIGNING_SECRET = secret(
     "simulator_signing_secret", "simsig_dev-only-signing-secret" if DEBUG else None
 )
+# Kopi Bank PayNow (docs/v2/PAYNOW.md): the UEN a SecurePay checkout's PayNow QR pays.
+# SecurePay collects for the shop, as a real payment gateway does; the QR's bill reference
+# says which checkout. A made-up number: Kopi Bank never pays a real business.
+PAYNOW_COLLECTING_UEN = env("PAYNOW_COLLECTING_UEN", "T26SP0001K")
 # How long the lost-response, lost-request and slow test cards hold the connection
 # (SIMULATOR-CONTRACT.md section 5). Always longer than the gateway's 10 s reply timeout.
 SIM_HOLD_SECONDS = float(env("SIM_HOLD_SECONDS", "15"))

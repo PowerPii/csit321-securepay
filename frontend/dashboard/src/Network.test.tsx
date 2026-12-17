@@ -88,9 +88,9 @@ describe("network health", () => {
       throw new Error(`unexpected ${key}`);
     }));
     at("/network");
-    expect(await screen.findByText(/Sent to the Stripe sandbox in the last 24 hours/)).toBeTruthy();
+    expect(await screen.findByText(/Sent to Stripe in the last 24 hours/)).toBeTruthy();
     (await screen.findByRole("button", { name: "Stripe first" })).click();
-    expect(await screen.findByText(/Every card the Stripe sandbox can take goes there/)).toBeTruthy();
+    expect(await screen.findByText(/Every card Stripe can take goes there/)).toBeTruthy();
     expect(sent).toEqual({ mode: "stripe" });
   });
 
@@ -98,7 +98,7 @@ describe("network health", () => {
     mockFetch({ ...common, "GET /me": () => json(admin), "GET /network": () => json(overview("up", [])),
       "GET /routing": () => json(routing("failover", { stripe_configured: false })) });
     at("/network");
-    expect(await screen.findByText(/has no test key on this server/)).toBeTruthy();
+    expect(await screen.findByText(/has no key on this server/)).toBeTruthy();
   });
 
   it("is for administrators only", async () => {

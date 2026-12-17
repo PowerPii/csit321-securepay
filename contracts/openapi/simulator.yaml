@@ -328,7 +328,7 @@ paths:
   /sim/3ds/{three_ds_id}:
     get:
       operationId: getThreeDS
-      summary: The challenge as the bank sees it
+      summary: The challenge as the bank sees it (v2, the gateway reads this to see an approval made in the Kopi Bank app)
       parameters:
         - { name: three_ds_id, in: path, required: true, schema: { type: string, pattern: '^3ds_[0-9A-Za-z]{24}$' } }
       responses:
@@ -360,8 +360,8 @@ paths:
   /sim/bank/transfers:
     post:
       operationId: bankTransfer
-      summary: Kopi Bank credits a merchant payout to its business account (v2 bank sandbox, docs/v2/BANK.md)
-      description: Opens the merchant's business account with its first payout. One credit per `transfer_id` (the gateway's payout ID); the same ID again answers 200 with the first credit, and with another amount 409 `transfer_id_conflict`. Signed.
+      summary: Kopi Bank pays a SecurePay payout into the seller's own account (v2, docs/v2/BANK.md)
+      description: The seller opens the account in the Kopi Bank app and adds it in SecurePay, which checks it with `/sim/bank/accounts/verify` first. One credit per `transfer_id` (the gateway's payout ID); the same ID again answers 200 with the first credit, and with another account or amount 409 `transfer_id_conflict`. 404 `account_not_found` if no account has the number. Signed.
       requestBody:
         required: true
         content:
@@ -369,11 +369,12 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [transfer_id, merchant_id, merchant_name, amount, currency, livemode]
+              required: [transfer_id, merchant_id, merchant_name, account_number, amount, currency, livemode]
               properties:
                 transfer_id: { type: string, pattern: '^po_[0-9A-Za-z]{24}$' }
                 merchant_id: { type: string, pattern: '^mer_[0-9A-Za-z]{24}$' }
                 merchant_name: { type: string, minLength: 1, maxLength: 120 }
+                account_number: { type: string, description: 'The Kopi Bank account, as 123-45678-9 or its 9 digits' }
                 amount: { type: integer, minimum: 1, maximum: 100000000 }
                 currency: { const: SGD }
                 livemode: { type: boolean }
@@ -382,27 +383,50 @@ paths:
         '200': { $ref: '#/components/responses/BankCredit' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorised' }
-  /sim/bank/accounts/{merchant_id}:
-    get:
-      operationId: getBankAccount
-      summary: The merchant's business account, its balance and latest 50 credits (opened false before the first payout)
-      parameters:
-        - { name: merchant_id, in: path, required: true, schema: { type: string, pattern: '^mer_[0-9A-Za-z]{24}$' } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /sim/bank/accounts/verify:
+    post:
+      operationId: verifyBankAccount
+      summary: Can SecurePay pay out to this Kopi Bank account? (v2, docs/v2/BANK.md)
+      description: Yes or no answers only. The bank never tells the gateway the name on the account. A business account is checked against the UEN when one is given. Signed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [account_number, name]
+              properties:
+                account_number: { type: string }
+                name: { type: string, minLength: 1, maxLength: 120 }
+                registration_number: { type: string, description: The UEN, for a business }
       responses:
         '200':
-          description: The account (`object` bank_account; the account number shows its last 4 digits only), signed.
+          description: The answer, signed (`object` account_verification; `found`; `account_type` personal or business, null if not found; `name_matches`; `registration_number_matches`, null when no UEN was given; `account_last4`).
           headers:
             Simulator-Signature: { $ref: '#/components/headers/Simulator-Signature' }
           content:
             application/json:
-              schema: { type: object }
+              schema:
+                type: object
+                required: [object, found, account_type, name_matches, registration_number_matches, account_last4]
+                properties:
+                  object: { const: account_verification }
+                  bank: { const: Kopi Bank }
+                  found: { type: boolean }
+                  account_type: { enum: [personal, business, null] }
+                  name_matches: { type: boolean }
+                  registration_number_matches: { type: [boolean, 'null'] }
+                  account_last4: { type: string }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorised' }
   /sim/bank/paynow:
     post:
       operationId: createPayNowRequest
       summary: Kopi Bank makes a simulated PayNow request for one checkout (v2, docs/v2/PAYNOW.md)
-      description: The shopper scans the checkout's QR and pays it from their Kopi Bank account at bank.<domain>/paynow. One live (open or paid) request per payment; asking again for the same payment and amount answers 200 with it, for another amount 409 `paynow_conflict`. Signed. Nothing talks to the real PayNow.
+      description: The shopper scans the checkout's QR (`qr_payload`, an SGQR PayNow code for this exact amount and reference) with Scan and Pay in the Kopi Bank app and pays it from their account. One live (open or paid) request per payment; asking again for the same payment and amount answers 200 with it, for another amount 409 `paynow_conflict`. Signed. Nothing talks to the real PayNow.
       requestBody:
         required: true
         content:
@@ -581,21 +605,21 @@ components:
       schema: { type: string, pattern: '^req_[0-9A-Za-z]{24}$' }
   responses:
     BankCredit:
-      description: The credit, signed (`object` bank_transaction, `status` credited, `reference` SPB + 9, `balance_after`, `account_number` last 4 digits).
+      description: The credit, signed (`object` bank_transaction, `status` credited, `reference` SPB + 9, `balance_after`, `account_number` last 4 digits, `account_type` personal or business).
       headers:
         Simulator-Signature: { $ref: '#/components/headers/Simulator-Signature' }
       content:
         application/json:
           schema: { type: object }
     PayNowRequest:
-      description: A simulated PayNow request, signed (`object` paynow_request; `request_id` pnr_ + 24; `status` open, paid, cancelled or expired; `used` once an authorisation used it; `refunded_amount` sent back to the shopper). Never who paid.
+      description: A simulated PayNow request, signed (`object` paynow_request; `request_id` pnr_ + 24; `status` open, paid, cancelled or expired; `used` once an authorisation used it; `refunded_amount` sent back to the shopper; `qr_payload` the SGQR text the checkout shows as a QR code). Never who paid.
       headers:
         Simulator-Signature: { $ref: '#/components/headers/Simulator-Signature' }
       content:
         application/json:
           schema: { type: object }
     ThreeDS:
-      description: A 3-D Secure authentication, signed (`object` three_ds; `status` not_enrolled, pending, authenticated, failed or expired; `trans_status` Y or N once finished; `eci` and `cavv` once authenticated; `test_code` while pending, unless `delivery` is bank_app).
+      description: A 3-D Secure authentication, signed (`object` three_ds; `status` not_enrolled, pending, authenticated, failed or expired; `trans_status` Y or N once finished; `eci` and `cavv` once authenticated; `test_code` while pending, unless `delivery` is bank_app, where the shopper approves or declines in the Kopi Bank app and the gateway reads this to see it).
       headers:
         Simulator-Signature: { $ref: '#/components/headers/Simulator-Signature' }
       content:

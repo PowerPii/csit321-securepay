@@ -18,7 +18,7 @@ pytestmark = pytest.mark.django_db(databases=["default", "vault"])
 
 def _luhn_card(n: int) -> str:
     """A distinct Luhn-valid test number, so the per-card burst rule does not block it."""
-    body = f"4000123{n:08d}"
+    body = f"40000119{n:07d}"  # the lost-response demo range: SecurePay takes it in test mode
     total = 0
     for i, ch in enumerate(reversed(body)):
         d = int(ch)

@@ -271,8 +271,33 @@ main:has(.banking) { max-width: 1160px; }
 .choice { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; cursor: pointer; }
 .choice.on { border-color: var(--bank); box-shadow: 0 0 0 3px var(--ice-soft); }
 .choice.off { cursor: not-allowed; color: var(--muted); background: var(--soft); }
-.choice input { margin-top: 3px; accent-color: var(--bank); }
+/* The fieldset is a .field, so reset the text-field rule (.field input: full width, padding)
+   that stretched each round button across its box, away from its words. */
+.choice input, .field .choice input { flex: none; width: 18px; height: 18px; min-width: 18px; margin: 2px 0 0;
+  padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; accent-color: var(--bank); }
+.field .choice { font-size: 14px; font-weight: 500; text-align: left; }
 .dispute-form textarea { width: 100%; font: inherit; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--field); }
+
+
+/* Account type at sign-up */
+.kinds { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.kinds legend { font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+.kinds .choice > span { display: flex; flex-direction: column; gap: 2px; }
+
+/* Pay and Receive */
+.h3 { font-family: var(--head); font-size: 17px; margin: 8px 0 0; }
+.pay .tabs { margin: 0 -20px 4px; }
+.scan { display: flex; flex-direction: column; gap: 14px; }
+.scan-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.btn.upload { display: inline-flex; align-items: center; position: relative; }
+.inline-form { flex-direction: row; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
+.inline-form .field { flex: 1 1 220px; }
+.camera { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.camera-view { width: 100%; max-width: 420px; aspect-ratio: 1; object-fit: cover; border-radius: var(--radius); background: #1F1712; }
+.row-actions { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.paynow-code { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.qr { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 8px; }
+.approve { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 2px; }
 
 .tiny.mono { font-size: 12px; }
 

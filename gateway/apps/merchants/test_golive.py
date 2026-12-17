@@ -28,7 +28,22 @@ pytestmark = pytest.mark.django_db(databases=["default", "vault"])
 
 NRIC = "S1234567D"  # a valid check letter; a Myinfo test persona
 OTHER_NRIC = "T0123456G"
-BANK = {"bank": "DBS", "account_number": "123-45678-9"}
+BANK = {"bank": "Kopi Bank", "account_number": "123-45678-9"}  # Tan Mei Ling's, personal
+KOPI_CORNER = "300-05312-3"  # Kopi Corner Pte. Ltd., business, UEN 53123456A
+KOPI_CORNER_2 = "300-05312-4"  # Kopi Corner, business, UEN 53123457A
+BAKES = "400-01234-5"  # Mei Ling Bakes Pte. Ltd., business, UEN 202612345K
+
+
+@pytest.fixture(autouse=True)
+def kopi_bank(fake_sim):
+    """v2: the Kopi Bank accounts these sellers opened themselves."""
+    fake_sim.bank_accounts.update({
+        "123456789": {"kind": "personal", "name": "Tan Mei Ling"},
+        "300053123": {"kind": "business", "name": "Kopi Corner Pte. Ltd.", "uen": "53123456A"},
+        "300053124": {"kind": "business", "name": "Kopi Corner", "uen": "53123457A"},
+        "400012345": {"kind": "business", "name": "Mei Ling Bakes Pte. Ltd.",
+                      "uen": "202612345K"}})
+    return fake_sim
 
 
 @pytest.fixture
@@ -159,8 +174,9 @@ def test_personal_seller_goes_live_with_an_account_in_their_own_name(personal, a
     merchant.refresh_from_db()
     assert merchant.can_go_live and merchant.payout_account_last4 == "6789"
     assert merchant.live_approved_at is not None
-    assert own(personal)["payout_account"] == {"bank": "DBS", "account_name": "tan mei-ling",
-                                               "account_last4": "6789"}
+    account = own(personal)["payout_account"]
+    assert (account["bank"], account["account_name"], account["account_last4"],
+            account["verified"]) == ("Kopi Bank", "tan mei-ling", "6789", True)
     assert emails_to("meiling@home.example", "you are live")
     # Still no API after going live: links and QR only.
     assert post(personal, "/merchant/api-key", {"mode": "live"}).status_code == 409
@@ -180,12 +196,13 @@ def test_go_live_needs_confirmation_and_a_valid_account(personal):
 def test_business_go_live_needs_a_uen_that_is_free(admin, shop):
     Merchant.objects.filter(pk=shop.merchant.pk).update(registration_number="202612345K")
     client = signed_up("ops@kopi.example")
-    r = go_live(client, account_name="Kopi Corner Pte. Ltd.")
+    r = go_live(client, account_name="Kopi Corner Pte. Ltd.", account_number=KOPI_CORNER)
     assert r.status_code == 400 and r.json()["error"]["param"] == "registration_number"
-    r = go_live(client, account_name="Kopi Corner Pte. Ltd.", registration_number="202612345K")
+    r = go_live(client, account_name="Kopi Corner Pte. Ltd.", account_number=KOPI_CORNER,
+                registration_number="202612345K")
     assert r.status_code == 409 and r.json()["error"]["code"] == "business_already_registered"
     r = go_live(client, account_name="Kopi Corner Pte. Ltd.", registration_number="53123456A",
-                website="https://instagram.com/kopicorner")
+                account_number=KOPI_CORNER, website="https://instagram.com/kopicorner")
     assert r.status_code == 202, r.content
     merchant = Merchant.objects.get(contact_email="ops@kopi.example")
     assert merchant.registration_number == ""  # copied only once approved
@@ -197,7 +214,8 @@ def test_business_go_live_needs_a_uen_that_is_free(admin, shop):
 
 def test_rejection_needs_a_reason_and_the_merchant_can_ask_again(admin):
     client = signed_up("ops@kopi.example")
-    go_live(client, account_name="Kopi Corner", registration_number="53123456A")
+    assert go_live(client, account_name="Kopi Corner Pte Ltd", registration_number="53123456A",
+                   account_number=KOPI_CORNER).status_code == 202
     merchant = Merchant.objects.get(contact_email="ops@kopi.example")
     r = post(admin, f"/merchants/{merchant.public_id}/live/reject", {"reason": " "})
     assert r.status_code == 400
@@ -207,7 +225,7 @@ def test_rejection_needs_a_reason_and_the_merchant_can_ask_again(admin):
     (notice,) = emails_to("ops@kopi.example", "needs changes")
     assert "belongs to another business" in notice.body
     assert own(client)["live_status_reason"] == "The UEN belongs to another business"
-    assert go_live(client, account_name="Kopi Corner",
+    assert go_live(client, account_name="Kopi Corner", account_number=KOPI_CORNER_2,
                    registration_number="53123457A").status_code == 202
     r = post(admin, f"/merchants/{merchant.public_id}/live/approve")
     assert r.json()["live_status"] == "approved"
@@ -327,7 +345,7 @@ def upgrade(client, **over):
     return post(client, "/merchant/upgrade", {"business_name": "Mei Ling Bakes Pte. Ltd.",
                                               "registration_number": "202612345K",
                                               "account_name": "Mei Ling Bakes Pte. Ltd.",
-                                              **BANK, **over})
+                                              "account_number": BAKES, **over})
 
 
 def test_upgrade_before_going_live_happens_at_once(personal):
@@ -359,6 +377,7 @@ def test_upgrade_of_a_live_personal_seller_keeps_its_history(personal, admin):
     assert merchant.seller_type == "business" and merchant.can_go_live
     assert merchant.name == "Mei Ling Bakes Pte. Ltd."
     assert merchant.registration_number == "202612345K"
+    assert merchant.payout_account_last4 == "2345"  # the business account from now on
     assert merchant.identity_nric_masked == "S****567D"  # the record of who signed up stays
     assert Payment.objects.get(pk=paid.pk).merchant_id == merchant.pk
     assert emails_to("meiling@home.example", "now a business account")
@@ -375,6 +394,75 @@ def test_rejected_upgrade_changes_nothing(personal, admin):
     assert r.status_code == 200
     merchant.refresh_from_db()
     assert merchant.seller_type == "personal" and merchant.live_status == "approved"
+
+
+# --- v2: Kopi Bank confirms the payout account ------------------------------------------------
+
+def test_kopi_bank_must_confirm_the_account(personal, kopi_bank):
+    verify_identity(personal)
+
+    def code(**over):
+        r = go_live(personal, account_name="Tan Mei Ling", **over)
+        return r.status_code, r.json()["error"]["code"], r.json()["error"].get("param")
+
+    assert code(bank="DBS") == (400, "invalid_field", "bank")
+    assert code(account_number="999-99999-9") == (422, "account_not_found", "account_number")
+    assert code(account_number=BAKES) == (422, "account_type_mismatch", "account_number")
+    kopi_bank.bank_accounts["123456789"]["name"] = "Tan Mei Lin"
+    assert code() == (422, "account_name_mismatch", "account_name")
+    kopi_bank.bank_mode = "hang"
+    assert code() == (503, "bank_unavailable", None)
+    assert not LiveApplication.objects.exists()
+    kopi_bank.bank_mode = "normal"
+    kopi_bank.bank_accounts["123456789"]["name"] = "Tan Mei Ling"
+    r = go_live(personal, account_name="Tan Mei Ling", bank=None)  # Kopi Bank is the default
+    assert r.status_code == 202, r.content
+    assert LiveApplication.objects.get().account_verified_at is not None
+
+
+def test_a_business_account_must_be_under_its_uen(kopi_bank):
+    client = signed_up("ops@kopi.example")
+    r = go_live(client, account_name="Kopi Corner", account_number=KOPI_CORNER_2,
+                registration_number="53123456A")
+    assert r.status_code == 422 and r.json()["error"]["code"] == "account_uen_mismatch"
+    r = go_live(client, account_name="Tan Mei Ling", registration_number="53123456A")
+    assert r.status_code == 422 and r.json()["error"]["code"] == "account_type_mismatch"
+
+
+def payout_account(client, **over):
+    return post(client, "/merchant/payout-account",
+                {"account_name": "Tan Mei Ling", **BANK, **over})
+
+
+def test_a_seller_adds_and_changes_the_payout_account(personal, kopi_bank):
+    r = payout_account(personal)
+    assert r.status_code == 409 and r.json()["error"]["code"] == "identity_not_verified"
+    verify_identity(personal)
+    assert own(personal)["payout_account"] is None
+    r = payout_account(personal, account_name="Someone Else")
+    assert r.json()["error"]["code"] == "account_name_mismatch"
+    r = payout_account(personal)
+    assert r.status_code == 200, r.content
+    assert r.json()["payout_account"]["verified"] is True
+    assert r.json()["payout_account"]["account_last4"] == "6789"
+    (notice,) = emails_to("meiling@home.example", "payout account changed")
+    assert "6789" in notice.body and "12345" not in notice.body
+    assert AuditEvent.objects.filter(action="merchant.payout_account_changed").count() == 1
+    kopi_bank.bank_accounts["123459999"] = {"kind": "personal", "name": "Tan Mei Ling"}
+    r = payout_account(personal, account_number="123459999")
+    assert r.json()["payout_account"]["account_last4"] == "9999"
+
+
+def test_a_business_payout_account_is_checked_against_its_uen(staff_client, shop, kopi_bank):
+    Merchant.objects.filter(pk=shop.merchant.pk).update(registration_number="53123456A")
+    operator = staff_client("merchant_operator", merchant=shop.merchant)
+    r = payout_account(operator, account_name="Kopi Corner", account_number=KOPI_CORNER_2)
+    assert r.json()["error"]["code"] == "account_uen_mismatch"
+    r = payout_account(operator, account_name="Kopi Corner Pte. Ltd.",
+                       account_number=KOPI_CORNER)
+    assert r.status_code == 200, r.content
+    shop.merchant.refresh_from_db()
+    assert shop.merchant.payout_account_last4 == "3123"
 
 
 # --- getting-started checklist --------------------------------------------------------------

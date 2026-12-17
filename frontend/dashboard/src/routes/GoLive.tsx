@@ -1,19 +1,22 @@
 // v2 small-merchant revision (docs/v2/SIGN-UP.md): going live, for merchant operators.
 // A merchant tries everything in test mode first. To take real payments it sends its payout
-// bank account (and its UEN, for a business) once, and an administrator checks it. A personal
+// account (and its UEN, for a business) once, and an administrator checks it. Payouts go only to
+// a Kopi Bank account the seller opened in the Kopi Bank app; SecurePay asks Kopi Bank to confirm
+// it first (docs/v2/BANK.md). A personal
 // seller (no UEN) first confirms who they are with Singpass Myinfo (simulated in this sandbox),
 // can only be paid into an account in their own name, has a monthly limit and a longer payout
 // wait, and can move up to a business later without losing anything.
 import {
-  Alert, Box, Button, Checkbox, FormControlLabel, LinearProgress, MenuItem, Stack, TextField, Typography,
+  Alert, Box, Button, Checkbox, FormControlLabel, LinearProgress, Stack, TextField, Typography,
 } from "@mui/material";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
-import { ApiError, api, post, type OwnMerchant } from "../api/client";
+import { api, post, type OwnMerchant } from "../api/client";
+import {
+  KopiAccountInputs, PAYOUT_BANK, PayoutAccountSection, fieldError, kopiAccountReady, type KopiAccountFields,
+} from "../components/PayoutAccount";
 import { Badge, ErrorAlert, PageHeader, Row, Section } from "../components/ui";
 import { money } from "../format";
-
-const BANKS = ["DBS / POSB", "OCBC", "UOB", "Maybank", "Standard Chartered", "HSBC", "Citibank", "Trust Bank", "GXS Bank"];
 
 const STATUS: Record<string, { label: string; text: string }> = {
   not_started: { label: "Test mode", text: "You can try everything in test mode. Send the details below when you are ready for real payments." },
@@ -21,10 +24,6 @@ const STATUS: Record<string, { label: string; text: string }> = {
   approved: { label: "Live", text: "You can take real payments. Switch the dashboard to live mode to see them." },
   rejected: { label: "Needs changes", text: "Your request was not approved. Correct the details below and send them again." },
 };
-
-function fieldError(error: unknown, field: string): string | undefined {
-  return error instanceof ApiError && error.body?.error?.param === field ? error.message : undefined;
-}
 
 function useOwn() {
   return useQuery({ queryKey: ["own-merchant"], queryFn: () => api<OwnMerchant>("/merchant") });
@@ -63,7 +62,7 @@ function Identity() {
         {consent && (
           <Stack gap={2} mt={1} maxWidth={420}>
             <Alert severity="info">
-              Sandbox: there is no real Singpass here. Enter what Myinfo would return, for example a Myinfo test persona.
+              Enter your name and NRIC exactly as Myinfo holds them.
             </Alert>
             <TextField label="NRIC or FIN" value={nric} onChange={(e) => setNric(e.target.value)} required
               placeholder="S1234567D" error={!!fieldError(save.error, "nric")} helperText={fieldError(save.error, "nric")} />
@@ -80,32 +79,10 @@ function Identity() {
   );
 }
 
-interface BankFields { bank: string; account_name: string; account_number: string }
-
-function BankInputs({ value, onChange, error, nameLocked }: {
-  value: BankFields; onChange: (v: BankFields) => void; error: unknown; nameLocked?: string;
-}) {
-  return (
-    <>
-      <TextField select label="Bank" value={value.bank} required onChange={(e) => onChange({ ...value, bank: e.target.value })}
-        error={!!fieldError(error, "bank")} helperText={fieldError(error, "bank")}>
-        {BANKS.map((b) => <MenuItem key={b} value={b}>{b}</MenuItem>)}
-      </TextField>
-      <TextField label="Name on the account" value={value.account_name} required
-        onChange={(e) => onChange({ ...value, account_name: e.target.value })}
-        error={!!fieldError(error, "account_name")}
-        helperText={fieldError(error, "account_name") ?? (nameLocked ? `Must be your own account, in the name ${nameLocked}` : undefined)} />
-      <TextField label="Account number" value={value.account_number} required inputProps={{ inputMode: "numeric" }}
-        onChange={(e) => onChange({ ...value, account_number: e.target.value })}
-        error={!!fieldError(error, "account_number")} helperText={fieldError(error, "account_number")} />
-    </>
-  );
-}
-
 function GoLiveForm({ merchant, step }: { merchant: OwnMerchant; step: string }) {
   const personal = merchant.seller_type === "personal";
-  const [bank, setBank] = useState<BankFields>({
-    bank: "", account_name: personal ? merchant.identity?.name ?? "" : merchant.name, account_number: "",
+  const [bank, setBank] = useState<KopiAccountFields>({
+    account_name: personal ? merchant.identity?.name ?? "" : merchant.name, account_number: "",
   });
   const [uen, setUen] = useState(merchant.registration_number ?? "");
   const [website, setWebsite] = useState(merchant.website ?? "");
@@ -113,16 +90,17 @@ function GoLiveForm({ merchant, step }: { merchant: OwnMerchant; step: string })
   const save = useSave<Record<string, unknown>>("/merchant/go-live");
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    save.mutate({ ...bank, website, confirmed, ...(personal ? {} : { registration_number: uen }) });
+    save.mutate({ bank: PAYOUT_BANK, ...bank, website, confirmed, ...(personal ? {} : { registration_number: uen }) });
   };
-  const ready = bank.bank && bank.account_name.trim() && bank.account_number.trim() && confirmed && (personal || uen.trim());
+  const ready = kopiAccountReady(bank) && confirmed && (personal || uen.trim());
   const known = ["bank", "account_name", "account_number", "registration_number", "website"];
   const general = save.error && !known.some((f) => fieldError(save.error, f));
   return (
     <Section title={`${step}Where should we send your money?`}>
       <Box component="form" onSubmit={submit} noValidate>
         <Stack gap={2} maxWidth={420}>
-          <BankInputs value={bank} onChange={setBank} error={save.error} nameLocked={personal ? merchant.identity?.name ?? "" : undefined} />
+          <KopiAccountInputs value={bank} onChange={setBank} error={save.error} business={!personal}
+            nameHint={personal ? `Must be your own account, in the name ${merchant.identity?.name ?? ""}` : undefined} />
           {!personal && (
             <TextField label="Registration number (UEN)" value={uen} required placeholder="202612345K"
               onChange={(e) => setUen(e.target.value)}
@@ -167,21 +145,21 @@ function Limits({ merchant }: { merchant: OwnMerchant }) {
 function Upgrade({ merchant }: { merchant: OwnMerchant }) {
   const live = merchant.live_status === "approved";
   const [form, setForm] = useState({ business_name: "", registration_number: "", website: "" });
-  const [bank, setBank] = useState<BankFields>({ bank: "", account_name: "", account_number: "" });
+  const [bank, setBank] = useState<KopiAccountFields>({ account_name: "", account_number: "" });
   const save = useSave<Record<string, unknown>>("/merchant/upgrade");
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    save.mutate({ ...form, ...(live ? bank : {}) });
+    save.mutate({ ...form, ...(live ? { bank: PAYOUT_BANK, ...bank } : {}) });
   };
   const ready = form.business_name.trim() && form.registration_number.trim()
-    && (!live || (bank.bank && bank.account_name.trim() && bank.account_number.trim()));
+    && (!live || kopiAccountReady(bank));
   return (
     <Section title="Registered your business?">
       <Typography variant="body2" color="text.secondary" mb={2}>
         Move up to a business account. Your payments, links and balance stay where they are.
         {live ? " We check the UEN first; you keep selling meanwhile." : ""}
       </Typography>
-      <Box component="form" onSubmit={submit} noValidate>
+      <Box component="form" onSubmit={submit} noValidate aria-label="Move up to business">
         <Stack gap={2} maxWidth={420}>
           <TextField label="Business name" value={form.business_name} required
             onChange={(e) => setForm({ ...form, business_name: e.target.value })} />
@@ -190,7 +168,7 @@ function Upgrade({ merchant }: { merchant: OwnMerchant }) {
             error={!!fieldError(save.error, "registration_number")} helperText={fieldError(save.error, "registration_number")} />
           <TextField label="Website or social media page (optional)" value={form.website}
             onChange={(e) => setForm({ ...form, website: e.target.value })} />
-          {live && <BankInputs value={bank} onChange={setBank} error={save.error} />}
+          {live && <KopiAccountInputs value={bank} onChange={setBank} error={save.error} business />}
           <Button type="submit" variant="outlined" disabled={save.isPending || !ready}>Move up to business</Button>
           {save.error && !fieldError(save.error, "registration_number") && <ErrorAlert error={save.error} />}
         </Stack>
@@ -228,12 +206,7 @@ export function GoLivePage() {
         )}
         {canSend && needsIdentity && <Identity />}
         {canSend && !needsIdentity && <GoLiveForm merchant={m} step={personal ? "2. " : ""} />}
-        {m.payout_account && (
-          <Section title="Payouts go to">
-            <Row label="Bank" value={m.payout_account.bank} />
-            <Row label="Account" value={`${m.payout_account.account_name} · ending ${m.payout_account.account_last4}`} />
-          </Section>
-        )}
+        {(m.payout_account || status === "approved") && <PayoutAccountSection merchant={m} />}
         <Limits merchant={m} />
         {personal && !pending && <Upgrade merchant={m} />}
       </Stack>

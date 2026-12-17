@@ -1,8 +1,10 @@
 """v2 simulated PayNow at the hosted checkout (docs/v2/PAYNOW.md). Nothing here is real PayNow.
 
-    start():    the shopper picks PayNow. Kopi Bank (the simulator's bank sandbox) makes a
-                request for the payment's amount; the page shows it as a QR code that opens
-                bank.<domain>/paynow#pnr_... on the shopper's phone.
+    start():    the shopper picks PayNow. Kopi Bank makes a request for the payment's amount
+                and gives its PayNow QR (an SGQR code: pay SecurePay's UEN this exact amount,
+                with the payment's reference). The page shows it; the shopper scans it with
+                Scan and Pay in the Kopi Bank app. On a phone, a link opens the request in
+                the bank app directly (bank.<domain>/paynow#pnr_...).
     check():    the page asks every few seconds. Once the bank says `paid`, complete() takes
                 the payment like a card payment: screening, then an authorisation that points
                 at the paid request instead of a card. From there the shop captures, cancels
@@ -95,6 +97,9 @@ def bank_unavailable() -> ApiError:
 
 # --- what the page shows -----------------------------------------------------------------
 
+QR_PAYLOAD = re.compile(r"^000201[\x20-\x7e]{10,500}$")
+
+
 def pay_url(payment: Payment) -> str:
     """The bank page the QR opens on the shopper's phone (the bank app's /paynow page)."""
     return f"{settings.BANK_APP_URL}/paynow#{payment.paynow_request_id}"
@@ -107,8 +112,8 @@ def to_dict(payment: Payment) -> dict | None:
     waiting = payment.status == PaymentStatus.CREATED
     return {
         "status": "waiting" if waiting else "paid",
-        "qr_svg": (segno.make(pay_url(payment), error="m").svg_data_uri(scale=6, border=2)
-                   if waiting else None),
+        "qr_svg": (segno.make(payment.paynow_qr or pay_url(payment), error="m")
+                   .svg_data_uri(scale=6, border=2) if waiting else None),
         "bank_url": pay_url(payment) if waiting else None,
         "bank": "Kopi Bank",
         "reference": payment.reference,
@@ -146,7 +151,8 @@ def start(payment: Payment, body: dict, request_id: str) -> Payment:
         if current.get("status") == "paid":
             return complete(payment, request_id)
         if current.get("status") == "open":
-            return _remember(payment, payment.paynow_request_id, email, request_id)
+            return _remember(payment, payment.paynow_request_id, email, request_id,
+                             current.get("qr_payload"))
     try:
         status, data = _call("POST", "/sim/bank/paynow", {
             "payment_id": payment.public_id, "merchant_id": payment.merchant.public_id,
@@ -165,11 +171,11 @@ def start(payment: Payment, body: dict, request_id: str) -> Payment:
                                                      payment_method="paynow")
         payment.refresh_from_db()
         return complete(payment, request_id)
-    return _remember(payment, request_id_at_bank, email, request_id)
+    return _remember(payment, request_id_at_bank, email, request_id, data.get("qr_payload"))
 
 
 def _remember(payment: Payment, request_id_at_bank: str, email: str | None,
-              request_id: str) -> Payment:
+              request_id: str, qr_payload=None) -> Payment:
     with transaction.atomic():
         locked = Payment.objects.select_for_update(of=("self",)).select_related("merchant").get(
             pk=payment.pk)
@@ -178,6 +184,10 @@ def _remember(payment: Payment, request_id_at_bank: str, email: str | None,
         new = locked.paynow_request_id != request_id_at_bank
         locked.payment_method = "paynow"
         locked.paynow_request_id = request_id_at_bank
+        if isinstance(qr_payload, str) and QR_PAYLOAD.match(qr_payload):
+            locked.paynow_qr = qr_payload
+        elif new:
+            locked.paynow_qr = ""
         if email:
             locked.customer_email = email
         locked.privacy_notice_version = settings.GATEWAY_RULES["PRIVACY_NOTICE_VERSION"]

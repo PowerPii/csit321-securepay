@@ -49,9 +49,8 @@ _CODE_LINE = re.compile(r"^Your SecurePay [a-z ]*code is (\d{4,8})$")
 LOGO_CID = "securepay-wordmark"
 LOGO_PATH = Path(__file__).resolve().parent / "brand" / "securepay-wordmark-email.png"
 
-FOOTER = ("SecurePay is a payment gateway built for the CSIT321 final-year project. Payments "
-          "are simulated: no real money moves. We never ask for your card details or a code "
-          "by phone or message.")
+FOOTER = ("SecurePay, Singapore. We never ask for your card details or a code by phone or "
+          "message.")
 
 
 BUTTON_LABELS = (  # (path ending, label); checked in order, the path without query or fragment
@@ -177,8 +176,6 @@ def html_for(subject: str, text: str, logo: bool = False) -> str:
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">
 <tr><td style="background:{NAVY};border-radius:14px 14px 0 0;padding:18px 24px">
 {_logo(logo)}
-<span style="float:right;border:1px solid {BRASS_LIGHT};color:{BRASS_LIGHT};font-size:11px;font-weight:700;
-letter-spacing:.5px;border-radius:999px;padding:3px 10px;margin-top:2px">TEST MODE</span>
 </td></tr>
 <tr><td style="background:#ffffff;border-top:2px solid {BRASS};border-radius:0 0 14px 14px;padding:26px 24px 10px;font-size:15px">
 {body}

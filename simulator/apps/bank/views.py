@@ -18,14 +18,21 @@ def transfer(request):
         raise ApiError(400, "invalid_request", "Body must be JSON.") from None
     credit, created = service.transfer(service.parse_transfer(body))
     data = {**service.transaction_to_dict(credit), "status": "credited",
-            "account_number": service.masked(credit.account.account_number)}
+            "account_number": service.masked(credit.account.account_number),
+            "account_type": credit.account.kind}
     return json_reply(data, 201 if created else 200, signed=True, replayed=not created)
 
 
-@require_GET
+@csrf_exempt
+@require_POST
 @gateway_only
-def account(request, merchant_id: str):
-    return json_reply(service.account_for(merchant_id), signed=True)
+def verify(request):
+    """Does this account exist, of which type, and do the name and UEN match? (v2)"""
+    try:
+        body = json.loads(request.body or b"null")
+    except ValueError:
+        raise ApiError(400, "invalid_request", "Body must be JSON.") from None
+    return json_reply(service.verify(service.parse_verify(body)), signed=True)
 
 
 # v2 simulated PayNow (docs/v2/PAYNOW.md): the gateway's QR requests. Replies are signed.

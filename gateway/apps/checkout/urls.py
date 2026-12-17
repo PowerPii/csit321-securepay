@@ -12,6 +12,8 @@ urlpatterns = [
          name="checkout-verify-resend"),
     path("<str:session_id>/verify/passkey/options", views.PasskeyOptionsView.as_view(),
          name="checkout-verify-passkey-options"),
+    path("<str:session_id>/verify/check", views.VerifyCheckView.as_view(),
+         name="checkout-verify-check"),
     path("<str:session_id>/verify/passkey", views.PasskeyVerifyView.as_view(),
          name="checkout-verify-passkey"),
     path("<str:session_id>/saved-cards", views.SavedCardsView.as_view(),

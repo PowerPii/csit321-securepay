@@ -52,7 +52,7 @@ describe("pay by PayNow", () => {
     });
     render(<App />);
     expect(await screen.findByText("Kopi Corner")).toBeTruthy();
-    expect(screen.getByText(/Simulated PayNow/)).toBeTruthy();
+    expect(screen.queryByText(/Simulated PayNow|sandbox/i)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Pay S$45.90" }));
     expect(await screen.findByText(/it shows the payment within a few seconds/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Pay S\$/ })).toBeNull();

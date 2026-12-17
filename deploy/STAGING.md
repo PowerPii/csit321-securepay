@@ -151,6 +151,11 @@ $P exec gateway python manage.py create_staff admin@securepay.sg --role administ
 $P exec merchant python manage.py restock         # demo stock, as on demo mornings
 ```
 
+Payouts (v2, since 18 Dec 2026) go only to a Kopi Bank account the seller opened themselves:
+`create_merchant` makes none. To show payouts on staging, open a **Business** account at
+`https://bank.staging.securepaysg.me` named "Demo Shop" (any UEN, since the Demo Shop has
+none), then add its number on the dashboard's **Balance** page under **Payouts go to**.
+
 Staff sign in at `https://gateway.staging.securepaysg.me/dashboard/`; their emails land in
 `https://mail.staging.securepaysg.me`. Use demo addresses (`@example.com`, `@securepay.sg`)
 for every staging account.

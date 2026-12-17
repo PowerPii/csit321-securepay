@@ -1,8 +1,12 @@
-"""Simulated PayNow at Kopi Bank (v2, docs/v2/PAYNOW.md). Nothing here talks to real PayNow.
+"""PayNow at a SecurePay checkout, paid from Kopi Bank (v2, docs/v2/PAYNOW.md). Nothing here
+talks to the real PayNow.
 
-    gateway --POST /sim/bank/paynow--> bank: a request for one checkout's amount (open)
-    shopper scans the QR, signs in at bank.<domain>/paynow#pnr_... and pays it: the money
-        leaves their account at once (a posted `paynow_payment`), the request is `paid`
+    gateway --POST /sim/bank/paynow--> bank: a request for one checkout's amount (open), with
+        its PayNow QR payload: SecurePay's UEN, the amount, and the payment's reference as
+        the bill reference (sgqr.py)
+    shopper scans the QR with the bank app's Scan and Pay (transfers.scan finds the request
+        by its reference) and pays it: the money leaves their account at once (a posted
+        `paynow_payment`), the request is `paid`
     gateway --GET /sim/bank/paynow/<id>--> sees `paid`, then --POST /sim/authorise--> with
         {"paynow": {"request_id": ...}} in place of a card: approved once, then captured
     refund or cancel of that authorisation: the money goes back to the payer's account
@@ -13,7 +17,7 @@
 
 Rules:
 - one live (open or paid) request per payment; asking again for the same payment returns it;
-- a request is paid once, by a signed-in personal account, only while open and before its
+- a request is paid once, by a signed-in account holder, only while open and before its
   expiry, and only within the account's available balance (posted less card holds);
 - an authorisation may use a request only if it is paid, for the same payment, merchant and
   amount, and no other authorisation used it.
@@ -25,7 +29,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
-from apps.bank import cards
+from apps.bank import cards, sgqr, transfers
 from apps.bank.models import BankAccount, BankTransaction, PayNowRequest
 from apps.common.http import ApiError, rfc3339
 from apps.common.ids import new_id
@@ -49,7 +53,24 @@ def to_dict(r: PayNowRequest) -> dict:
             "reference": r.reference, "amount": r.amount, "currency": "SGD",
             "livemode": r.livemode, "status": r.status, "expires_at": rfc3339(r.expires_at),
             "paid_at": rfc3339(r.paid_at), "used": r.operation_id is not None,
-            "refunded_amount": r.refunded_amount, "created_at": rfc3339(r.created_at)}
+            "refunded_amount": r.refunded_amount, "created_at": rfc3339(r.created_at),
+            "qr_payload": qr_payload(r)}
+
+
+def qr_payload(r: PayNowRequest) -> str:
+    """The checkout's PayNow QR: pay SecurePay this exact amount, for this payment."""
+    expires = r.expires_at.astimezone(transfers.SINGAPORE).date()
+    return sgqr.build(sgqr.UEN, transfers.collecting_uen(), r.merchant_name, amount=r.amount,
+                      reference=r.reference, editable=False, expires=expires)
+
+
+def open_by_reference(reference: str) -> str | None:
+    """The request a scanned checkout QR pays: the payment's newest live one."""
+    found = (PayNowRequest.objects.filter(reference=reference,
+                                          status__in=[PayNowRequest.Status.OPEN,
+                                                      PayNowRequest.Status.PAID])
+             .order_by("-created_at", "-id").first())
+    return _expire_if_due(found).request_id if found else None
 
 
 def parse_create(body) -> dict:
@@ -233,11 +254,10 @@ def pay(account: BankAccount, request_id: str) -> PayNowRequest:
             error = ApiError(409, "request_cancelled", "The shop's checkout stopped this "
                              "PayNow payment. Nothing was taken.")
         else:
-            holder = (BankAccount.objects.select_for_update()
-                      .get(pk=account.pk, kind=BankAccount.Kind.PERSONAL))
+            holder = BankAccount.objects.select_for_update().get(pk=account.pk)
             if r.amount > cards.available(holder):
                 raise ApiError(400, "insufficient_funds", "There is not enough money in your "
-                               "account. Add sandbox money first.", "amount")
+                               "account. Add money first.", "amount")
             holder.balance -= r.amount
             holder.save(update_fields=["balance"])
             r.debit = BankTransaction.objects.create(

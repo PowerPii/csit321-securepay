@@ -48,7 +48,8 @@ def _auto_payout(merchant) -> dict:
 
 
 def _payout_row(payout) -> dict:
-    return {**payouts.to_dict(payout), "automatic": payout.automatic}
+    return {**payouts.to_dict(payout), "automatic": payout.automatic,
+            "account_last4": payout.account_last4 or None}
 
 
 def _kind_total(kind: str, currency: str = "SGD", livemode: bool = False) -> int:
@@ -167,23 +168,6 @@ class PayoutListView(StaffAPIView):
                                 request_id=getattr(request, "request_id", ""),
                                 livemode=parse_mode(body.get("mode")))
         return Response(_payout_row(payout), status=status.HTTP_201_CREATED)
-
-
-class BankAccountView(StaffAPIView):
-    """v2 bank sandbox: the merchant's business account at Kopi Bank, as the bank
-    reports it, so the operator sees each payout arrive (docs/v2/BANK.md)."""
-
-    roles = (Role.MERCHANT_OPERATOR,)
-
-    def get(self, request):
-        from apps.ledger import bank
-        from apps.ledger.payouts import unavailable
-
-        try:
-            data = bank.account(self.staff.merchant)
-        except bank.BankUnavailable:
-            raise unavailable() from None
-        return Response(data)
 
 
 def _settlement_files(view, request):

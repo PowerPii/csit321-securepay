@@ -1,10 +1,11 @@
 """Payouts: a merchant operator sends (part of) the available balance to the bank.
 
-v2 bank sandbox (docs/v2/BANK.md): the ledger moves the money at once, and the payout is
-`pending`. Once that commits, the transfer goes to Kopi Bank, which credits the
-merchant's business account; the payout is then `paid` with the bank's reference. If the
-bank does not answer, the worker tries again (`send_pending`) with the same payout ID, which
-the bank credits once only.
+v2 Kopi Bank (docs/v2/BANK.md): payouts only go to the Kopi Bank account the merchant added
+and the bank confirmed; with none, there is no payout. The ledger moves the money at once,
+and the payout is `pending` with that account kept on it. Once that commits, the transfer
+goes to Kopi Bank, which credits the account; the payout is then `paid` with the bank's
+reference. If the bank does not answer, the worker tries again (`send_pending`) with the
+same payout ID, which the bank credits once only.
 
 v2 automatic payouts (apps/ledger/auto_payouts.py) come through `create` too, with
 `scheduled_for` set and the amount worked out under the lock. A seller tier with a payout
@@ -66,6 +67,16 @@ def payable(available: LedgerAccount, merchant, now=None) -> int:
     return max(min(balance, balance - held_for_wait(available, merchant, now)), 0)
 
 
+def has_payout_account(merchant) -> bool:
+    return bool(merchant.payout_account_verified_at
+                and merchant.payout_account_number_encrypted)
+
+
+def no_payout_account() -> ApiError:
+    return ApiError(409, "payout_account_missing", "Add your Kopi Bank account to get "
+                    "payouts. Kopi Bank confirms it before any money is sent.")
+
+
 def create(merchant, amount, *, actor_type: str, actor_id: str, request_id: str = "",
            currency: str = "SGD", livemode: bool = False, scheduled_for=None,
            now=None) -> Payout | None:
@@ -76,6 +87,10 @@ def create(merchant, amount, *, actor_type: str, actor_id: str, request_id: str 
     """
     minimum = settings.GATEWAY_RULES["PAYOUT_MIN_CENTS"]
     everything = scheduled_for is not None and amount is None
+    if not has_payout_account(merchant):
+        if everything:
+            return None  # an automatic payout waits until the account is added
+        raise no_payout_account()
     if not everything:
         if isinstance(amount, bool) or not isinstance(amount, int):
             raise invalid("invalid_field", "amount must be a whole number of cents.",
@@ -106,7 +121,9 @@ def create(merchant, amount, *, actor_type: str, actor_id: str, request_id: str 
                            param="amount")
         payout = Payout(public_id=new_id("po"), merchant=merchant, livemode=livemode,
                         amount=amount, currency=currency, requested_by=actor_id,
-                        status=Payout.Status.PENDING, scheduled_for=scheduled_for)
+                        status=Payout.Status.PENDING, scheduled_for=scheduled_for,
+                        account_last4=merchant.payout_account_last4,
+                        account_number_encrypted=merchant.payout_account_number_encrypted)
         payout.save(force_insert=True)
         entry = posting.post_payout(payout)
         details = {"amount": amount, "currency": currency, "livemode": livemode,
@@ -125,16 +142,36 @@ def unavailable() -> ApiError:
                     retry_after=2)
 
 
+def _account_number(payout: Payout) -> str:
+    """The account the payout goes to. A payout made before v2 kept none: it goes to the
+    merchant's confirmed account, or waits until there is one."""
+    from apps.common import crypto
+
+    encrypted = payout.account_number_encrypted
+    if not encrypted and has_payout_account(payout.merchant):
+        encrypted = payout.merchant.payout_account_number_encrypted
+        Payout.objects.filter(pk=payout.pk, account_number_encrypted="").update(
+            account_number_encrypted=encrypted,
+            account_last4=payout.merchant.payout_account_last4)
+        payout.account_number_encrypted = encrypted
+        payout.account_last4 = payout.merchant.payout_account_last4
+    return crypto.decrypt(encrypted) if encrypted else ""
+
+
 def send(payout: Payout) -> bool:
     """Ask Kopi Bank to credit the payout; True once it is paid. Safe to repeat."""
     from apps.ledger import bank
 
     if payout.status == Payout.Status.PAID:
         return True
+    number = _account_number(payout)
+    if not number:
+        logger.warning("Payout %s waits for a confirmed Kopi Bank account", payout.public_id)
+        return False
     Payout.objects.filter(pk=payout.pk).update(transfer_attempts=payout.transfer_attempts + 1)
     payout.transfer_attempts += 1
     try:
-        credit = bank.transfer(payout)
+        credit = bank.transfer(payout, number)
     except bank.BankUnavailable:
         logger.warning("Payout %s not credited yet; the worker will try again",
                        payout.public_id)

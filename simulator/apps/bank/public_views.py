@@ -14,9 +14,10 @@ from django.http import HttpResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 
-from apps.bank import age, disputes, paynow, personal
+from apps.bank import age, disputes, paynow, personal, transfers
 from apps.common.http import ApiError
 from apps.common.ids import new_id
+from apps.threeds import service as threeds
 
 
 def _reply(data: dict | None, status: int = 200) -> HttpResponse:
@@ -173,3 +174,63 @@ def paynow_pay(request, request_id: str):
     account.refresh_from_db()
     return _reply({"paynow": paynow.public_dict(paid, account),
                    "account": personal.overview(account)})
+
+
+# ---- transfers and PayNow between account holders (transfers.py) -------------------------
+
+@require_POST
+@public
+def payee_lookup(request):
+    """The name on an account number, to confirm before sending."""
+    return _reply(transfers.look_up(personal.session_account(request), request.json))
+
+
+@require_POST
+@public
+def transfer(request):
+    account = personal.session_account(request)
+    debit = transfers.send(account, request.json)
+    account.refresh_from_db()
+    return _reply({"transaction": debit.reference, "account": personal.overview(account)}, 201)
+
+
+@require_POST
+@public
+def paynow_mobile(request):
+    """A personal account links (or unlinks, with null) its mobile number to PayNow."""
+    account = personal.session_account(request)
+    transfers.register_mobile(account, request.json)
+    account.refresh_from_db()
+    return _reply(personal.overview(account))
+
+
+@require_POST
+@public
+def scan(request):
+    """Scan and Pay: what a scanned PayNow QR (or a typed mobile number or UEN) pays."""
+    account = personal.session_account(request)
+    found = transfers.scan(account, request.json, paynow.open_by_reference)
+    if found["type"] == "checkout":
+        found = {**found, "paynow": paynow.public_dict(paynow.get(found["request_id"]),
+                                                       account)}
+    return _reply(found)
+
+
+@require_POST
+@public
+def paynow_send(request):
+    """Pay a person's or a business's PayNow code from the signed-in account."""
+    account = personal.session_account(request)
+    debit = transfers.pay_code(account, request.json)
+    account.refresh_from_db()
+    return _reply({"transaction": debit.reference, "account": personal.overview(account)}, 201)
+
+
+@require_POST
+@public
+def approve_card_payment(request, three_ds_id: str):
+    """Approve or decline a card payment in the app (Messages), instead of typing the code."""
+    account = personal.session_account(request)
+    threeds.decide_in_app(account.account_id, three_ds_id, request.json)
+    account.refresh_from_db()
+    return _reply(personal.overview(account))

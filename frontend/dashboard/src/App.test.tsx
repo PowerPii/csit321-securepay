@@ -188,7 +188,7 @@ describe("dashboard", () => {
     expect(screen.queryByRole("list", { name: "Cancel network path" })).toBeNull();
   });
 
-  it("says when a payment went to the Stripe sandbox (v2 routing)", async () => {
+  it("says when a payment went to Stripe (v2 routing)", async () => {
     mockFetch({
       "GET /me": () => json(operator),
       "GET /payments/pay_1": () => json(detail({ acquirer: { name: "stripe", reason: "failover_switch_down" },

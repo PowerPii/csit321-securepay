@@ -110,6 +110,8 @@ bank.{$DOMAIN} {
 		try_files {path} /index.html
 		file_server
 		header Content-Security-Policy "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; connect-src 'self'; font-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'"
+		# Scan and Pay reads PayNow QR codes with the camera, on this page only.
+		header Permissions-Policy "camera=(self), microphone=(), geolocation=()"
 		header Referrer-Policy no-referrer
 		header Cache-Control no-store
 	}

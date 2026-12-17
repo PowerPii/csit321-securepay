@@ -92,14 +92,14 @@ function Count({ n }: { n: number }) {
 }
 
 /** v2: which mode's payments, balance and payouts the pages show (top bar, so it is there on
- *  phones too). Both modes are simulated. */
+ *  phones too). */
 function ModeSwitch() {
   const { mode, setMode } = useMode();
   const live = mode === "live";
   return (
     <FormControlLabel
       sx={{ m: 0, gap: 0.5, flexShrink: 0, whiteSpace: "nowrap" }}
-      title="Live and test keep separate payments, balances and keys. Both are simulated: no real money moves."
+      title="Live and test keep separate payments, balances and keys."
       control={<Switch size="small" checked={live} inputProps={{ role: "switch", "aria-label": "Live mode" }} onChange={(e) => setMode(e.target.checked ? "live" : "test")} />}
       label={<Typography variant="body2" fontWeight={600} aria-hidden="true"
         sx={{ display: { xs: "none", sm: "block" } }}>{live ? "Live mode" : "Test mode"}</Typography>}

@@ -152,6 +152,16 @@ class PayNowView(CheckoutView):
         return Response(service.to_dict(payment))
 
 
+class VerifyCheckView(CheckoutView):
+    """POST {}: v2, asked every few seconds while the checkout waits for the shopper to
+    approve the payment in the Kopi Bank app. Answers like submit."""
+
+    def post(self, request, session_id):
+        payment = service.load(session_id)
+        payment = service.check_bank_approval(payment, request.request_id)
+        return Response(service.to_dict(payment))
+
+
 class PayNowCheckView(CheckoutView):
     """POST {}: v2 simulated PayNow, asked every few seconds while the QR shows. Answers
     like submit once the shopper has paid."""

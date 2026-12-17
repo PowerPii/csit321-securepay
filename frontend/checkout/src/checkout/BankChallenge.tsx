@@ -34,7 +34,8 @@ export function BankChallenge({ session, challenge, code, setCode, error, busy, 
       <h1 id="bank-title">Confirm this payment</h1>
       {challenge.delivery === "bank_app" ? (
         <p className="muted">
-          Your bank wants to check it's you. We sent a 6-digit code to the Messages in your {challenge.bank} app.
+          Your bank wants to check it's you. Approve this payment in your {challenge.bank} app, under Messages, or type
+          the 6-digit code that came with it.
         </p>
       ) : (
         <p className="muted">
@@ -47,23 +48,27 @@ export function BankChallenge({ session, challenge, code, setCode, error, busy, 
         <div><dt>Card</dt><dd>Visa ending {challenge.card_last4}</dd></div>
       </dl>
       {challenge.simulated_text_code && (
-        <div className="sim-text" role="note" aria-label="Simulated text message">
-          <p className="tiny muted">Simulated text message (there is no real phone in the sandbox)</p>
+        <div className="sim-text" role="note" aria-label={`Text message from ${challenge.bank}`}>
+          <p className="tiny muted">Text message from {challenge.bank}</p>
           <p>{challenge.bank}: your code to approve {money(session.amount, session.currency)} at {session.merchant.name} is <strong>{challenge.simulated_text_code}</strong>. Never share it.</p>
         </div>
       )}
       {challenge.delivery === "bank_app" && (
-        <ol className="bank-steps" aria-label="How to get the code">
-          <li>Open {challenge.bank}{challenge.bank_app_url ? " with the button below" : ""}.</li>
-          <li>Copy the code at the top of the page, or in Messages.</li>
-          <li>Come back to this tab and type it here.</li>
-        </ol>
+        <>
+          <ol className="bank-steps" aria-label="How to approve">
+            <li>Open {challenge.bank}{challenge.bank_app_url ? " with the button below" : ""}.</li>
+            <li>Tap Approve payment, in Messages or at the top of the page.</li>
+            <li>This page carries on by itself.</li>
+          </ol>
+          <p className="muted small" role="status">Waiting for you to approve in {challenge.bank}…</p>
+        </>
       )}
       {challenge.delivery === "bank_app" && challenge.bank_app_url && (
         <a className="btn bank-app-link" href={challenge.bank_app_url} target="_blank" rel="noopener noreferrer">
           Open {challenge.bank} (new tab)
         </a>
       )}
+      {challenge.delivery === "bank_app" && <p className="muted small">Or type the code from the message:</p>}
       <Field label="Code from your bank" error={error} id="code">
         <input id="code" inputMode="numeric" autoComplete="one-time-code" placeholder="123456"
           maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} />

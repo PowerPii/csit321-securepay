@@ -1,9 +1,11 @@
-"""Kopi Bank online banking for shoppers (docs/v2/BANK.md, slice 2).
+"""Kopi Bank online banking (docs/v2/BANK.md).
 
-A shopper opens a personal account on the bank's own site (bank.<domain>). It opens with
-S$1,000 of sandbox money and a Visa debit card (apps/bank/cards.py). Signing in shows the
-balance, what is held for authorised payments, the statement, and (slice 3) the inbox of
-text messages the bank "sent" to the account holder: the 3-D Secure codes.
+Anyone opens an account on the bank's own site (bank.<domain>): a personal account, which
+opens with a S$1,000 deposit, or a business account for a registered business (its UEN),
+which opens empty. Each has a Visa debit card (apps/bank/cards.py). Signing in shows the
+balance, what is held for authorised payments, the statement, and the inbox of text
+messages the bank sent to the account holder (3-D Secure codes). Transfers and PayNow are
+in transfers.py.
 
 Security, kept close to the gateway's own sign-in:
 - passwords hashed with Argon2 and checked by Django's validators (12+ characters);
@@ -29,7 +31,7 @@ from django.core.validators import validate_email
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
-from apps.bank import cards
+from apps.bank import cards, transfers
 from apps.bank import disputes as bank_disputes
 from apps.bank.models import BankAccount, BankSession, BankTransaction
 from apps.bank.service import BANK, _account_number, transaction_to_dict
@@ -38,15 +40,19 @@ from apps.common.ids import new_id
 from apps.common.validation import is_integer
 from apps.threeds import service as threeds
 
-OPENING_DEPOSIT = 100_000  # S$1,000.00
-TOP_UP_MAX = 100_000  # one sandbox top-up, S$1,000.00
-BALANCE_CAP = 1_000_000  # S$10,000.00: top-ups stop here
+OPENING_DEPOSIT = 100_000  # S$1,000.00, personal accounts
+TOP_UP_MAX = 100_000  # one cash deposit, S$1,000.00
+BALANCE_CAP = 1_000_000  # S$10,000.00: cash deposits stop here
 MAX_FAILED_LOGINS = 5
 LOCK_FOR = timedelta(minutes=15)
 SESSION_IDLE = timedelta(minutes=30)
 SIGNUPS_PER_HOUR = 5
 COOKIE = "spb_session"
 NAME = re.compile(r"^[^\x00-\x1f<>]{1,80}$")
+# A Singapore UEN: business (8 digits + letter), local company (9 digits + letter) or other
+# entity (T/S/R, year, entity type, 4 digits, letter). The same check as the gateway's.
+UEN = re.compile(r"^(\d{8}[A-Z]|\d{9}[A-Z]|[TSR]\d{2}[A-Z]{2}\d{4}[A-Z])$")
+KINDS = {BankAccount.Kind.PERSONAL.value, BankAccount.Kind.BUSINESS.value}
 
 
 @functools.cache
@@ -96,11 +102,25 @@ def _email(body: dict) -> str:
 
 # ---- accounts and sessions ----------------------------------------------------------
 
+def registration_number(value) -> str:
+    uen = "".join(str(value or "").split()).upper()
+    if not UEN.match(uen):
+        raise ApiError(400, "invalid_field", "Enter the business's UEN, for example "
+                       "201912345K.", "registration_number")
+    return uen
+
+
 def sign_up(body: dict, request) -> tuple[BankAccount, str]:
-    """A new personal account with its opening money and card, and a session token."""
+    """A new personal or business account with its card, and a session token."""
+    kind = body.get("kind", BankAccount.Kind.PERSONAL.value)
+    if kind not in KINDS:
+        raise ApiError(400, "invalid_field", "Choose a personal or a business account.",
+                       "kind")
+    business = kind == BankAccount.Kind.BUSINESS
     name = _field(body, "name").strip()
     if not NAME.match(name):
-        raise ApiError(400, "invalid_field", "Your name must be 1 to 80 characters.", "name")
+        raise ApiError(400, "invalid_field", "The name must be 1 to 80 characters.", "name")
+    uen = registration_number(body.get("registration_number")) if business else None
     email = _email(body)
     password = _field(body, "password")
     try:
@@ -108,7 +128,7 @@ def sign_up(body: dict, request) -> tuple[BankAccount, str]:
     except ValidationError as exc:
         raise ApiError(400, "weak_password", " ".join(exc.messages), "password") from None
     birth_date = None
-    if body.get("birth_date") not in (None, ""):  # v2 ZK age proofs (docs/v2/ZK-AGE.md)
+    if not business and body.get("birth_date") not in (None, ""):  # v2 ZK age proofs (docs/v2/ZK-AGE.md)
         from apps.bank.age import parse_birth_date
 
         birth_date = parse_birth_date(body["birth_date"])
@@ -121,6 +141,10 @@ def sign_up(body: dict, request) -> tuple[BankAccount, str]:
     if BankAccount.objects.filter(email=email).exists():
         raise ApiError(409, "email_taken", "An account with this email already exists. "
                        "Sign in instead.", "email")
+    if uen and BankAccount.objects.filter(registration_number=uen).exists():
+        raise ApiError(409, "registration_taken", "This business already has a Kopi Bank "
+                       "account.", "registration_number")
+    opening = 0 if business else OPENING_DEPOSIT
     today = timezone.now().date()
     password_hash = make_password(password)
     for _ in range(5):
@@ -131,22 +155,26 @@ def sign_up(body: dict, request) -> tuple[BankAccount, str]:
                               if not BankAccount.objects.filter(
                                   card_pan_hash=cards.pan_hash(n)).exists())
                 account = BankAccount.objects.create(
-                    account_id=account_id, kind=BankAccount.Kind.PERSONAL, name=name,
+                    account_id=account_id, kind=kind, name=name,
                     account_number=_account_number(), email=email,
                     password_hash=password_hash, card_pan_hash=cards.pan_hash(number),
                     card_last4=number[-4:], card_expiry_month=today.month,
                     card_expiry_year=today.year + cards.VALID_YEARS, opened_from=ip_hash,
-                    balance=OPENING_DEPOSIT, birth_date=birth_date)
-                BankTransaction.objects.create(
-                    account=account, kind=BankTransaction.Kind.DEPOSIT,
-                    reference=cards.new_reference(), amount=OPENING_DEPOSIT,
-                    balance_after=OPENING_DEPOSIT, posted_at=timezone.now(),
-                    description="Sandbox money to start with")
+                    balance=opening, birth_date=birth_date, registration_number=uen)
+                if opening:
+                    BankTransaction.objects.create(
+                        account=account, kind=BankTransaction.Kind.DEPOSIT,
+                        reference=cards.new_reference(), amount=opening,
+                        balance_after=opening, posted_at=timezone.now(),
+                        description="Welcome credit")
             return account, _start_session(account)
         except IntegrityError:
             if BankAccount.objects.filter(email=email).exists():
                 raise ApiError(409, "email_taken", "An account with this email already "
                                "exists. Sign in instead.", "email") from None
+            if uen and BankAccount.objects.filter(registration_number=uen).exists():
+                raise ApiError(409, "registration_taken", "This business already has a "
+                               "Kopi Bank account.", "registration_number") from None
     raise ApiError(503, "service_unavailable", "Could not open the account; try again.")
 
 
@@ -178,7 +206,7 @@ def _check_password(account: BankAccount, password: str) -> None:
 
 def sign_in(body: dict) -> tuple[BankAccount, str]:
     email, password = _email(body), _field(body, "password")
-    account = BankAccount.objects.filter(email=email, kind=BankAccount.Kind.PERSONAL).first()
+    account = BankAccount.objects.filter(email=email).first()
     if account is None:
         check_password(password, _dummy_hash())
         raise ApiError(401, "wrong_password", "The email or password is not right.")
@@ -223,6 +251,11 @@ def overview(account: BankAccount) -> dict:
         "object": "bank_account", "bank": BANK, "kind": account.kind,
         "account_id": account.account_id, "name": account.name, "email": account.email,
         "account_number": account.account_number, "currency": "SGD",
+        "registration_number": account.registration_number,
+        # PayNow: how others pay this account, and its QR to show them (transfers.py)
+        "paynow": transfers.paynow_of(account),
+        "transfer_limit": {"daily": transfers.DAILY_LIMIT,
+                           "left_today": transfers.left_today(account)},
         "balance": account.balance, "pending": pending, "available": account.balance - pending,
         "card": card_to_dict(account), "created_at": rfc3339(account.created_at),
         # v2 ZK age proofs: whether the bank has a birth date (never the date itself here)
@@ -247,14 +280,14 @@ def reveal_card(account: BankAccount, body: dict) -> dict:
 def top_up(account: BankAccount, body: dict) -> BankTransaction:
     amount = body.get("amount")
     if not is_integer(amount) or not 100 <= amount <= TOP_UP_MAX:
-        raise ApiError(400, "invalid_field", "Add S$1 to S$1,000 at a time.", "amount")
+        raise ApiError(400, "invalid_field", "Deposit S$1 to S$1,000 at a time.", "amount")
     with transaction.atomic():
         account = BankAccount.objects.select_for_update().get(pk=account.pk)
         if account.balance + amount > BALANCE_CAP:
-            raise ApiError(400, "balance_cap", "Sandbox balances stop at S$10,000.", "amount")
+            raise ApiError(400, "balance_cap", "Balances stop at S$10,000.", "amount")
         account.balance += amount
         account.save(update_fields=["balance"])
         return BankTransaction.objects.create(
             account=account, kind=BankTransaction.Kind.DEPOSIT,
             reference=cards.new_reference(), amount=amount, balance_after=account.balance,
-            posted_at=timezone.now(), description="Sandbox money added")
+            posted_at=timezone.now(), description="Money added")

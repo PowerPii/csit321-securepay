@@ -23,8 +23,9 @@ Merchants that existed before v2 (made by an administrator, or approved under v1
 
 The seller sends, once, on the dashboard's Go live page (`POST /internal/merchant/go-live`):
 
-- payout bank, the name on the account and the account number (6 to 17 digits, stored
-  encrypted; only the last four are shown again);
+- the name on the account and the Kopi Bank account number (stored encrypted; only the last
+  four are shown again). Since 18 Dec 2026 payouts go only to Kopi Bank, and the gateway asks
+  the bank to confirm the account first ([BANK.md](BANK.md), slice 4);
 - a business: its UEN (checked for format and that no other merchant uses it);
 - optional website or social media page, and the "these details are correct" box.
 

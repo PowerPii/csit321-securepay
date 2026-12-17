@@ -74,6 +74,9 @@ class Merchant(models.Model):
     payout_account_name = models.CharField(max_length=120, blank=True)
     payout_account_last4 = models.CharField(max_length=4, blank=True)
     payout_account_number_encrypted = models.TextField(blank=True, editable=False)
+    # v2: when Kopi Bank confirmed the account (exists, right type, name and UEN match).
+    # Payouts only go to a confirmed account; accounts from before this are not confirmed.
+    payout_account_verified_at = models.DateTimeField(null=True, blank=True)
     # Getting-started checklist: steps the gateway cannot see for itself.
     link_shared_at = models.DateTimeField(null=True, blank=True)
     checklist_dismissed_at = models.DateTimeField(null=True, blank=True)
@@ -255,6 +258,7 @@ class LiveApplication(models.Model):
     account_name = models.CharField(max_length=120, blank=True)
     account_last4 = models.CharField(max_length=4, blank=True)
     account_number_encrypted = models.TextField(blank=True, editable=False)
+    account_verified_at = models.DateTimeField(null=True, blank=True)  # by Kopi Bank (v2)
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.PENDING)
     reason = models.CharField(max_length=200, blank=True)
     submitted_by = models.CharField(max_length=40, blank=True)  # stf_...

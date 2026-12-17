@@ -10,7 +10,7 @@ import { useSessionExpiry, type SessionFormProps } from "./session";
 /** How often the page asks whether the shopper has paid at the bank. */
 export const PAYNOW_POLL_MS = 4_000;
 
-export const PAYNOW_NAME = "PayNow (Kopi Bank, simulated)";
+export const PAYNOW_NAME = "PayNow";
 
 /** Email (when the shop needs one) and consent, then the QR. */
 export function PayNowStart({ sessionId, session, onUpdate, email, setEmail }: SessionFormProps & {
@@ -53,7 +53,8 @@ export function PayNowStart({ sessionId, session, onUpdate, email, setEmail }: S
       <h1 id="paynow-form-title" className="sr-only">Pay {money(session.amount, session.currency)} to {session.merchant.name} by PayNow</h1>
       {errors.form && <p className="alert" role="alert">{errors.form}</p>}
       <p className="small">
-        Scan a QR with your Kopi Bank app and pay there. This page carries on by itself once you have paid.
+        You'll get a PayNow QR code to scan with Scan and Pay in your Kopi Bank app. This page carries on by itself
+        once you have paid.
       </p>
       {session.email_required ? (
         <Field label="Email (for your receipt)" error={errors.email} id="paynow-email">
@@ -71,7 +72,6 @@ export function PayNowStart({ sessionId, session, onUpdate, email, setEmail }: S
       <button className="btn primary" type="submit" disabled={busy}>
         {busy ? "Getting the QR…" : "Show PayNow QR"}
       </button>
-      <p className="muted tiny">Simulated PayNow in the Kopi Bank sandbox: no real money moves.</p>
     </form>
   );
 }
@@ -118,10 +118,14 @@ export function PayNowWaiting({ sessionId, session, onUpdate }: SessionFormProps
           alt={`PayNow QR code for ${money(session.amount, session.currency)} to ${session.merchant.name}`} />
       )}
       <p className="small">
-        Scan it with your phone, or{" "}
-        {qr.bank_url ? <a href={qr.bank_url} target="_blank" rel="noopener noreferrer">open {qr.bank}</a> : <>open {qr.bank}</>}{" "}
-        on this device, sign in and tap Pay. Reference {qr.reference}.
+        Open your {qr.bank} app, tap Pay, then Scan and Pay, and scan this code. Reference {qr.reference}.
       </p>
+      {qr.bank_url && (
+        <p className="muted tiny">
+          Paying on this device?{" "}
+          <a href={qr.bank_url} target="_blank" rel="noopener noreferrer">Open {qr.bank}</a> instead.
+        </p>
+      )}
       <p className="muted small" role="status">
         Waiting for your payment…
       </p>
@@ -131,7 +135,7 @@ export function PayNowWaiting({ sessionId, session, onUpdate }: SessionFormProps
       </button>
       <p className="muted tiny">
         {/* Updates every second, so it is not a live region. */}
-        The QR ends in {countdown(qr.expires_at, now)} · Simulated PayNow in the Kopi Bank sandbox: no real money moves.
+        The QR ends in {countdown(qr.expires_at, now)}.
       </p>
     </div>
   );

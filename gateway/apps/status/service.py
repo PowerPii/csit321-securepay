@@ -46,14 +46,14 @@ COMPONENTS = [
     ("api", "Payments API and checkout",
      "The merchant API, the hosted payment page, customer accounts and the staff dashboard."),
     ("database", "Database and card vault",
-     "Where payments are recorded and test card numbers are kept, encrypted."),
+     "Where payments are recorded and card numbers are kept, encrypted."),
     ("worker", "Webhooks, emails and checks",
      ("The background worker: webhooks to merchants, receipt emails, reconciliation and "
       "scheduled checks.")),
-    ("network", "Card network (simulator)",
-     "The simulated card network that approves or declines test payments."),
-    ("shop", "Demo shop",
-     "Volt & Co., the demo store that pays through SecurePay."),
+    ("network", "Card network",
+     "The card network that approves or declines payments."),
+    ("shop", "Volt & Co. shop",
+     "Volt & Co., a store that pays through SecurePay."),
 ]
 IDS = [cid for cid, _, _ in COMPONENTS]
 NAMES = {cid: name for cid, name, _ in COMPONENTS}
@@ -61,8 +61,8 @@ INCIDENT_TITLES = {
     "api": "Payments API and checkout not answering",
     "database": "Database not answering",
     "worker": "Background worker stopped: webhooks, emails and reconciliation waited",
-    "network": "Card network simulator not answering: payments could not be sent",
-    "shop": "Demo shop not answering",
+    "network": "Card network not answering: payments could not be sent",
+    "shop": "Volt & Co. shop not answering",
 }
 
 

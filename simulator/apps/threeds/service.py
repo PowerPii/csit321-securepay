@@ -54,12 +54,11 @@ BANK = "Kopi Bank"
 
 
 def bank_account_for(pan: str) -> str:
-    """The personal account whose debit card this is, or "" (v2 bank sandbox)."""
+    """The account whose debit card this is, or "" (v2 Kopi Bank)."""
     digits = digits_only(pan)
     if not bank_cards.is_debit(digits):
         return ""
-    account = (BankAccount.objects.filter(card_pan_hash=bank_cards.pan_hash(digits),
-                                          kind=BankAccount.Kind.PERSONAL)
+    account = (BankAccount.objects.filter(card_pan_hash=bank_cards.pan_hash(digits))
                .values_list("account_id", flat=True).first())
     return account or ""
 
@@ -261,6 +260,9 @@ def text_message(auth: Authentication) -> dict:
     return {
         "three_ds_id": auth.three_ds_id, "from": BANK, "sent_at": rfc3339(auth.created_at),
         "code": one_time_code(auth.three_ds_id), "status": status,
+        # The app can approve or decline the payment itself, like a bank's push approval.
+        "can_approve": status == Authentication.Status.PENDING,
+        "amount": auth.amount, "merchant_name": auth.merchant_name, "last4": auth.last4,
         "text": (f"{BANK}: {one_time_code(auth.three_ds_id)} is your code to approve "
                  f"{amount} at {shop} with your card ending {auth.last4}. It expires in "
                  f"10 minutes. Never share this code, not even with us."),
@@ -271,3 +273,31 @@ def inbox(account_id: str, limit: int = 20) -> list[dict]:
     rows = (Authentication.objects.filter(bank_account_id=account_id)
             .order_by("-created_at", "-id")[:limit])
     return [text_message(a) for a in rows]
+
+
+def decide_in_app(account_id: str, three_ds_id: str, body) -> dict:
+    """The account holder approves or declines a card payment in the bank app.
+
+    Like a bank's push approval: the same as typing the right code (approve) or as three
+    wrong ones (decline). Only a pending, unexpired challenge on this account's own card
+    can be decided; anything else answers 404 so another account's payments stay unseen.
+    """
+    if not isinstance(body, dict) or set(body) != {"decision"} \
+            or body["decision"] not in ("approve", "decline"):
+        raise ApiError(400, "invalid_field", "Send 'decision': approve or decline.",
+                       "decision")
+    get(three_ds_id)
+    with transaction.atomic():
+        auth = Authentication.objects.select_for_update().get(three_ds_id=three_ds_id)
+        if not auth.bank_account_id or auth.bank_account_id != account_id:
+            raise ApiError(404, "not_found", "No such payment to approve.", "three_ds_id")
+        if auth.status != Authentication.Status.PENDING or _expired(auth):
+            raise ApiError(409, "already_decided",
+                           "This payment can't be approved any more.", "three_ds_id")
+        if body["decision"] == "approve":
+            auth.status = Authentication.Status.AUTHENTICATED
+            auth.authenticated_at = timezone.now()
+        else:
+            auth.status = Authentication.Status.FAILED
+        auth.save(update_fields=["status", "authenticated_at"])
+    return text_message(auth)

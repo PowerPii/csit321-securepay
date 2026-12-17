@@ -49,7 +49,7 @@ export function CardForm({
     if (!parseExpiry(expiry)) e.expiry = "Enter the expiry date as MM / YY.";
     if (!/^\d{3,4}$/.test(cvc)) e.cvc = "Enter the 3 or 4 digit security code.";
     if (!name.trim()) e.name = "Enter the name shown on the card.";
-    if (!consent) e.privacy_consent = "Agree to the privacy notice to pay.";
+    if (!consent) e.privacy_consent = "Tick the box above to agree to the privacy notice, then press Pay.";
     return e;
   }
 

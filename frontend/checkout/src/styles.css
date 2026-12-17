@@ -212,8 +212,15 @@ h1[tabindex="-1"]:focus { outline: none; }
 }
 
 /* Privacy notice and consent (FR-ACC-12), idle warning (FR-ACC-10), profile (FR-ACC-13). */
-.field .check.consent { display: flex; gap: 8px; align-items: flex-start; color: var(--ink); font-size: 13px; font-weight: 400; }
-.field .check.consent input { width: auto; flex: none; margin: 2px 0 0; padding: 0; }
+/* The agreement sits in its own panel so it can't be missed before Pay (M4 demo, 17 Dec 2026:
+   the small bare box was not found and the payment could not be shown). The checkbox resets
+   every text-field rule above (.field input) and keeps the browser's own drawing, at 20 px. */
+.field .check.consent { display: flex; gap: 10px; align-items: flex-start; color: var(--ink); font-size: 14px; font-weight: 400;
+  padding: 12px 14px; border: 1.5px solid var(--ink-2); border-radius: var(--radius); background: var(--mist); cursor: pointer; }
+.field.has-error .check.consent { border-color: var(--error); background: #fdf0ef; }
+.field .check.consent input { -webkit-appearance: checkbox; appearance: auto; width: 20px; height: 20px; min-width: 20px;
+  flex: none; margin: 1px 0 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none;
+  accent-color: var(--ink-2); cursor: pointer; display: inline-block; visibility: visible; opacity: 1; }
 .privacy { font-size: 12px; color: var(--muted); }
 .privacy summary { cursor: pointer; text-decoration: underline; }
 .privacy p { margin: 6px 0 0; }

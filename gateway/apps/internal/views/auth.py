@@ -42,7 +42,8 @@ def staff_to_dict(account: StaffAccount) -> dict:
         "role": account.role,
         "role_label": account.get_role_display(),
         "merchant": ({"id": merchant.public_id, "name": merchant.name,
-                      "status": merchant.status}
+                      "status": merchant.status, "seller_type": merchant.seller_type,
+                      "live_status": merchant.live_status}
                      if merchant else None),
         # FR-ACC-10: the dashboard warns at idle_warning_minutes, signs out at idle_minutes.
         "idle_minutes": settings.SESSION_COOKIE_AGE // 60,

@@ -33,6 +33,7 @@ const NAV: NavItem[] = [
   { to: "/merchants", label: "Merchants", page: "merchants", group: "Payments" },
   { to: "/api-keys", label: "API keys", page: "keys", group: "Payments" },
   { to: "/webhooks", label: "Webhooks", page: "webhooks", group: "Payments" },
+  { to: "/go-live", label: "Go live", page: "golive", group: "Payments" },
   { to: "/reviews", label: "Fraud review", page: "reviews", group: "Fraud" },
   { to: "/alerts", label: "Fraud alerts", page: "alerts", group: "Fraud" },
   { to: "/live-risk", label: "Live risk", page: "stream", group: "Fraud" },
@@ -49,6 +50,12 @@ const NAV: NavItem[] = [
   { to: "/integrity", label: "Integrity and keys", page: "integrity", group: "Admin" },
   { to: "/network", label: "Network health", page: "network", group: "Admin" },
 ];
+
+/** v2: personal sellers take payments with links and QR codes only, so they have no API keys
+ * or webhooks pages. */
+function hiddenFor(staff: Staff, page: keyof typeof CAN): boolean {
+  return staff.merchant?.seller_type === "personal" && (page === "keys" || page === "webhooks");
+}
 
 /** NFR-PER-03: a new fraud alert shows on the dashboard within 10 seconds (polled every 5). */
 function useUnreadAlerts(enabled: boolean): number {
@@ -106,7 +113,7 @@ export function menuFor(staff: Staff): NavItem[] {
   const operator = staff.role === "merchant_operator";
   const simple = isSimpleView(staff);
   const dev = (n: NavItem) => (operator ? DEVELOPER_PAGES.indexOf(n.to) : -1);
-  return NAV.filter((n) => CAN[n.page].includes(staff.role))
+  return NAV.filter((n) => CAN[n.page].includes(staff.role) && !hiddenFor(staff, n.page))
     .filter((n) => !(simple && dev(n) >= 0))
     .map((n) => ({
       ...n,

@@ -195,7 +195,16 @@ class Payment(models.Model):
 
     @classmethod
     def create_for_merchant(cls, merchant: Merchant, **fields) -> "Payment":
-        """Insert a new payment with fresh identifiers, retrying the rare reference clash."""
+        """Insert a new payment with fresh identifiers, retrying the rare reference clash.
+
+        v2: live payments need an approved go-live request, and a personal seller's live
+        payments stay within its monthly cap (apps/merchants/tiers.py).
+        """
+        from apps.merchants import tiers
+
+        tiers.check_new_payment(merchant, livemode=fields.get("livemode", False),
+                                settlement_amount=fields.get("settlement_amount")
+                                or fields.get("amount", 0))
         now = timezone.now()
         ttl = timedelta(minutes=settings.GATEWAY_RULES["CHECKOUT_SESSION_TTL_MINUTES"])
         for attempt in range(5):

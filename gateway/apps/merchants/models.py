@@ -42,6 +42,41 @@ class Merchant(models.Model):
     contact_email = models.EmailField(max_length=254, blank=True)
     email_verified_at = models.DateTimeField(null=True, blank=True)
     status_reason = models.CharField(max_length=200, blank=True)  # suspension or deactivation
+
+    # v2 small-merchant revision (docs/v2/SIGN-UP.md). A self-registered merchant works in
+    # test mode as soon as its email is verified; live mode waits for one go-live review.
+    class SellerType(models.TextChoices):
+        BUSINESS = "business"  # has (or will give) a UEN; may use the API
+        PERSONAL = "personal"  # no UEN: identity by Singpass, links and QR only, capped
+
+    class LiveStatus(models.TextChoices):
+        NOT_STARTED = "not_started"
+        PENDING = "pending"  # a go-live request waits for an administrator
+        APPROVED = "approved"
+        REJECTED = "rejected"  # may correct the details and ask again
+
+    seller_type = models.CharField(max_length=16, choices=SellerType.choices,
+                                   default=SellerType.BUSINESS)
+    # Merchants an administrator created, and those approved before v2, are live already.
+    live_status = models.CharField(max_length=16, choices=LiveStatus.choices,
+                                   default=LiveStatus.APPROVED)
+    live_status_reason = models.CharField(max_length=200, blank=True)
+    live_approved_at = models.DateTimeField(null=True, blank=True)
+    # Personal sellers: the identity Myinfo gave (simulated). Only the name and a masked
+    # NRIC are kept; the digest stops one person opening two personal seller accounts.
+    identity_verified_at = models.DateTimeField(null=True, blank=True)
+    identity_name = models.CharField(max_length=120, blank=True)
+    identity_nric_masked = models.CharField(max_length=9, blank=True)  # S****567D
+    identity_nric_digest = models.CharField(max_length=64, blank=True, editable=False)
+    identity_notice_version = models.CharField(max_length=16, blank=True)
+    # The bank account payouts go to, once approved at go-live. The number is encrypted.
+    payout_bank = models.CharField(max_length=60, blank=True)
+    payout_account_name = models.CharField(max_length=120, blank=True)
+    payout_account_last4 = models.CharField(max_length=4, blank=True)
+    payout_account_number_encrypted = models.TextField(blank=True, editable=False)
+    # Getting-started checklist: steps the gateway cannot see for itself.
+    link_shared_at = models.DateTimeField(null=True, blank=True)
+    checklist_dismissed_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -57,6 +92,19 @@ class Merchant(models.Model):
                 fields=["registration_number"],
                 condition=~Q(registration_number="") & ~Q(status="rejected"),
                 name="merchant_uen_unique",
+            ),
+            models.CheckConstraint(
+                condition=Q(seller_type__in=["business", "personal"]),
+                name="merchant_seller_type_valid",
+            ),
+            models.CheckConstraint(
+                condition=Q(live_status__in=["not_started", "pending", "approved", "rejected"]),
+                name="merchant_live_status_valid",
+            ),
+            # One personal seller account per person.
+            models.UniqueConstraint(
+                fields=["identity_nric_digest"], condition=~Q(identity_nric_digest=""),
+                name="merchant_identity_unique",
             ),
         ]
 
@@ -75,6 +123,20 @@ class Merchant(models.Model):
     @property
     def self_registered(self) -> bool:
         return bool(self.contact_email)
+
+    @property
+    def is_personal(self) -> bool:
+        return self.seller_type == self.SellerType.PERSONAL
+
+    @property
+    def seller_tier(self) -> str:
+        """The tier name apps.ledger.payouts reads for PAYOUT_WAIT_DAYS."""
+        return self.seller_type
+
+    @property
+    def can_go_live(self) -> bool:
+        """Live mode is open: the merchant is active and its go-live request was approved."""
+        return self.is_active_merchant and self.live_status == self.LiveStatus.APPROVED
 
     @property
     def signing_secret(self) -> str:
@@ -162,3 +224,55 @@ def parse_mode(value, param: str = "mode") -> bool:
     if value == "live":
         return True
     raise invalid("invalid_field", "mode must be 'test' or 'live'.", param=param)
+
+
+class LiveApplication(models.Model):
+    """One request to go live, or to move a personal seller up to a business (v2).
+
+    The details wait here until an administrator approves them; only then are they copied to
+    the merchant, so a rejected request changes nothing. The bank account number is encrypted
+    and only its last four digits are ever shown.
+    """
+
+    class Kind(models.TextChoices):
+        GO_LIVE = "go_live"
+        UPGRADE = "upgrade"  # personal seller to business: same merchant, history kept
+
+    class Status(models.TextChoices):
+        PENDING = "pending"
+        APPROVED = "approved"
+        REJECTED = "rejected"
+
+    public_id = models.CharField(max_length=32, unique=True, editable=False)  # gol_...
+    merchant = models.ForeignKey(Merchant, on_delete=models.PROTECT,
+                                 related_name="live_applications")
+    kind = models.CharField(max_length=16, choices=Kind.choices)
+    seller_type = models.CharField(max_length=16, choices=Merchant.SellerType.choices)
+    business_name = models.CharField(max_length=120, blank=True)
+    registration_number = models.CharField(max_length=10, blank=True)
+    website = models.URLField(max_length=300, blank=True)
+    bank = models.CharField(max_length=60, blank=True)
+    account_name = models.CharField(max_length=120, blank=True)
+    account_last4 = models.CharField(max_length=4, blank=True)
+    account_number_encrypted = models.TextField(blank=True, editable=False)
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.PENDING)
+    reason = models.CharField(max_length=200, blank=True)
+    submitted_by = models.CharField(max_length=40, blank=True)  # stf_...
+    decided_by = models.CharField(max_length=40, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    decided_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        constraints = [
+            models.UniqueConstraint(fields=["merchant"], condition=Q(status="pending"),
+                                    name="one_pending_live_application"),
+        ]
+
+    def __str__(self):
+        return f"{self.public_id} {self.kind} ({self.status})"
+
+    def save(self, *args, **kwargs):
+        if not self.public_id:
+            self.public_id = new_id("gol")
+        super().save(*args, **kwargs)

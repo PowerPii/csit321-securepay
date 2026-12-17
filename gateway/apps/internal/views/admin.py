@@ -26,7 +26,8 @@ from apps.common.timefmt import rfc3339
 from apps.common.views import body_or_empty
 from apps.internal.access import ADMIN, StaffAPIView
 from apps.internal.query_params import bounded_int, date_range
-from apps.merchants.models import ApiKey, Merchant
+from apps.merchants import golive
+from apps.merchants.models import ApiKey, LiveApplication, Merchant
 
 
 def merchant_to_dict(merchant: Merchant) -> dict:
@@ -54,7 +55,24 @@ def merchant_to_dict(merchant: Merchant) -> dict:
             "contact_email": merchant.contact_email,
             "email_verified_at": rfc3339(merchant.email_verified_at),
         } if merchant.self_registered else None),
+        # v2 small-merchant revision (docs/v2/SIGN-UP.md)
+        "seller_type": merchant.seller_type,
+        "live_status": merchant.live_status,
+        "live_status_reason": merchant.live_status_reason or None,
+        "identity": ({"name": merchant.identity_name or None,
+                      "nric": merchant.identity_nric_masked or None,
+                      "verified_at": rfc3339(merchant.identity_verified_at)}
+                     if merchant.is_personal else None),
+        "pending_request": golive.application_to_dict(_pending(merchant)),
     }
+
+
+def _pending(merchant: Merchant):
+    # Uses the prefetched applications when the list view prefetched them.
+    for application in merchant.live_applications.all():
+        if application.status == LiveApplication.Status.PENDING:
+            return application
+    return None
 
 
 def _tell_operators(merchant: Merchant, subject: str, body: str) -> None:
@@ -89,7 +107,8 @@ class MerchantListView(StaffAPIView):
     roles = ADMIN
 
     def get(self, request):
-        merchants = Merchant.objects.prefetch_related("api_keys").order_by("-created_at")
+        merchants = (Merchant.objects.prefetch_related("api_keys", "live_applications")
+                     .order_by("-created_at"))
         return Response({"object": "list", "data": [merchant_to_dict(m) for m in merchants]})
 
     def post(self, request):
@@ -251,3 +270,26 @@ class AuditListView(StaffAPIView):
                              "target_id": e.target_id or None,
                              "request_id": e.request_id or None, "details": e.details,
                          } for e in rows]})
+
+
+class MerchantLiveApproveView(StaffAPIView):
+    """v2: approve the merchant's pending go-live (or move-up-to-business) request."""
+
+    roles = ADMIN
+
+    def post(self, request, merchant_id: str):
+        merchant = golive.decide(self.staff, merchant_id, True,
+                                 request_id=request.request_id)
+        return Response(merchant_to_dict(merchant))
+
+
+class MerchantLiveRejectView(StaffAPIView):
+    """v2: reject the pending request with a reason the merchant is told."""
+
+    roles = ADMIN
+
+    def post(self, request, merchant_id: str):
+        merchant = golive.decide(self.staff, merchant_id, False,
+                                 body_or_empty(request).get("reason") or "",
+                                 request_id=request.request_id)
+        return Response(merchant_to_dict(merchant))

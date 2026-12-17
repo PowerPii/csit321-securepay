@@ -50,49 +50,64 @@ function type(label: RegExp | string, value: string) {
 }
 
 describe("account pages", () => {
-  it("registers a business (D7) and shows where the link went", async () => {
+  it("signs up with a name, email and password only (v2 test-mode sign-up)", async () => {
     const calls = mockFetch({
       "POST /register": () => json({ message: "We have sent a verification link to aisha@newshop.sg." }, 202),
     });
     at("/register");
-    expect(await screen.findByText("Register your business")).toBeTruthy();
+    expect(await screen.findByText("Start selling with SecurePay")).toBeTruthy();
     await expectAccessible();
+    expect(screen.queryByLabelText(/Registration number/)).toBeNull();
     type(/Business name/, "New Shop Pte. Ltd.");
-    type(/Registration number/, "202612345K");
-    type(/Website/, "https://newshop.sg");
-    type(/Contact name/, "Aisha Rahman");
-    type(/Contact email/, "aisha@newshop.sg");
+    type(/^Email/, "aisha@newshop.sg");
     type(/^Password/, "long enough passphrase");
     type(/Confirm password/, "long enough passphrase");
-    fireEvent.click(screen.getByRole("checkbox"));
-    fireEvent.click(screen.getByRole("button", { name: "Register business" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sign up" }));
     expect((await screen.findByRole("status")).textContent).toMatch(/aisha@newshop.sg/);
     expect(calls[0].body).toEqual({
-      business_name: "New Shop Pte. Ltd.", registration_number: "202612345K", website: "https://newshop.sg",
-      contact_name: "Aisha Rahman", email: "aisha@newshop.sg", password: "long enough passphrase", confirmed: true,
+      business_name: "New Shop Pte. Ltd.", email: "aisha@newshop.sg", password: "long enough passphrase",
+      seller_type: "business",
     });
+  });
+
+  it("signs up a personal seller with no UEN and shows the home-business rules", async () => {
+    const calls = mockFetch({
+      "POST /register": () => json({ message: "We have sent a verification link to meiling@home.sg." }, 202),
+    });
+    at("/register");
+    fireEvent.click(await screen.findByRole("button", { name: "Myself, no UEN" }));
+    expect(screen.getByText(/HDB and URA allow small home businesses/)).toBeTruthy();
+    await expectAccessible();
+    type(/Your name/, "Tan Mei Ling");
+    type(/^Email/, "meiling@home.sg");
+    type(/^Password/, "long enough passphrase");
+    type(/Confirm password/, "long enough passphrase");
+    fireEvent.click(screen.getByRole("button", { name: "Sign up" }));
+    await screen.findByRole("status");
+    expect(calls[0].body).toMatchObject({ business_name: "Tan Mei Ling", seller_type: "personal" });
   });
 
   it("marks the field the server refused", async () => {
     mockFetch({
-      "POST /register": () => json({ error: { code: "business_already_registered", message: "This business is already registered.",
-        param: "registration_number" } }, 409),
+      "POST /register": () => json({ error: { code: "invalid_field", message: "Enter a valid email address.",
+        param: "email" } }, 400),
     });
     at("/register");
-    for (const [label, value] of [[/Business name/, "A"], [/Registration number/, "202612345K"], [/Website/, "https://a.sg"],
-      [/Contact name/, "A B"], [/Contact email/, "a@a.sg"], [/^Password/, "long enough passphrase"],
+    for (const [label, value] of [[/Business name/, "A"], [/^Email/, "a@a"], [/^Password/, "long enough passphrase"],
       [/Confirm password/, "long enough passphrase"]] as const) type(label, value);
-    fireEvent.click(screen.getByRole("checkbox"));
-    fireEvent.click(screen.getByRole("button", { name: "Register business" }));
-    expect(await screen.findByText("This business is already registered.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Sign up" }));
+    expect(await screen.findByText("Enter a valid email address.")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull(); // shown on the field, not as a general error
   });
 
-  it("verifies the email from the link fragment and shows the pending state", async () => {
+  it("verifies the email from the link fragment and opens test mode", async () => {
     const calls = mockFetch({
-      "POST /register/verify": () => json({ merchant: { id: "mer_1", name: "New Shop", status: "pending" }, email: "aisha@newshop.sg" }),
+      "POST /register/verify": () => json({ merchant: { id: "mer_1", name: "New Shop", status: "active",
+        live_status: "not_started" }, email: "aisha@newshop.sg" }),
     });
     at("/register/verify#token=abc123abc123abc123abc123");
-    expect(await screen.findByText("Registration received")).toBeTruthy();
+    expect(await screen.findByText("You are in")).toBeTruthy();
+    expect(screen.getByText(/test mode now/)).toBeTruthy();
     expect(calls[0].body).toEqual({ token: "abc123abc123abc123abc123" });
     expect(window.location.hash).toBe(""); // the token is taken out of the address bar
   });

@@ -11,6 +11,7 @@ import { useSearchParams } from "react-router-dom";
 import { api, post, query, type AuditRow, type Merchant, type Page } from "../api/client";
 import { Pagination } from "../components/Pagination";
 import { Badge, ErrorAlert, PageHeader, SrOnly } from "../components/ui";
+import { LiveRequests } from "../components/LiveRequests";
 import { longDate, money, parseMoney, titleCase } from "../format";
 import { StatusDialog, type StatusAction } from "./Manage";
 
@@ -122,6 +123,7 @@ export function Merchants() {
         action={<Button variant="outlined" size="large" onClick={() => setCreating(true)}>New merchant</Button>} />
       <ErrorAlert error={list.error ?? approve.error ?? reject.error ?? webhook.error} />
       {notice && <Alert severity="success" sx={{ mb: 2 }} onClose={() => setNotice("")}>{notice}</Alert>}
+      <LiveRequests />
       <TableContainer component={Paper} sx={{ borderRadius: 2 }}>
         <Table aria-label="Merchants">
           <TableHead>

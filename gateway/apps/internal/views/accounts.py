@@ -62,10 +62,12 @@ class RegisterView(_EmailSendingStep):
 
 
 class RegisterVerifyView(_SignInStep):
-    """POST {token} -> the pending merchant (the D7 "Registration received" state)."""
+    """POST {token} -> the merchant, now active in test mode (v2 test-mode sign-up)."""
 
     def post(self, request):
         merchant = registration.verify_email(request._request, body_or_empty(request).get("token"))
         return Response({"merchant": {"id": merchant.public_id, "name": merchant.name,
-                                      "status": merchant.status},
+                                      "status": merchant.status,
+                                      "seller_type": merchant.seller_type,
+                                      "live_status": merchant.live_status},
                          "email": merchant.contact_email})

@@ -79,6 +79,8 @@ def _reply_recorded(record: OperationRecord, context: dict, rule: FaultRule | No
 def authorise(request):
     body = service.parse_authorise(request.body)
     request_fingerprint = service.fingerprint(body)
+    if "paynow" in body:
+        return _authorise_paynow(request, body, request_fingerprint)
     context = faults.context_for(body, OperationRecord.Type.AUTHORISE)
     context["card_last4"] = body["card"]["number"][-4:]
     try:
@@ -102,6 +104,16 @@ def authorise(request):
             rule = FaultRule(action=FaultRule.Action.DELAY_RESPONSE,
                              delay_ms=int(settings.SIM_HOLD_SECONDS * 1000))
     return _reply_recorded(record, context, rule)
+
+
+def _authorise_paynow(request, body: dict, request_fingerprint: str) -> HttpResponse:
+    """v2 simulated PayNow (docs/v2/PAYNOW.md): no card, no network, no test-card faults."""
+    try:
+        service.check_existing(body["operation_id"], request_fingerprint)
+        record = service.record_paynow_authorise(body, request_fingerprint)
+    except service.Existing as exc:
+        return _existing_reply(request, exc)
+    return json_reply(service.to_dict(record), signed=True)
 
 
 @require_GET

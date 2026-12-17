@@ -64,7 +64,7 @@ confirm the checks a real acquirer needs for individuals; this build only simula
 merchant operators until they hide it.
 
 1. Confirm your email (done at sign-up).
-2. Make a payment link (from the payment links work; reads `links.PaymentLink` if installed).
+2. Make a payment link (reads `links.PaymentLink` once the payment links work is merged; the step is left out until then).
 3. Pay it once in test mode (a test payment authorised or captured).
 4. Share your link (the seller ticks this: the gateway cannot see it).
 5. Go live (approved).

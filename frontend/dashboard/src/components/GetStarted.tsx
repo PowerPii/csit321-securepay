@@ -10,8 +10,8 @@ import { ErrorAlert, Section, SrOnly } from "./ui";
 
 const STEPS: Record<ChecklistKey, { title: string; text: string; to?: string; action?: string }> = {
   verify_email: { title: "Confirm your email", text: "Done when you opened the link we emailed you." },
-  create_link: { title: "Make a payment link", text: "Name what you sell and its price. You get a link and a QR code.", to: "/links", action: "Make a link" },
-  test_payment: { title: "Pay it once in test mode", text: "Open your link and pay with a test card. No real money moves.", to: "/links", action: "Open my links" },
+  create_link: { title: "Make a payment link", text: "Name what you sell and its price. You get a link and a QR code.", to: "/payment-links", action: "Make a link" },
+  test_payment: { title: "Pay it once in test mode", text: "Open your link and pay with a test card. No real money moves.", to: "/payment-links", action: "Open my links" },
   share_link: { title: "Share your link", text: "Put it in your Instagram bio, a chat or print the QR code." },
   go_live: { title: "Go live", text: "Send your bank account once so we can pay you real money.", to: "/go-live", action: "Go live" },
 };

@@ -214,6 +214,9 @@ MATRIX: dict[tuple[str, str], set[str] | str] = {
     ("checkout/{id}/saved-card/pay", "post"): "public",  # passkey, checked in the service
     ("checkout/{id}/agent-pay", "post"): "public",  # agent's Ed25519 signature, in the service
     ("checkout/{id}/age-proof", "post"): "public",  # v2 ZK age proof, checked in the service
+    ("checkout/{id}/paynow", "post"): "public",  # v2 simulated PayNow: the checkout
+    ("checkout/{id}/paynow/check", "post"): "public",  # session, like the card form; the
+    ("checkout/{id}/paynow/cancel", "post"): "public",  # bank's answer is signed
     ("checkout/{id}/result", "get"): "public",
     ("checkout/links/{id}", "get"): "public",  # v2 payment links: the shared link's page
     ("checkout/links/{id}/start", "post"): "public",

@@ -202,7 +202,7 @@ describe("disputes in plain words", () => {
     });
     at("/disputes");
     expect(await screen.findByText(/A dispute means a shopper asked their bank to take a payment back/)).toBeTruthy();
-    expect(screen.getByText("5 days left")).toBeTruthy();
+    expect(await screen.findByText("5 days left")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Open dispute of SP-3DMT-LETM" }));
     expect(await screen.findByText(DISPUTE_EXPLAINED.fraudulent.meaning)).toBeTruthy();
     expect(screen.getByText(/\(5 days left\)/)).toBeTruthy();

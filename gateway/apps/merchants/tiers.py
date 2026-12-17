@@ -4,14 +4,14 @@
   administrator approves its one go-live request (`Merchant.live_status`).
 * A personal seller (no UEN) takes payments through payment links and QR codes only: no API
   keys and no webhooks. Its live payments in one Singapore calendar month may not go above
-  PERSONAL_SELLER_MONTHLY_CAP_CENTS, and money from a payment waits
-  PERSONAL_SELLER_PAYOUT_WAIT_DAYS before it can be paid out. Both are placeholders the team
-  still has to set (config/settings.py).
+  PERSONAL_SELLER_MONTHLY_CAP_CENTS, and money from a payment waits PAYOUT_WAIT_DAYS["personal"]
+  before it can be paid out (apps/ledger/payouts.py). Both are placeholders the team still has
+  to set (config/settings.py).
 
 The checks sit where every payment and payout already passes (`Payment.create_for_merchant`
 and `ledger.payouts.create`), so a payment link, the API and any later way in all get them.
 """
-from datetime import datetime, time, timedelta
+from datetime import datetime, time
 from zoneinfo import ZoneInfo
 
 from django.conf import settings
@@ -30,7 +30,7 @@ def monthly_cap() -> int | None:
 
 
 def payout_wait_days() -> int:
-    return settings.GATEWAY_RULES["PERSONAL_SELLER_PAYOUT_WAIT_DAYS"]
+    return int(settings.GATEWAY_RULES.get("PAYOUT_WAIT_DAYS", {}).get("personal", 0))
 
 
 def _dollars(cents: int) -> str:
@@ -73,22 +73,6 @@ def check_new_payment(merchant, *, livemode: bool, settlement_amount: int) -> No
                            f"Personal sellers can take up to {_dollars(cap)} a month. "
                            f"{_dollars(max(cap - used, 0))} is left this month.",
                            param="amount")
-
-
-def held_for_payout(merchant, *, currency: str, livemode: bool, now=None) -> int:
-    """Cents of the available balance a personal seller cannot pay out yet: the net of
-    captures in the last PERSONAL_SELLER_PAYOUT_WAIT_DAYS. Zero for business sellers."""
-    if not merchant.is_personal:
-        return 0
-    from apps.ledger.models import JournalEntry, JournalLine, LedgerAccount
-
-    since = (now or timezone.now()) - timedelta(days=payout_wait_days())
-    total = (JournalLine.objects.filter(
-        entry__kind=JournalEntry.Kind.CAPTURE, entry__merchant=merchant,
-        entry__livemode=livemode, entry__occurred_at__gte=since,
-        account__kind=LedgerAccount.Kind.MERCHANT_AVAILABLE, account__currency=currency)
-        .aggregate(total=Sum("amount"))["total"])
-    return -(total or 0)  # credits to a liability are negative lines
 
 
 def limits(merchant) -> dict | None:

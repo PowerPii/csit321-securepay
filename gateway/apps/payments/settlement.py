@@ -184,7 +184,10 @@ def apply_settlement_answer(operation_id: int, answer: Answer, request_id: str =
                 payment.captured_settlement_amount = operation.settlement_amount
                 payment.captured_at = now
                 _move(payment, PaymentStatus.CAPTURED, EventType.PAYMENT_CAPTURED)
-                post_capture(payment)  # v2 ledger, same transaction as the outbox row
+                entry = post_capture(payment)  # v2 ledger, same transaction as the outbox row
+                from apps.merchants.paid_email import queue_paid_email
+
+                queue_paid_email(payment, entry)  # "You got paid", sent after the commit
                 action = "payment.captured"
             elif status == "approved":
                 operation.status = Operation.Status.SUCCEEDED

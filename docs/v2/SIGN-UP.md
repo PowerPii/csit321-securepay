@@ -48,11 +48,12 @@ For home businesses (bakers, crafters, tutors) that sell through Instagram or ch
 | The NRIC is never stored in full: a mask (`S****567D`) for display and a keyed digest so one NRIC holds one personal account | `identity_nric_masked`, `identity_nric_digest`, constraint `merchant_identity_unique` |
 | Payouts only to an account in their own name | `golive.same_name`, `409/422 account_name_mismatch` |
 | Monthly cap on live payments (Singapore calendar month) | `GATEWAY_RULES["PERSONAL_SELLER_MONTHLY_CAP_CENTS"]`, `tiers.check_new_payment`, `422 monthly_limit_reached` |
-| Longer wait before money can be paid out | `GATEWAY_RULES["PERSONAL_SELLER_PAYOUT_WAIT_DAYS"]`, `tiers.held_for_payout`, used by `ledger.payouts` |
+| Longer wait before money can be paid out, for manual and automatic payouts | `GATEWAY_RULES["PAYOUT_WAIT_DAYS"]["personal"]`, read by `ledger.payouts.wait_days` through `Merchant.seller_tier` |
 | Links and QR codes only: no API keys, no webhooks | `auth.IsActiveMerchant` and the dashboard views answer `409 personal_seller_no_api`; the dashboard hides the pages |
 | Can move up to a business later and keep everything (payments, links, balance, ledger) | `golive.submit_upgrade`, `POST /internal/merchant/upgrade`: at once before going live, after an administrator's check once live |
 
-**The cap and the wait are placeholders.** `S$5,000` a month and `7` days are marked in
+**The cap and the wait are placeholders.** `S$5,000` a month (`PERSONAL_SELLER_MONTHLY_CAP_CENTS`)
+and `7` days (`PAYOUT_WAIT_DAYS["personal"]`, from the automatic payouts work) are marked in
 `config/settings.py` for the team to set. Tests read them from settings and override them.
 
 Before personal sellers can go live for real (outside this sandbox), the team still has to

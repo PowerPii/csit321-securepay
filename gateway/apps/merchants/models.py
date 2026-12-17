@@ -129,6 +129,11 @@ class Merchant(models.Model):
         return self.seller_type == self.SellerType.PERSONAL
 
     @property
+    def seller_tier(self) -> str:
+        """The tier name apps.ledger.payouts reads for PAYOUT_WAIT_DAYS."""
+        return self.seller_type
+
+    @property
     def can_go_live(self) -> bool:
         """Live mode is open: the merchant is active and its go-live request was approved."""
         return self.is_active_merchant and self.live_status == self.LiveStatus.APPROVED

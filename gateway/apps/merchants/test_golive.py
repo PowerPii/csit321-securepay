@@ -7,7 +7,8 @@ from rest_framework.test import APIClient
 
 from apps.audit.models import AuditEvent
 from apps.common.errors import ApiError
-from apps.ledger import payouts
+from apps.ledger import payouts, posting
+from apps.ledger.models import LedgerAccount
 from apps.merchants import golive, tiers
 from apps.merchants.models import ApiKey, LiveApplication, Merchant
 from apps.merchants.test_registration import (
@@ -295,15 +296,16 @@ def test_personal_seller_payout_waits(shop, fake_sim, settings,
     payment = captured_payment(shop)
     Merchant.objects.filter(pk=shop.merchant.pk).update(seller_type="personal")
     shop.merchant.refresh_from_db()
-    held = tiers.held_for_payout(shop.merchant, currency="SGD", livemode=False)
-    assert held > 0
+    assert payouts.wait_days(shop.merchant) == tiers.payout_wait_days() > 0
+    available = posting.account(LedgerAccount.Kind.MERCHANT_AVAILABLE, shop.merchant, "SGD")
+    assert payouts.held_for_wait(available, shop.merchant) > 0
     with pytest.raises(ApiError) as err:
         payouts.create(shop.merchant, 100, actor_type="staff", actor_id="stf_x")
-    assert err.value.code == "insufficient_balance" and "still waiting" in err.value.message
+    assert err.value.code == "insufficient_balance" and "waits" in err.value.message
     later = payment.captured_at + timedelta(days=tiers.payout_wait_days(), seconds=1)
-    assert tiers.held_for_payout(shop.merchant, currency="SGD", livemode=False,
-                                 now=later) == 0
-    settings.GATEWAY_RULES = {**settings.GATEWAY_RULES, "PERSONAL_SELLER_PAYOUT_WAIT_DAYS": 0}
+    assert payouts.held_for_wait(available, shop.merchant, now=later) == 0
+    settings.GATEWAY_RULES = {**settings.GATEWAY_RULES,
+                              "PAYOUT_WAIT_DAYS": {"business": 0, "personal": 0}}
     with django_capture_on_commit_callbacks(execute=True):
         assert payouts.create(shop.merchant, 100, actor_type="staff", actor_id="stf_x").pk
 

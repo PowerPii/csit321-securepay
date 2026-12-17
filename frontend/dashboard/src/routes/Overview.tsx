@@ -1,13 +1,14 @@
 // Overview (demo-day polish): today at a glance, 14 days of payments, the screening mix and
 // the latest payments. Same scope as the payments list: operators see their merchant.
 import {
-  Box, Link as MuiLink, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography,
+  Box, Button, Link as MuiLink, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography,
 } from "@mui/material";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
 import { api, type PaymentRow } from "../api/client";
 import { useStaff } from "../auth";
-import { Badge, ErrorAlert, PageHeader, Section, Tile, RowAction, visuallyHidden } from "../components/ui";
+import { canOfferRefund, isSimpleView } from "../simple";
+import { Badge, ErrorAlert, PageHeader, Section, SrOnly, Tile, RowAction, visuallyHidden } from "../components/ui";
 import { money, riskLabel, shortDate, statusLabel, statusTone } from "../format";
 
 export interface Overview {
@@ -127,9 +128,10 @@ export default function OverviewPage() {
   const q = useQuery({ queryKey: ["overview"], queryFn: () => api<Overview>("/overview"), refetchInterval: 15_000 });
   const d = q.data;
   const allMerchants = staff.merchant === null;
+  const simple = isSimpleView(staff);
   return (
     <>
-      <PageHeader title="Overview" subtitle={allMerchants ? "All merchants, Singapore time" : `${staff.merchant?.name ?? "Your shop"}, Singapore time`} />
+      <PageHeader title={simple ? "Home" : "Overview"} subtitle={allMerchants ? "All merchants, Singapore time" : `${staff.merchant?.name ?? "Your shop"}, Singapore time`} />
       <ErrorAlert error={q.error} />
       {d && (
         <Stack gap={2.5}>
@@ -168,6 +170,7 @@ export default function OverviewPage() {
                       <TableCell align="right">Amount</TableCell>
                       <TableCell>Status</TableCell>
                       <TableCell>Risk decision</TableCell>
+                      {simple && <TableCell><SrOnly>Refund</SrOnly></TableCell>}
                     </TableRow>
                   </TableHead>
                   <TableBody>
@@ -179,6 +182,16 @@ export default function OverviewPage() {
                         <TableCell align="right">{money(p.amount)}</TableCell>
                         <TableCell><Badge label={statusLabel(p.status, p.amount, p.refunded_amount)} tone={statusTone(p.status)} /></TableCell>
                         <TableCell>{riskLabel(p.risk)}</TableCell>
+                        {simple && (
+                          <TableCell>
+                            {canOfferRefund(p) && (
+                              <Button size="small" variant="outlined" aria-label={`Refund ${p.reference}`}
+                                onClick={(e) => { e.stopPropagation(); navigate(`/payments/${p.id}/refund`); }}>
+                                Refund
+                              </Button>
+                            )}
+                          </TableCell>
+                        )}
                       </TableRow>
                     ))}
                   </TableBody>

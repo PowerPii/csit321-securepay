@@ -17,7 +17,7 @@ from apps.audit.models import AuditEvent
 from apps.audit.models import record as audit
 from apps.common.errors import ApiError, invalid
 from apps.common.throttling import AnonRateThrottle
-from apps.internal.access import StaffAPIView
+from apps.internal.access import OPERATOR, StaffAPIView
 from apps.passkeys import staff as staff_passkeys
 
 
@@ -49,6 +49,9 @@ def staff_to_dict(account: StaffAccount) -> dict:
         "idle_warning_minutes": settings.GATEWAY_RULES["IDLE_WARNING_MINUTES"],
         # The dashboard asks for new backup codes when few (or none) are left.
         "backup_codes_left": backup_codes.remaining(account.user),
+        # v2 simple seller view: false hides the developer pages from an operator's menu
+        # (they stay reachable by address); null for analysts and administrators.
+        "developer_tools": account.developer_tools_on(),
     }
 
 
@@ -118,6 +121,23 @@ class OwnBackupCodesView(StaffAPIView):
         body = request.data if isinstance(request.data, dict) else {}
         codes = signin.regenerate_backup_codes(request._request, self.staff, body.get("code"))
         return Response({**backup_codes.status(self.staff.user), "codes": codes})
+
+
+class OwnDeveloperToolsView(StaffAPIView):
+    """POST {on: true | false}: v2 simple seller view. A merchant operator turns the developer
+    pages (API keys, webhooks, issued cards) on or off in their dashboard menu. The choice is
+    the operator's own, so a teammate who integrates can keep them on. Replies with /me."""
+
+    roles = OPERATOR
+
+    def post(self, request):
+        body = request.data if isinstance(request.data, dict) else {}
+        on = body.get("on")
+        if not isinstance(on, bool):
+            raise invalid("invalid_field", "'on' must be true or false.", param="on")
+        StaffAccount.objects.filter(pk=self.staff.pk).update(developer_tools=on)
+        self.staff.developer_tools = on
+        return Response(staff_to_dict(self.staff))
 
 
 class PasskeySignInOptionsView(_SignInStep):

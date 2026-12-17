@@ -47,6 +47,8 @@ urlpatterns = [
          name="merchant-register-verify"),
     path("me", auth.MeView.as_view(), name="staff-me"),
     path("me/backup-codes", auth.OwnBackupCodesView.as_view(), name="staff-backup-codes"),
+    path("me/developer-tools", auth.OwnDeveloperToolsView.as_view(),
+         name="staff-developer-tools"),
     path("me/passkeys", auth.OwnPasskeysView.as_view(), name="staff-passkeys"),
     path("risk-models", models.RiskModelsView.as_view(), name="staff-risk-models"),
     path("risk-models/train", models.TrainView.as_view(), name="staff-risk-models-train"),

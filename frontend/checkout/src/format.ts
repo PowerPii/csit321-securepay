@@ -4,6 +4,11 @@ export function sessionIdFromPath(path: string): string | null {
   return path.match(/^\/pay\/(cs_[0-9A-Za-z]{24})\/?$/)?.[1] ?? null;
 }
 
+/** v2 payment links: "/pay/l/<token>" -> the link's token (docs/v2/PAYMENT-LINKS.md). */
+export function linkTokenFromPath(path: string): string | null {
+  return path.match(/^\/pay\/l\/([0-9A-Za-z]{12})\/?$/)?.[1] ?? null;
+}
+
 // v2 multi-currency: currencies whose smallest unit is the whole unit (docs/v2/FX.md).
 const NO_MINOR_UNIT = new Set(["JPY", "IDR"]);
 

@@ -18,6 +18,8 @@ urlpatterns = [
     path("v1/", include("apps.fx.urls")),
     path("v1/", include("apps.redteam.urls")),
     path("v1/", include("apps.issuing.urls")),
+    # v2 payment links: before checkout/ so "links" is never read as a session ID.
+    path("checkout/links/", include("apps.links.urls")),
     path("checkout/", include("apps.checkout.urls")),
     path("guest/status/", include("apps.guest.urls")),
     path("customer/", include("apps.passkeys.urls")),

@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { cardBrand, countdown, initials, formatCardNumber, formatExpiry, luhnOk, money, parseExpiry, sessionIdFromPath } from "./format";
+import { cardBrand, countdown, initials, formatCardNumber, formatExpiry, linkTokenFromPath, luhnOk, money, parseExpiry, sessionIdFromPath } from "./format";
 
 describe("sessionIdFromPath", () => {
   it("reads the session id from the hosted checkout URL", () => {
     expect(sessionIdFromPath("/pay/cs_" + "a".repeat(24))).toBe("cs_" + "a".repeat(24));
     expect(sessionIdFromPath("/pay/cs_short")).toBeNull();
     expect(sessionIdFromPath("/elsewhere")).toBeNull();
+  });
+  it("does not read a payment link's page as a session (v2)", () => {
+    expect(sessionIdFromPath("/pay/l/Ab3dEf6hIj9K")).toBeNull();
+    expect(linkTokenFromPath("/pay/l/Ab3dEf6hIj9K")).toBe("Ab3dEf6hIj9K");
   });
 });
 

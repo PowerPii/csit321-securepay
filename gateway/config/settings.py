@@ -249,10 +249,11 @@ GATEWAY_RULES = {
     "RESERVE_HOLD_DAYS": 7,
     "PAYOUT_MIN_CENTS": 100,  # S$1.00, the smallest payout a merchant can ask for
     # v2 small-merchant revision: the personal seller tier (docs/v2/SIGN-UP.md) is for
-    # people who sell with no UEN. PLACEHOLDER value, the team still has to set it: the most
-    # live payments a personal seller can take in one Singapore calendar month (S$5,000).
-    # Its payout wait is PAYOUT_WAIT_DAYS["personal"] below, also a placeholder.
-    "PERSONAL_SELLER_MONTHLY_CAP_CENTS": 500_000,  # PLACEHOLDER: team to set
+    # people who sell with no UEN: the most live payments a personal seller can take in one
+    # Singapore calendar month (S$2,000, chosen by the team on 17 Dec 2026: well under the MAS
+    # personal e-wallet limits, enough for a home baker, and a reason to register a business).
+    # Its payout wait is PAYOUT_WAIT_DAYS["personal"] below, which is still a placeholder.
+    "PERSONAL_SELLER_MONTHLY_CAP_CENTS": 200_000,
     # v2 automatic payouts (docs/v2/LEDGER.md, "Automatic payouts"), my defaults: once a day,
     # after this hour in Singapore, the worker pays each merchant's available balance to the
     # bank, so a seller never has to press Pay out (they still can, for an early payout).

@@ -276,6 +276,17 @@ def test_personal_seller_monthly_cap(make_merchant, settings):
     assert tiers.limits(seller)["left_this_month"] == 0
 
 
+def test_personal_seller_cap_is_two_thousand_dollars(make_merchant):
+    # The team set S$2,000 a month (17 Dec 2026); the payout wait is still a placeholder.
+    seller = make_merchant(seller_type=Merchant.SellerType.PERSONAL).merchant
+    assert tiers.monthly_cap() == 200_000
+    assert tiers.limits(seller)["monthly_cap"] == 200_000
+    live_payment(seller, 200_000)
+    with pytest.raises(ApiError) as err:
+        live_payment(seller, 1)
+    assert err.value.code == "monthly_limit_reached"
+
+
 def test_business_has_no_monthly_cap(make_merchant, settings):
     settings.GATEWAY_RULES = {**settings.GATEWAY_RULES,
                               "PERSONAL_SELLER_MONTHLY_CAP_CENTS": 100}

@@ -5,8 +5,8 @@
 * A personal seller (no UEN) takes payments through payment links and QR codes only: no API
   keys and no webhooks. Its live payments in one Singapore calendar month may not go above
   PERSONAL_SELLER_MONTHLY_CAP_CENTS, and money from a payment waits PAYOUT_WAIT_DAYS["personal"]
-  before it can be paid out (apps/ledger/payouts.py). Both are placeholders the team still has
-  to set (config/settings.py).
+  before it can be paid out (apps/ledger/payouts.py). The cap is S$2,000; the wait is still a
+  placeholder the team has to set (config/settings.py).
 
 The checks sit where every payment and payout already passes (`Payment.create_for_merchant`
 and `ledger.payouts.create`), so a payment link, the API and any later way in all get them.

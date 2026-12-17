@@ -52,9 +52,14 @@ For home businesses (bakers, crafters, tutors) that sell through Instagram or ch
 | Links and QR codes only: no API keys, no webhooks | `auth.IsActiveMerchant` and the dashboard views answer `409 personal_seller_no_api`; the dashboard hides the pages |
 | Can move up to a business later and keep everything (payments, links, balance, ledger) | `golive.submit_upgrade`, `POST /internal/merchant/upgrade`: at once before going live, after an administrator's check once live |
 
-**The cap and the wait are placeholders.** `S$5,000` a month (`PERSONAL_SELLER_MONTHLY_CAP_CENTS`)
-and `7` days (`PAYOUT_WAIT_DAYS["personal"]`, from the automatic payouts work) are marked in
-`config/settings.py` for the team to set. Tests read them from settings and override them.
+**The cap is S$2,000 a month; the wait is still a placeholder.** The team chose `S$2,000`
+(`PERSONAL_SELLER_MONTHLY_CAP_CENTS = 200_000`) on 17 Dec 2026: it sits well under the MAS
+limits on personal e-wallets (S$20,000 held, S$100,000 moved a year) and PayPal's S$5,000
+balance limit for personal accounts in Singapore, covers a typical home baker or hobby seller,
+limits losses if a stolen card gets through an account with no UEN, and gives sellers who
+outgrow it a reason to register a business (the upgrade path). The `7`-day payout wait
+(`PAYOUT_WAIT_DAYS["personal"]`, from the automatic payouts work) is still a placeholder marked
+in `config/settings.py` for the team to set. Tests read both from settings and override them.
 
 Before personal sellers can go live for real (outside this sandbox), the team still has to
 confirm the checks a real acquirer needs for individuals; this build only simulates them.

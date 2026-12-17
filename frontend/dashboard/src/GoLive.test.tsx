@@ -43,7 +43,7 @@ function own(over: Record<string, unknown> = {}) {
     webhook_url_approved: false, api_key: null, live_api_key: null, can_generate_key: false, can_generate_live_key: false,
     seller_type: "personal", live_status: "not_started", live_status_reason: null, can_use_api: false, website: null,
     identity: null, payout_account: null, pending_request: null,
-    limits: { monthly_cap: 500000, used_this_month: 125000, left_this_month: 375000, payout_wait_days: 7 },
+    limits: { monthly_cap: 200000, used_this_month: 125000, left_this_month: 75000, payout_wait_days: 7 },
     checklist: steps(["verify_email"]), ...over,
   };
 }
@@ -72,7 +72,7 @@ describe("Go live", () => {
     at("/go-live");
     expect(await screen.findByText("Personal seller · no UEN")).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Go live" })).toBeTruthy();
-    expect(screen.getByText("S$ 1,250.00 of S$ 5,000.00")).toBeTruthy();
+    expect(screen.getByText("S$ 1,250.00 of S$ 2,000.00")).toBeTruthy();
     expect(screen.getByText("7 days")).toBeTruthy();
     expect(await screen.findByText("We ask Myinfo for your name and NRIC.")).toBeTruthy();
     expect(screen.queryByLabelText(/NRIC or FIN/)).toBeNull();

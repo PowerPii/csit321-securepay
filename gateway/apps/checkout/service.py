@@ -223,6 +223,24 @@ def check_amount(payment: Payment, body: dict, request_id: str) -> None:
                   param=next(k for k in sent if sent[k] != stored[k]))
 
 
+def _take_card(payment: Payment, number, request_id: str) -> None:
+    """v2: Kopi Bank cards only (apps/vault/accepted.py), checked before the card is vaulted.
+    Only the first six and last four digits are logged."""
+    from apps.redteam.models import RedTeamPayment
+    from apps.vault import accepted
+
+    if not accepted.well_formed(number):
+        return  # the vault gives the usual "enter a valid card number"
+    drill = (not payment.livemode
+             and RedTeamPayment.objects.filter(payment=payment).exists())
+    if accepted.accepted(number, livemode=payment.livemode, red_team_drill=drill):
+        return
+    digits = accepted.digits_of(number)
+    audit("checkout.card_not_accepted", **_actor(payment), request_id=request_id,
+          details={"bin": digits[:6], "last4": digits[-4:]})
+    raise invalid("card_not_accepted", accepted.MESSAGE, param="number")
+
+
 def attach_card(payment: Payment, body: dict, request_id: str) -> Payment:
     """Card entry (C3): vault the card, keep only token, brand, last four and fingerprint."""
     if payment.status != PaymentStatus.CREATED:
@@ -238,6 +256,7 @@ def attach_card(payment: Payment, body: dict, request_id: str) -> Payment:
     email = None
     if not payment.customer_email:
         email = _clean_email(body.get("email"))
+    _take_card(payment, body.get("number"), request_id)
     try:
         summary = vault.tokenise(body.get("number"), body.get("expiry_month"),
                                  body.get("expiry_year"), body.get("cvc"),
@@ -505,7 +524,19 @@ def _verify_with_bank(payment: Payment, challenge: VerificationChallenge, code: 
     except threeds.BankUnavailable:
         return (ApiError(503, "issuer_unavailable", "Your bank did not answer. Enter the "
                          "code again.", param="code", retry_after=2), None, None, None)
+    return _apply_bank_answer(payment, challenge, answer, request_id)
+
+
+def _apply_bank_answer(payment: Payment, challenge: VerificationChallenge, answer: dict,
+                       request_id: str, in_app: bool = False):
+    """(error, operation, card, authentication) from the bank's view of the challenge.
+
+    `in_app`: the checkout is asking whether the shopper approved in the Kopi Bank app, so
+    a challenge still pending is no wrong code, and a declined one blocks the payment
+    without counting codes. Caller holds the payment lock."""
     status = answer["status"]
+    if in_app and status == "pending":
+        return None, None, None, None
     left = answer.get("attempts_remaining")
     if isinstance(left, int) and not isinstance(left, bool):
         maximum = settings.GATEWAY_RULES["VERIFICATION_MAX_ATTEMPTS"]
@@ -531,6 +562,10 @@ def _verify_with_bank(payment: Payment, challenge: VerificationChallenge, code: 
     if status == "expired":
         _block(payment, OutcomeReason.VERIFICATION_EXPIRED, request_id, {"method": "three_ds"})
         return None, None, None, None
+    if in_app and status == "failed":
+        _block(payment, OutcomeReason.VERIFICATION_FAILED, request_id,
+               {"method": "three_ds", "declined_in_bank_app": True})
+        return None, None, None, None
     left = verification.attempts_remaining(challenge)
     audit("payment.verification_failed_attempt", **_actor(payment), request_id=request_id,
           details={"attempts_remaining": left, "method": "three_ds"})
@@ -540,6 +575,34 @@ def _verify_with_bank(payment: Payment, challenge: VerificationChallenge, code: 
         return None, None, None, None
     return (ApiError(400, "code_incorrect", f"That code isn't right. {left} attempt"
                      f"{'s' if left != 1 else ''} left.", param="code"), None, None, None)
+
+
+def check_bank_approval(payment: Payment, request_id: str) -> Payment:
+    """POST {}: asked every few seconds while the checkout waits on the Kopi Bank app.
+
+    If the shopper approved the payment in the app, it goes on to the simulator as if the
+    right code had been typed; if they declined it, it is blocked. Otherwise nothing
+    changes, and the checkout keeps waiting (or the shopper types the code instead)."""
+    operation = card = authentication = None
+    with transaction.atomic():
+        payment = Payment.objects.select_for_update(of=("self",)).select_related("merchant").get(
+            pk=payment.pk)
+        payment = _end_verification_if_due(payment, request_id)
+        if payment.status != PaymentStatus.VERIFICATION_REQUIRED:
+            return payment
+        challenge = _locked_challenge(payment)
+        if not challenge.three_ds_id or challenge.three_ds_test_code:
+            return payment  # not a challenge the bank app can approve
+        try:
+            answer = threeds.status(challenge.three_ds_id)
+        except threeds.BankUnavailable:
+            return payment  # asked again in a few seconds
+        _, operation, card, authentication = _apply_bank_answer(
+            payment, challenge, answer, request_id, in_app=True)
+    if operation is None:
+        payment.refresh_from_db()
+        return payment
+    return _authorise(operation, payment, card, request_id, authentication)
 
 
 def _verified(payment: Payment, challenge: VerificationChallenge, request_id: str,

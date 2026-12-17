@@ -214,6 +214,36 @@ def test_a_debit_cards_3ds_code_arrives_in_the_bank_app(gw, browser):
     assert browser.get("/bank/api/account").json()["messages"][0]["status"] == "authenticated"
 
 
+def test_a_card_payment_is_approved_or_declined_in_the_app(gw, browser):
+    sign_up(browser)
+    card = card_of(browser)
+    started = challenge(gw, card, merchant_name="Demo Shop").json()
+    text = browser.get("/bank/api/account").json()["messages"][0]
+    assert text["can_approve"] and text["amount"] == 60_000
+    assert text["merchant_name"] == "Demo Shop" and text["last4"] == card["number"][-4:]
+    path = f"approvals/{started['three_ds_id']}"
+    assert post(browser, path, {"decision": "maybe"}).status_code == 400
+    assert post(browser, path, {"decision": "approve"}, origin="https://evil.example") \
+        .status_code == 403
+    other = Client(HTTP_HOST=HOST)
+    sign_up(other, email="ben@example.com")
+    assert post(other, path, {"decision": "approve"}).status_code == 404
+    assert post(browser, path, {"decision": "approve"}).status_code == 200
+    detail = gw.get(f"/sim/3ds/{started['three_ds_id']}").json()
+    assert detail["status"] == "authenticated" and detail["cavv"]
+    assert post(browser, path, {"decision": "decline"}).status_code == 409
+    message = browser.get("/bank/api/account").json()["messages"][0]
+    assert message["status"] == "authenticated" and not message["can_approve"]
+
+
+def test_a_declined_card_payment_fails_its_challenge(gw, browser):
+    sign_up(browser)
+    started = challenge(gw, card_of(browser)).json()
+    assert post(browser, f"approvals/{started['three_ds_id']}",
+                {"decision": "decline"}).status_code == 200
+    assert gw.get(f"/sim/3ds/{started['three_ds_id']}").json()["status"] == "failed"
+
+
 def test_only_cards_with_an_account_are_enrolled_and_texts_stay_private(gw, browser):
     unknown = {"number": cards.card_number("acct_" + "Z" * 24), "expiry_month": 12,
                "expiry_year": 2030}

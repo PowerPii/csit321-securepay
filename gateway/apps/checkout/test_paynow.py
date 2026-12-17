@@ -59,7 +59,8 @@ class PayNowSimulator(FakeSimulator):
                 "livemode": body["livemode"], "status": "open",
                 "expires_at": body["expires_at"], "paid_at": None, "used": False,
                 "refunded_amount": 0, "created_at": "2026-12-17T05:00:00Z",
-                "merchant_name": body["merchant_name"]}
+                "merchant_name": body["merchant_name"],
+                "qr_payload": f"00020101021226480009SG.PAYNOW010120210T26SP0001K0301{request_id}"}
             return self.reply(self.paynow[request_id], 201)
         parts = path.split("/")  # ['', 'sim', 'bank', 'paynow', id, action?]
         r = self.paynow[parts[4]]
@@ -165,6 +166,8 @@ def test_picking_paynow_shows_a_qr_for_the_payment(browser, payment, sim):
     request_id = next(iter(sim.paynow))
     assert qr["bank_url"] == f"https://bank.localhost/paynow#{request_id}"
     assert qr["reference"] == payment.reference
+    payment.refresh_from_db()  # the QR is the bank's PayNow code, for Scan and Pay
+    assert payment.paynow_qr == sim.paynow[request_id]["qr_payload"]
     (_, _, sent), = sim.calls("/sim/bank/paynow")
     assert (sent["payment_id"], sent["amount"], sent["currency"]) == (payment.public_id, 4590,
                                                                        "SGD")

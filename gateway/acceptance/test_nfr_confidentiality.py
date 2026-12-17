@@ -207,6 +207,7 @@ MATRIX: dict[tuple[str, str], set[str] | str] = {
     ("checkout/{id}/submit", "post"): "public",
     ("checkout/{id}/verify", "post"): "public",
     ("checkout/{id}/verify/resend", "post"): "public",
+    ("checkout/{id}/verify/check", "post"): "public",  # v2: approved in the Kopi Bank app
     ("checkout/{id}/verify/passkey/options", "post"): "public",  # v2; needs the shopper's
     ("checkout/{id}/verify/passkey", "post"): "public",  # session, checked in the service
     ("checkout/{id}/saved-cards", "get"): "public",  # v2 network tokens: the shopper's
@@ -291,6 +292,7 @@ MATRIX: dict[tuple[str, str], set[str] | str] = {
     ("internal/merchant/identity", "post"): {OP},
     ("internal/merchant/go-live", "post"): {OP},
     ("internal/merchant/upgrade", "post"): {OP},
+    ("internal/merchant/payout-account", "post"): {OP},
     ("internal/merchant/checklist", "post"): {OP},
     ("internal/webhooks", "get"): {OP, AD},
     ("internal/webhooks/{id}", "get"): {OP, AD},
@@ -313,7 +315,6 @@ MATRIX: dict[tuple[str, str], set[str] | str] = {
     ("internal/payouts", "post"): {OP},
     ("internal/settlements", "get"): {OP, AD},
     ("internal/settlements/{id}/csv", "get"): {OP, AD},
-    ("internal/bank-account", "get"): {OP},
     ("internal/issuing/cards", "get"): {OP, AD},
     ("internal/issuing/cards", "post"): {OP},
     ("internal/issuing/cards/{id}", "get"): {OP, AD},

@@ -24,4 +24,6 @@ urlpatterns = [
     path("paynow-mobile", views.paynow_mobile, name="bank-paynow-mobile"),
     path("scan", views.scan, name="bank-scan"),
     path("paynow-send", views.paynow_send, name="bank-paynow-send"),
+    # card payments approved in the app (docs/v2/THREE-DS.md)
+    path("approvals/<str:three_ds_id>", views.approve_card_payment, name="bank-approve"),
 ]

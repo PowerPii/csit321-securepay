@@ -121,3 +121,46 @@ def test_a_bank_account_card_gets_its_code_in_the_bank_app(
     browser.post(url(payment, "/verify"), {"code": "135790"}, format="json")
     passed = VerificationChallenge.objects.get(payment=payment)
     assert (passed.three_ds_status, passed.three_ds_eci) == ("authenticated", "05")
+
+
+KOPI_DEBIT = "4571300000000005"
+
+
+def test_a_payment_approved_in_the_bank_app_goes_through(browser, make_payment, fake_sim):
+    """Card approval in the Kopi Bank app: the checkout asks until the shopper approves."""
+    payment = make_payment(amount=BIG)
+    pay(browser, payment, KOPI_DEBIT)
+    waiting = browser.post(url(payment, "/verify/check"), {}, format="json")
+    assert waiting.status_code == 200 and waiting.json()["status"] == "verification_required"
+    assert "/sim/authorise" not in paths(fake_sim)
+    auth = next(iter(fake_sim.threeds.values()))
+    auth.update(status="authenticated", trans_status="Y", eci="05", cavv="Q" * 27 + "=")
+    data = browser.post(url(payment, "/verify/check"), {}, format="json").json()
+    assert data["status"] != "verification_required"  # on to the issuer, with the proof
+    authorise = next(b for _, p, b in fake_sim.requests if p == "/sim/authorise")
+    assert authorise["authentication"]["three_ds_id"] == auth["three_ds_id"]
+    passed = VerificationChallenge.objects.get(payment=payment)
+    assert (passed.three_ds_status, passed.three_ds_eci) == ("authenticated", "05")
+    sent = len(fake_sim.requests)
+    again = browser.post(url(payment, "/verify/check"), {}, format="json").json()
+    assert again["status"] == data["status"] and len(fake_sim.requests) == sent
+
+
+def test_a_payment_declined_in_the_bank_app_is_blocked(browser, make_payment, fake_sim):
+    payment = make_payment(amount=BIG)
+    pay(browser, payment, KOPI_DEBIT)
+    next(iter(fake_sim.threeds.values())).update(status="failed", trans_status="N")
+    data = browser.post(url(payment, "/verify/check"), {}, format="json").json()
+    assert data["status"] == "blocked"
+    assert Payment.objects.get(pk=payment.pk).outcome_reason == "verification_failed"
+    blocked = AuditEvent.objects.filter(target_id=payment.public_id,
+                                        action="payment.verification_failed_attempt")
+    assert not blocked.exists()  # a decline in the app is not a wrong code
+
+
+def test_checking_the_app_does_nothing_for_a_texted_code(browser, make_payment, fake_sim):
+    payment = make_payment(amount=BIG)
+    pay(browser, payment, ENROLLED)
+    before = len(fake_sim.requests)
+    data = browser.post(url(payment, "/verify/check"), {}, format="json").json()
+    assert data["status"] == "verification_required" and len(fake_sim.requests) == before

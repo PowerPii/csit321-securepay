@@ -17,6 +17,7 @@ from django.views.decorators.http import require_GET, require_POST
 from apps.bank import age, disputes, paynow, personal, transfers
 from apps.common.http import ApiError
 from apps.common.ids import new_id
+from apps.threeds import service as threeds
 
 
 def _reply(data: dict | None, status: int = 200) -> HttpResponse:
@@ -223,3 +224,13 @@ def paynow_send(request):
     debit = transfers.pay_code(account, request.json)
     account.refresh_from_db()
     return _reply({"transaction": debit.reference, "account": personal.overview(account)}, 201)
+
+
+@require_POST
+@public
+def approve_card_payment(request, three_ds_id: str):
+    """Approve or decline a card payment in the app (Messages), instead of typing the code."""
+    account = personal.session_account(request)
+    threeds.decide_in_app(account.account_id, three_ds_id, request.json)
+    account.refresh_from_db()
+    return _reply(personal.overview(account))

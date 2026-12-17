@@ -99,6 +99,10 @@ def save(session: CustomerSession, data, request=None) -> dict:
                               data.get("expiry_year"), data.get("cvc"))
     except vault.CardRejected as exc:
         raise invalid(exc.code, exc.message, param=exc.field) from None
+    from apps.vault import accepted
+
+    if not accepted.accepted(card.number, livemode=False):  # v2: Kopi Bank cards only
+        raise invalid("card_not_accepted", accepted.MESSAGE, param="number")
     passkey, _ = rp.finish_assertion({"credential": data.get("credential")}, Purpose.SAVE_CARD)
     if passkey.customer_id != customer.pk:
         raise rp.passkey_failed("That passkey isn't registered with this account.")

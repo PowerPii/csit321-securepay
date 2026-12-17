@@ -70,8 +70,8 @@ describe("Go live", () => {
       },
     });
     at("/go-live");
-    expect(await screen.findByRole("heading", { name: "Go live" })).toBeTruthy();
-    expect(screen.getByText("Personal seller · no UEN")).toBeTruthy();
+    expect(await screen.findByText("Personal seller · no UEN")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Go live" })).toBeTruthy();
     expect(screen.getByText("S$ 1,250.00 of S$ 5,000.00")).toBeTruthy();
     expect(screen.getByText("7 days")).toBeTruthy();
     expect(await screen.findByText("We ask Myinfo for your name and NRIC.")).toBeTruthy();
@@ -111,7 +111,7 @@ describe("Go live", () => {
         message: "Enter a valid UEN.", param: "registration_number" } }, 400),
     });
     at("/go-live");
-    expect(await screen.findByText("The UEN belongs to another business.")).toBeTruthy();
+    expect(await screen.findByText(/The UEN belongs to another business\./)).toBeTruthy();
     expect(screen.queryByText(/Singpass/)).toBeNull();
     expect(screen.queryByText(/limits as a personal seller/)).toBeNull();
     fireEvent.mouseDown(screen.getByRole("combobox", { name: /Bank/ }));
@@ -151,7 +151,8 @@ describe("Go live", () => {
     mockFetch({ "GET /me": () => json(seller()), "GET /merchant": () => json(own()),
       "GET /merchant/identity": () => json({ notice: "Notice.", notice_version: "v" }) });
     at("/go-live");
-    const [nav] = await screen.findAllByRole("navigation", { name: "Main" });
+    fireEvent.click(await screen.findByRole("button", { name: "Open menu" }));
+    const nav = await screen.findByRole("navigation", { name: "Main" });
     expect(within(nav).getByRole("link", { name: "Go live" })).toBeTruthy();
     expect(within(nav).queryByRole("link", { name: "API keys" })).toBeNull();
     expect(within(nav).queryByRole("link", { name: /Webhook/ })).toBeNull();
@@ -222,6 +223,7 @@ describe("Go-live review", () => {
     fireEvent.click(confirm);
     await waitFor(() => expect(calls.some((c) => c.url.endsWith("/live/reject"))).toBe(true));
     expect(calls.find((c) => c.url.endsWith("/live/reject"))!.body).toEqual({ reason: "The account name does not match." });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     fireEvent.click(within(review).getByRole("button", { name: "Approve" }));
     await waitFor(() => expect(calls.some((c) => c.url.endsWith("/live/approve"))).toBe(true));
   });

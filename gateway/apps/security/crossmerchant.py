@@ -46,6 +46,13 @@ def _owner(view_kwargs: dict) -> tuple[str, str, str] | None:
         owner = (Refund.objects.filter(public_id=refund_id[:32])
                  .values_list("payment__merchant__public_id", flat=True).first())
         return ("refund", refund_id[:32], owner) if owner else None
+    link_id = view_kwargs.get("link_id")
+    if isinstance(link_id, str) and link_id:  # v2 payment links
+        from apps.links.models import PaymentLink
+
+        owner = (PaymentLink.objects.filter(public_id=link_id[:32])
+                 .values_list("merchant__public_id", flat=True).first())
+        return ("payment_link", link_id[:32], owner) if owner else None
     return None
 
 

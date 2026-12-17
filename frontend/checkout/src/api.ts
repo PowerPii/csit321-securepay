@@ -147,3 +147,29 @@ export const savedCardOptions = (sessionId: string, savedCard: string) =>
 export const payWithSavedCard = (sessionId: string, body: ShownAmount & {
   saved_card: string; credential: Record<string, unknown>; privacy_consent: true; email?: string;
 }) => call(`${encodeURIComponent(sessionId)}/saved-card/pay`, { method: "POST", body: JSON.stringify(body) });
+
+// v2 payment links (docs/v2/PAYMENT-LINKS.md): the link's public page. Opening it creates
+// nothing; "Continue to payment" makes this shopper's payment and opens the usual checkout.
+export interface PaymentLinkPage {
+  object: "payment_link";
+  merchant: { name: string };
+  livemode: boolean;
+  name: string;
+  description: string | null;
+  amount: number;
+  currency: string;
+  /** False once the shop turned the link off (or the shop is not taking payments). */
+  active: boolean;
+  /** Only when the checkout sent the shopper back with one of this link's payments. */
+  payment?: { reference: string; paid: boolean };
+}
+
+const links = jsonClient("/checkout/links");
+
+export const getPaymentLink = (token: string, paymentId?: string | null) =>
+  links<PaymentLinkPage>(encodeURIComponent(token)
+    + (paymentId ? `?payment_id=${encodeURIComponent(paymentId)}` : ""));
+
+export const startPaymentLink = (token: string) =>
+  links<{ session_id: string; checkout_url: string }>(`${encodeURIComponent(token)}/start`,
+    { method: "POST", body: "{}" });

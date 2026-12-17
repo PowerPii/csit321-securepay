@@ -45,6 +45,8 @@ export function GetStarted() {
     );
   }
   const steps = list.steps.filter((s) => s.available !== false);
+  // Before payment links are installed there is no links page to send the seller to.
+  const noLinks = list.steps.some((s) => s.key === "create_link" && s.available === false);
   const done = steps.filter((s) => s.done).length;
   return (
     <Section
@@ -66,7 +68,7 @@ export function GetStarted() {
                 </Typography>
                 {!s.done && <Typography variant="body2" color="text.secondary">{step.text}</Typography>}
               </Box>
-              {!s.done && step.to && (
+              {!s.done && step.to && !(noLinks && step.to === "/payment-links") && (
                 <MuiLink component={Link} to={step.to} variant="body2" sx={{ whiteSpace: "nowrap", mt: "2px" }}>
                   {step.action}
                 </MuiLink>

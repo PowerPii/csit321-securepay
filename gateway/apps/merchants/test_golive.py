@@ -281,10 +281,10 @@ def test_personal_seller_cap_is_two_thousand_dollars(make_merchant):
     seller = make_merchant(seller_type=Merchant.SellerType.PERSONAL).merchant
     assert tiers.monthly_cap() == 200_000
     assert tiers.limits(seller)["monthly_cap"] == 200_000
-    live_payment(seller, 200_000)
+    live_payment(seller, 199_950)
     with pytest.raises(ApiError) as err:
-        live_payment(seller, 1)
-    assert err.value.code == "monthly_limit_reached"
+        live_payment(seller, 100)
+    assert err.value.code == "monthly_limit_reached" and "S$0.50 is left" in err.value.message
 
 
 def test_business_has_no_monthly_cap(make_merchant, settings):
@@ -405,3 +405,25 @@ def test_checklist_follows_the_merchant(fake_sim):
     r = post(client, "/merchant/checklist", {"action": "explode"})
     assert r.status_code == 400
     assert AuditEvent.objects.filter(action="merchant.checklist_shared").count() == 1
+
+
+def test_a_personal_sellers_live_link_stops_at_the_monthly_limit(shop, staff_client):
+    # Payment links (PR #135) start payments through Payment.create_for_merchant, so the
+    # personal seller's monthly limit applies to them as well.
+    from rest_framework.test import APIClient
+
+    from apps.links.models import PaymentLink
+
+    Merchant.objects.filter(pk=shop.merchant.pk).update(seller_type=Merchant.SellerType.PERSONAL)
+    operator = staff_client("merchant_operator", merchant=shop.merchant)
+    r = operator.post("/internal/payment-links?mode=live",
+                      {"name": "Pandan chiffon cake", "amount": 2500, "mode": "live"},
+                      content_type="application/json", headers={"Idempotency-Key": "cap-link-0001"})
+    assert r.status_code == 201, r.content
+    link = PaymentLink.objects.get(public_id=r.json()["id"])
+    assert link.livemode
+    shop.merchant.refresh_from_db()
+    live_payment(shop.merchant, 199_000)
+    r = APIClient().post(f"/checkout/links/{link.token}/start", {}, format="json")
+    assert r.status_code == 422, r.content
+    assert r.json()["error"]["code"] == "monthly_limit_reached"

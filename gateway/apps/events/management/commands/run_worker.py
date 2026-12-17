@@ -93,6 +93,14 @@ def expire_authorisations():
     jobs.expire_authorisations()
 
 
+def capture_link_payments():
+    """v2 payment links: capture what a link's shopper paid, since the shop has no server
+    to capture it (docs/v2/PAYMENT-LINKS.md)."""
+    from apps.links.service import capture_due
+
+    capture_due()
+
+
 def expire_checkout_and_verification():
     """End checkout sessions past their hour: expired, or Blocked when a verification code
     was never entered (FR-CHK-18)."""
@@ -195,6 +203,7 @@ JOBS = [
     deliver_outbox,
     send_emails,
     reconcile_unresolved,
+    capture_link_payments,
     expire_authorisations,
     expire_checkout_and_verification,
     purge_card_data,

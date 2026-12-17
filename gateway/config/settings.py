@@ -69,6 +69,7 @@ INSTALLED_APPS = [
     "apps.routing",
     "apps.agecheck",
     "apps.mandates",
+    "apps.links",
 ]
 
 MIDDLEWARE = [

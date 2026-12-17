@@ -73,6 +73,7 @@ export const CAN: Record<string, Role[]> = {
   webhooks: ["merchant_operator", "administrator"],
   balance: ["merchant_operator", "administrator"],
   cards: ["merchant_operator", "administrator"],
+  links: ["merchant_operator"],
   disputes: ["merchant_operator", "administrator"],
 };
 

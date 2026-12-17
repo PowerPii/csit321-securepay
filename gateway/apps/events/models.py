@@ -130,6 +130,8 @@ class OutboundEmail(models.Model):
         # recorded outcome and only the worker (which has outbound network) sends mail.
         VERIFICATION_CODE = "verification_code"  # checkout code (FR-CHK-06)
         SECURITY_NOTICE = "security_notice"  # staff lockout / backup code used (FR-ACC-15)
+        # v2 small-merchant revision: "You got paid" to the seller for each capture.
+        PAYMENT_RECEIVED = "payment_received"
 
     class Status(models.TextChoices):
         PENDING = "pending"  # queued, or waiting to retry (attempt_count, last_error)

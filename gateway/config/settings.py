@@ -248,6 +248,15 @@ GATEWAY_RULES = {
     # 180 days (the chargeback window); 7 keeps a release visible within a sprint and a demo.
     "RESERVE_HOLD_DAYS": 7,
     "PAYOUT_MIN_CENTS": 100,  # S$1.00, the smallest payout a merchant can ask for
+    # v2 automatic payouts (docs/v2/LEDGER.md, "Automatic payouts"), my defaults: once a day,
+    # after this hour in Singapore, the worker pays each merchant's available balance to the
+    # bank, so a seller never has to press Pay out (they still can, for an early payout).
+    "AUTO_PAYOUT_HOUR_SGT": 9,
+    # Days a capture's money waits before it can be paid out, by seller tier. Business sellers
+    # have no wait beyond the reserve. "personal" is the hook for the proposed personal seller
+    # tier (sellers without a UEN): its figure is a placeholder for the team to set, and it
+    # applies only once merchants carry a tier (apps/ledger/payouts.seller_tier).
+    "PAYOUT_WAIT_DAYS": {"business": 0, "personal": 7},
     # v2 chargebacks (docs/v2/CHARGEBACKS.md), fee and days confirmed by Fifa 2 Dec 2026.
     # The fee each chargeback costs the merchant,
     # kept even when the merchant wins (as Stripe does); real fees are about S$15 to S$25.

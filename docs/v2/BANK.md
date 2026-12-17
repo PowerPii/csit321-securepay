@@ -9,6 +9,7 @@ the merchant's bank account. It is built in three slices:
 | 1. Merchant business account | Each payout arrives in the merchant's account at Kopi Bank, with the bank's reference | Done (#110) |
 | 2. Shopper online banking | The bank's own site, bank.<domain>: open an account, get sandbox money and a debit card, and watch a payment *on hold* when it is authorised, *posted* when it is captured, and refunds come back | Done (#114) |
 | 3. 3-D Secure texts in the bank app | The 3-D Secure code ([THREE-DS.md](THREE-DS.md)) for a bank-account card arrives in the bank app's **Messages**, not on the checkout page | Done (#115) |
+| 4. A full bank | Personal and business accounts, transfers by account number, PayNow and Scan and Pay, sellers' payout accounts checked with the bank, Kopi Bank cards only, card payments approved in the app | Done (18 Dec 2026, below) |
 
 Simulated PayNow builds on it too: a shopper can scan a checkout's PayNow-style QR and pay
 it from their Kopi Bank account. See [PAYNOW.md](PAYNOW.md).
@@ -65,11 +66,10 @@ operator --Pay out S$50--> gateway: ledger Dr available / Cr clearing, payout "p
 
 | Part | Where | What it does |
 | --- | --- | --- |
-| Accounts | Simulator, `apps/bank` (`/sim/bank`) | One business account per merchant, opened with its first payout. The account number is kept at the bank; only the last 4 digits leave it |
-| Transfer | `POST /sim/bank/transfers` | Credits the account once per payout ID. The same ID again returns the first credit; with another amount it is `409 transfer_id_conflict` |
-| Statement | `GET /sim/bank/accounts/{merchant_id}` | The account, its balance and its latest 50 credits. Before the first payout: `opened: false` |
+| Accounts | Simulator, `apps/bank` (`/sim/bank`) | Since slice 4, the seller's own Kopi Bank account, opened in the bank app and added in SecurePay. (Before slice 4 the bank opened one business account per merchant with its first payout.) |
+| Transfer | `POST /sim/bank/transfers` | Credits the account number given once per payout ID. The same ID again returns the first credit; with another account or amount it is `409 transfer_id_conflict` |
 | Gateway | `apps/ledger/payouts.py`, `bank.py` | The payout is `pending` in the reply, then sent once the ledger entry commits. A bank that does not answer leaves it `pending`; the worker (`send_pending_payouts`) tries again after 30 seconds, with the same ID |
-| Dashboard | **Balance** page | Payouts show *On its way to the bank* or *Paid* with the bank reference. **Your bank account** shows the bank's statement, read from the bank |
+| Dashboard | **Balance** page | Payouts show *On its way to the bank* or *Paid* with the bank reference. **Payouts go to** shows the Kopi Bank account and when the bank confirmed it (slice 4) |
 | API and SDK | `/v1/payouts` | A payout has `status` `pending` or `paid`, `bank_reference` and `arrived_at` |
 
 Rules:
@@ -138,12 +138,48 @@ shopper --reads the code at bank.<domain>, types it at the checkout--> authentic
 | Checkout | `BankChallenge.tsx` | Says the code is in the bank app, with an **Open Kopi Bank** link (new tab) |
 | Bank site | `Banking.tsx` | A **Messages** box at the top: the waiting code large, older texts below |
 
+## Slice 4: a full bank (18 Dec 2026)
+
+Fifa asked on 18 Dec 2026 for Kopi Bank to be the one bank SecurePay pays out to, with the
+gateway checking a seller's account with the bank, personal and business accounts, transfers
+by account number or PayNow QR, and a checkout PayNow that is only a QR to scan with **Scan
+and Pay** in the Kopi Bank app. Sellers now open their own Kopi Bank account; SecurePay no
+longer makes one for them.
+
+```
+seller --opens a business account (UEN)--> Kopi Bank app        account 123-45678-9
+seller --adds it on Go live or Balance--> gateway --POST /sim/bank/accounts/verify--> bank
+       bank: found? business? name matches? UEN matches?   (yes/no only, never the name)
+gateway: keeps it encrypted, last 4 shown, verified_at --> payouts go there
+```
+
+| Part | Where | What it does |
+| --- | --- | --- |
+| Account kinds | `apps/bank/personal.py`, migration `bank 0006` | Sign-up asks **Personal** or **Business**. A business gives its registered name and UEN (one account per UEN). Every account has a number like `123-45678-9` |
+| Transfers | `apps/bank/transfers.py`, `/bank/api/payees/lookup`, `/bank/api/transfers` | **Pay > To an account number**: look the account up (the bank shows the name it is under), then send. Up to S$5,000 a transfer. Both sides see it in Activity |
+| PayNow | `/bank/api/paynow-mobile`, `/bank/api/paynow-send`, `apps/bank/sgqr.py` | Link a mobile number to PayNow; a business is reachable by its UEN. **Receive** shows the account's own PayNow QR (SGQR, drawn by the bank with segno) |
+| Scan and Pay | `/bank/api/scan`, `frontend/bank/src/Pay.tsx`, `Scanner.tsx` | **Pay > Scan and Pay**: scan with the camera, upload a picture of the code, or type a mobile number or UEN. A checkout's QR pays that checkout; a person's or shop's QR pays them by PayNow. QR codes are read in the browser with jsQR |
+| Seller's account check | `POST /sim/bank/accounts/verify`, gateway `ledger/bank.py` `verify()`, `merchants/golive.py` | Go live and **Change** on Balance send the account; the gateway asks the bank and refuses with `422 account_not_found`, `account_type_mismatch` (personal seller needs a personal account, a business a business one), `account_name_mismatch` or `account_uen_mismatch` |
+| Payout account | `POST /internal/merchant/payout-account`, migrations `merchants 0006`, `ledger 0009` | Add or change the account at any time; operators are emailed. Each payout remembers the account it went to (`account_last4`) |
+| No account, no payout | `ledger/payouts.py` | Payouts go only to an account the bank confirmed. A manual payout without one is `409 payout_account_missing`; an automatic payout waits until one is added |
+| Kopi Bank cards only | `gateway/apps/vault/accepted.py` | Live payments take Kopi Bank cards only (debit `4571 30`, issued `4571 20`). Other cards are refused with `card_not_accepted` before they are stored. Test mode also takes the documented demo cards. The red-team drill's Mastercard range is only taken on drill payments |
+| Approve in the app | `/bank/api/approvals/{id}`, `POST /checkout/{id}/verify/check` | A Kopi Bank debit card's 3-D Secure check shows in Messages with **Approve payment** and **It wasn't me**. The checkout asks every 3 seconds and carries on by itself. Typing the code still works. A decline blocks the payment (`verification_failed`) without counting as a wrong code |
+
+Defaults chosen (18 Dec 2026, the thread's own):
+
+- Payout accounts added before slice 4 (any bank) stay, shown as **Not confirmed**, and
+  payouts wait until a Kopi Bank account is confirmed. No data was changed.
+- A payout waiting from before then goes to the account confirmed when it is sent.
+- The bank site's `Permissions-Policy` allows the camera for itself only, for Scan and Pay.
+
 ## Demo
 
-1. Sign in to the dashboard as the merchant operator and open **Balance**.
-2. Pay out S$50. The payout shows **Paid** with a reference such as `SPB7K2Q9X1MZ`.
-3. **Your bank account** shows Kopi Bank, the business account ending in 4 digits, and
-   the S$50 credit with the same reference and the new balance.
+1. Open bank.<domain>, **Open an account**, choose **Business**, and give the shop's name
+   (and its UEN, if the merchant has one). Note the account number under **Receive**.
+2. Sign in to the dashboard as the merchant operator and open **Balance**. **Payouts go to**
+   asks for the account: type the name and number and **Check and save**.
+3. Pay out S$50. The payout shows **Paid** with a reference such as `SPB7K2Q9X1MZ`, and the
+   bank app's Activity shows the same credit.
 
 Slice 2, the shopper's side:
 

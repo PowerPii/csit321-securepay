@@ -612,7 +612,7 @@
         ],
         "operationId": "createPayout",
         "summary": "Pay out from the available balance to the merchant's bank (v2)",
-        "description": "The gateway locks the merchant's available account, checks the balance and posts the\npayout to the ledger in one transaction, so two payouts at once can never take more\nthan is available. The reply is `pending`; Kopi Bank then credits the merchant's business account and the payout is `paid` with the bank's `bank_reference` (docs/v2/BANK.md).\n",
+        "description": "The gateway locks the merchant's available account, checks the balance and posts the\npayout to the ledger in one transaction, so two payouts at once can never take more\nthan is available. The reply is `pending`; Kopi Bank then credits the merchant's own Kopi Bank account (added on the dashboard and confirmed with the bank) and the payout is `paid` with the bank's `bank_reference` (docs/v2/BANK.md). With no confirmed account: 409 `payout_account_missing`.\n",
         "parameters": [
           {
             "$ref": "#/components/parameters/IdempotencyKey"

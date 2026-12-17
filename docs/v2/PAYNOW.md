@@ -2,18 +2,21 @@
 
 Started 17 Dec 2026, after the M4 demo, as part of the small-merchant revision: shoppers in
 Singapore expect to pay by PayNow. This is a **simulation inside the Kopi Bank sandbox**
-([BANK.md](BANK.md)). Nothing here talks to real PayNow, NETS, SGQR or a real bank, the QR
-opens Kopi Bank's own page, and no official PayNow logo or artwork is used.
+([BANK.md](BANK.md)). Nothing here talks to real PayNow, NETS, SGQR or a real bank, and no
+official PayNow logo or artwork is used. Since 18 Dec 2026 the QR is an SGQR-format PayNow
+code that Kopi Bank's **Scan and Pay** reads ([BANK.md](BANK.md), slice 4).
 
 ## What the shopper sees
 
 1. At checkout (SGD payments only) the shopper picks **PayNow** instead of **Card**, gives an
    email if the shop needs one and agrees to the privacy notice, then taps **Show PayNow QR**.
-2. The page shows a QR and an **Open Kopi Bank** link (for a shopper on the phone they bank
-   on). The QR holds `https://bank.<domain>/paynow#pnr_...`.
-3. On Kopi Bank's **Pay by PayNow** page the shopper sees the shop, amount and reference before
-   signing in, signs in and taps **Pay**. The money leaves their account at once (statement
-   line "PayNow to <shop>", type PayNow).
+2. The page shows the QR only, with a small **Open Kopi Bank** link for a shopper paying on the
+   phone they bank on. The QR holds the bank's `qr_payload`: an SGQR PayNow code to SecurePay's
+   collecting UEN for this exact amount, with the payment's reference, not editable.
+3. In the Kopi Bank app the shopper taps **Pay**, then **Scan and Pay**, and scans the code (or
+   uploads a picture of it). The app shows the shop, amount and reference; **Pay** takes the
+   money at once (statement line "PayNow to <shop>", type PayNow). The older
+   `bank.<domain>/paynow#pnr_...` page still works for links made before.
 4. The checkout asks the gateway every 4 seconds. Once the bank says paid, the payment goes
    ahead and the page shows the result. **Pay by card instead** closes the QR; if the shopper
    had already paid, the payment goes ahead with PayNow instead.

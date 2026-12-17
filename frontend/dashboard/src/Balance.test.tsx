@@ -26,7 +26,13 @@ const operator = {
   id: "stf_1", email: "aisha@voltco.sg", name: "Aisha Rahman", role: "merchant_operator",
   role_label: "Merchant operator", merchant: { id: "mer_1", name: "Volt & Co.", status: "active" },
 };
-const noBank = { bank: "Kopi Bank", opened: false, name: null, account_number: null, balance: 0, currency: "SGD", transactions: [] };
+const kopi = { bank: "Kopi Bank", account_name: "Volt & Co. Pte. Ltd.", account_last4: "4821", verified: true,
+  verified_at: "2026-12-17T10:00:00Z" };
+const ownMerchant = (payout_account: unknown = kopi) => ({
+  id: "mer_1", name: "Volt & Co.", status: "active", registration_number: "202612345K", webhook_url: null,
+  webhook_url_approved: false, api_key: null, can_generate_key: false, seller_type: "business", live_status: "approved",
+  identity: null, payout_account, pending_request: null, limits: null,
+});
 const admin = { id: "stf_9", email: "admin@securepay.sg", name: "Admin", role: "administrator",
   role_label: "Administrator", merchant: null };
 const analyst = { id: "stf_5", email: "an@securepay.sg", name: "Analyst", role: "fraud_analyst",
@@ -81,7 +87,7 @@ describe("Balance", () => {
       "GET /ledger/entries": () => json(entries),
       "GET /payouts": () => json(noPayouts),
       "GET /settlements": () => json(noFiles),
-      "GET /bank-account": () => json(noBank),
+      "GET /merchant": () => json(ownMerchant()),
     });
     at("/balance");
     expect(await screen.findByText(/^Test mode\. /)).toBeTruthy();
@@ -104,7 +110,7 @@ describe("Balance", () => {
       "GET /ledger/entries": () => json(entries),
       "GET /payouts": () => json(noPayouts),
       "GET /settlements": () => json(noFiles),
-      "GET /bank-account": () => json(noBank),
+      "GET /merchant": () => json(ownMerchant()),
     });
     at("/balance");
     expect(await screen.findByRole("heading", { name: "Balance" })).toBeTruthy();
@@ -131,12 +137,12 @@ describe("Balance", () => {
       "GET /ledger/entries": () => json(entries),
       "GET /payouts": () => json(noPayouts),
       "GET /settlements": () => json(noFiles),
-      "GET /bank-account": () => json(noBank),
+      "GET /merchant": () => json(ownMerchant()),
       "POST /payouts": (body) => {
         const amount = (body as { amount: number }).amount;
         available -= amount;
         return json({ id: "po_1", object: "payout", amount, currency: "SGD", status: "paid",
-          merchant_id: "mer_1", created_at: "2026-11-27T13:00:00Z" }, 201);
+          account_last4: "4821", merchant_id: "mer_1", created_at: "2026-11-27T13:00:00Z" }, 201);
       },
     });
     at("/balance");
@@ -148,34 +154,53 @@ describe("Balance", () => {
 
     fireEvent.change(amount, { target: { value: "50.00" } });
     fireEvent.click(screen.getByRole("button", { name: "Pay out" }));
-    expect(await screen.findByText("Paid out S$ 50.00 to your bank account.")).toBeTruthy();
+    expect(await screen.findByText("Paid out S$ 50.00 to your Kopi Bank account ending 4821.")).toBeTruthy();
     expect(calls.filter((c) => c.method === "POST").map((c) => c.body)).toEqual([{ amount: 5000, mode: "test" }]);
     await waitFor(() => expect(screen.getByText("S$ 54.22")).toBeTruthy());
   });
 
-  it("shows payouts arriving in the merchant's Kopi Bank account (v2 bank sandbox)", async () => {
-    mockFetch({
+  it("asks for a Kopi Bank account, checks it with the bank and shows where payouts go (v2)", async () => {
+    let merchant = ownMerchant({ bank: "DBS / POSB", account_name: "Volt & Co. Pte. Ltd.", account_last4: "6789",
+      verified: false, verified_at: null });
+    const calls = mockFetch({
       "GET /me": () => json(operator),
       "GET /balance": () => json(merchantBalance),
       "GET /ledger/entries": () => json(entries),
       "GET /settlements": () => json(noFiles),
-      "GET /payouts": () => json({ ...noPayouts, count: 2, data: [
-        { id: "po_2", object: "payout", amount: 3000, currency: "SGD", status: "pending", bank_reference: null,
-          arrived_at: null, merchant_id: "mer_1", created_at: "2026-11-28T05:01:00Z" },
-        { id: "po_1", object: "payout", amount: 5000, currency: "SGD", status: "paid", bank_reference: "SPB00000000A",
-          arrived_at: "2026-11-28T05:00:01Z", merchant_id: "mer_1", created_at: "2026-11-28T05:00:00Z" }] }),
-      "GET /bank-account": () => json({ ...noBank, opened: true, name: "Volt & Co.", account_number: "•••• 4821", balance: 5000,
-        transactions: [{ reference: "SPB00000000A", kind: "payout", transfer_id: "po_1", amount: 5000, balance_after: 5000,
-          livemode: false, description: "SecurePay payout po_1", created_at: "2026-11-28T05:00:01Z" }] }),
+      "GET /payouts": () => json({ ...noPayouts, count: 1, data: [
+        { id: "po_1", object: "payout", amount: 5000, currency: "SGD", status: "pending", bank_reference: null,
+          arrived_at: null, account_last4: "6789", merchant_id: "mer_1", created_at: "2026-11-28T05:00:00Z" }] }),
+      "GET /merchant": () => json(merchant),
+      "POST /merchant/payout-account": (body) => {
+        const number = (body as { account_number: string }).account_number;
+        if (number !== "482-10482-1") {
+          return json({ error: { type: "invalid_request_error", code: "account_not_found",
+            message: "Kopi Bank has no account with this number.", param: "account_number" } }, 422);
+        }
+        merchant = ownMerchant();
+        return json(merchant);
+      },
     });
     at("/balance");
-    const statement = await screen.findByRole("table", { name: "Bank statement" });
-    expect(within(statement).getByText("SPB00000000A")).toBeTruthy();
-    expect(screen.getByText(/Business account •••• 4821/)).toBeTruthy();
-    const payouts = screen.getByRole("table", { name: "Payouts" });
-    expect(within(payouts).getByText("On its way to the bank")).toBeTruthy();
-    expect(within(payouts).getByText("SPB00000000A")).toBeTruthy();
+    expect(await screen.findByText(/Payouts now go only to a Kopi Bank account that Kopi Bank has confirmed/)).toBeTruthy();
+    expect(screen.getByText("Not confirmed")).toBeTruthy();
+    expect(within(screen.getByRole("table", { name: "Payouts" })).getByText("On its way to the bank")).toBeTruthy();
+    const form = screen.getByRole("form", { name: "Payout account" });
+    expect((within(form).getByLabelText(/Name on the account/) as HTMLInputElement).value).toBe("Volt & Co. Pte. Ltd.");
+    fireEvent.change(within(form).getByLabelText(/Kopi Bank account number/), { target: { value: "000-00000-0" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Check and save" }));
+    expect(await screen.findByText("Kopi Bank has no account with this number.")).toBeTruthy();
     await expectAccessible();
+
+    fireEvent.change(within(form).getByLabelText(/Kopi Bank account number/), { target: { value: "482-10482-1" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Check and save" }));
+    expect(await screen.findByText("Volt & Co. Pte. Ltd. · ending 4821")).toBeTruthy();
+    expect(screen.getByText(/^Confirmed /)).toBeTruthy();
+    expect(screen.queryByRole("form", { name: "Payout account" })).toBeNull();
+    expect(calls.filter((c) => c.method === "POST").map((c) => c.body)).toEqual([
+      { bank: "Kopi Bank", account_name: "Volt & Co. Pte. Ltd.", account_number: "000-00000-0" },
+      { bank: "Kopi Bank", account_name: "Volt & Co. Pte. Ltd.", account_number: "482-10482-1" },
+    ]);
   });
 
   it("shows administrators the gateway books without a payout form", async () => {

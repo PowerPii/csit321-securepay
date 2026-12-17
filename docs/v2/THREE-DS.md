@@ -55,6 +55,13 @@ gateway --/sim/authorise + authentication--> acquirer --0100 with DE 48--> switc
   checkout, marked as simulated. For a debit card of an account opened at the Kopi Bank
   sandbox (`4571 30`), the text arrives in the bank app's **Messages** instead, and the
   checkout links there ([BANK.md](BANK.md), slice 3).
+- **Approve in the app** (18 Dec 2026, [BANK.md](BANK.md) slice 4). That text has **Approve
+  payment** and **It wasn't me** buttons (`POST /bank/api/approvals/{three_ds_id}`, the
+  signed-in account's own challenges only). The checkout calls `POST /checkout/{id}/verify/check`
+  every 3 seconds; the gateway reads the challenge (`GET /sim/3ds/{id}`) and carries on as if
+  the code had been typed. A decline blocks the payment (`verification_failed`,
+  `declined_in_bank_app`) without counting as a wrong code. The code still works too.
+- **Kopi Bank cards only** in live mode since then; test mode also takes the demo cards above.
 
 ## Demo
 

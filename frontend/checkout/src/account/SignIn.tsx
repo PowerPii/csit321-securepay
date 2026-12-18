@@ -150,7 +150,7 @@ function RegisterForm({ onSignedIn }: { onSignedIn: (c: Customer) => void }) {
       <Field label="Confirm password" error={errors.confirm} id="reg-confirm">
         <input id="reg-confirm" type="password" autoComplete="new-password" placeholder="Repeat password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
       </Field>
-      <ConsentBox id="register-consent" checked={consent} onChange={setConsent} error={errors.privacy_consent}>
+      <ConsentBox id="register-agree" checked={consent} onChange={setConsent} error={errors.privacy_consent}>
         I agree that SecurePay keeps my name, email and payment history for my account, as the privacy notice says.
       </ConsentBox>
       <button className="btn primary" type="submit" disabled={busy}>Create account</button>

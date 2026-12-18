@@ -213,14 +213,28 @@ h1[tabindex="-1"]:focus { outline: none; }
 
 /* Privacy notice and consent (FR-ACC-12), idle warning (FR-ACC-10), profile (FR-ACC-13). */
 /* The agreement sits in its own panel so it can't be missed before Pay (M4 demo, 17 Dec 2026:
-   the small bare box was not found and the payment could not be shown). The checkbox resets
-   every text-field rule above (.field input) and keeps the browser's own drawing, at 20 px. */
-.field .check.consent { display: flex; gap: 10px; align-items: flex-start; color: var(--ink); font-size: 14px; font-weight: 400;
-  padding: 12px 14px; border: 1.5px solid var(--ink-2); border-radius: var(--radius); background: var(--mist); cursor: pointer; }
-.field.has-error .check.consent { border-color: var(--error); background: #fdf0ef; }
-.field .check.consent input { -webkit-appearance: checkbox; appearance: auto; width: 20px; height: 20px; min-width: 20px;
-  flex: none; margin: 1px 0 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none;
-  accent-color: var(--ink-2); cursor: pointer; display: inline-block; visibility: visible; opacity: 1; }
+   the small bare box was not found and the payment could not be shown). The square is a span
+   drawn here, with the real checkbox invisible on top of it: on staging (18 Dec 2026) one
+   desktop browser still showed no box on the Card tab even with the checkbox drawn by CSS, so
+   nothing hid only the look of it. The class and ids avoid the word "consent", which content
+   blockers often hide. Forced-colours mode shows the system's own checkbox instead. */
+.field .check.agree { position: relative; display: flex; gap: 10px; align-items: flex-start; color: var(--ink);
+  font-size: 14px; font-weight: 400; padding: 12px 14px; border: 1.5px solid var(--ink-2); border-radius: var(--radius);
+  background: var(--mist); cursor: pointer; }
+.field.has-error .check.agree { border-color: var(--error); background: #fdf0ef; }
+.field .check.agree input { -webkit-appearance: none; appearance: none; position: absolute; left: 14px; top: 12px;
+  width: 22px; height: 22px; min-width: 0; margin: 0; padding: 0; border: 0; border-radius: 5px; background: none;
+  box-shadow: none; opacity: 0; cursor: pointer; z-index: 1; }
+.field .check.agree input:focus, .field .check.agree input:focus-visible { outline: none; box-shadow: none; }
+.agree-box { display: block; flex: none; box-sizing: border-box; width: 22px; height: 22px; border: 2px solid var(--ink-2);
+  border-radius: 5px; background-color: #fff; background-position: center; background-repeat: no-repeat; background-size: 16px 16px; }
+.field .check.agree input:checked + .agree-box { background-color: var(--ink-2); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+.field.has-error .check.agree input:not(:checked) + .agree-box { border-color: var(--error); }
+.field .check.agree input:focus-visible + .agree-box { outline: 2px solid var(--ink-2); outline-offset: 2px; box-shadow: 0 0 0 4px rgba(176, 138, 62, 0.35); }
+@media (forced-colors: active) {
+  .field .check.agree input { -webkit-appearance: checkbox; appearance: auto; position: static; opacity: 1; flex: none; }
+  .agree-box { display: none; }
+}
 .privacy { font-size: 12px; color: var(--muted); }
 .privacy summary { cursor: pointer; text-decoration: underline; }
 .privacy p { margin: 6px 0 0; }

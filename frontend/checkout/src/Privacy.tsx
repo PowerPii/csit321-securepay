@@ -44,9 +44,15 @@ export function ConsentBox({ id, checked, onChange, error, children }: {
 }) {
   return (
     <div className={`field${error ? " has-error" : ""}`}>
-      <label className="check consent">
+      {/* The square is our own span, not the checkbox: on staging (18 Dec 2026) one desktop
+          browser showed no checkbox at all on the Card tab, most likely because a content
+          blocker hid an input with a common consent id. The real checkbox sits invisible on
+          top of the square, so clicks and the keyboard still reach it, and the square still
+          shows (and the label still ticks the box) even if something hides the input. */}
+      <label className="check agree">
         <input type="checkbox" id={id} checked={checked} onChange={(e) => onChange(e.target.checked)}
           {...invalidProps(id, error)} />
+        <span className="agree-box" aria-hidden="true" />
         <span>{children}</span>
       </label>
       {error && <span className="error" id={errorId(id)} role="alert">{error}</span>}

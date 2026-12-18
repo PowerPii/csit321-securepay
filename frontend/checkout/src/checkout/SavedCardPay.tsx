@@ -86,7 +86,7 @@ export function SavedCardPay({
           </label>
         ))}
       </fieldset>
-      <ConsentBox id="saved-privacy-consent" checked={consent} onChange={setConsent} error={errors.privacy_consent}>
+      <ConsentBox id="saved-agree" checked={consent} onChange={setConsent} error={errors.privacy_consent}>
         I agree that SecurePay uses my details to process and protect this payment, as the privacy notice says.
       </ConsentBox>
       <button className="btn primary with-lock" type="submit" disabled={busy}>

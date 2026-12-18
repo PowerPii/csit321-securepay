@@ -198,7 +198,7 @@ export function CardForm({
         <input id="name" autoComplete="cc-name" placeholder="As shown on card"
           value={name} onChange={(e) => setName(e.target.value)} />
       </Field>
-      <ConsentBox id="privacy-consent" checked={consent} onChange={setConsent} error={errors.privacy_consent}>
+      <ConsentBox id="card-agree" checked={consent} onChange={setConsent} error={errors.privacy_consent}>
         I agree that SecurePay uses my details to process and protect this payment, as the privacy notice says.
       </ConsentBox>
       <button className="btn primary with-lock" type="submit" disabled={busy}>

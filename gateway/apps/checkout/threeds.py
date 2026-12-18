@@ -71,3 +71,12 @@ def challenge(three_ds_id: str, code: str) -> dict:
     if data.get("three_ds_id") != three_ds_id:
         raise BankUnavailable
     return data
+
+
+def status(three_ds_id: str) -> dict:
+    """The bank's view of a challenge, to see whether the shopper approved it in the Kopi
+    Bank app. Raises BankUnavailable."""
+    data = _call("GET", f"/sim/3ds/{three_ds_id}")
+    if data.get("three_ds_id") != three_ds_id:
+        raise BankUnavailable
+    return data

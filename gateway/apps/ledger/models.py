@@ -164,7 +164,7 @@ class Payout(models.Model):
     """Money sent from a merchant's available balance to their bank account.
 
     v2 bank sandbox (docs/v2/BANK.md): a payout is `pending` until Kopi Bank credits the
-    merchant's business account, then `paid` with the bank's reference. Payouts from before
+    merchant's Kopi Bank account, then `paid` with the bank's reference. Payouts from before
     the bank sandbox are `paid` with no reference. The ledger entry (Dr merchant_available, Cr network_clearing) is posted in the same
     transaction, under a lock on the merchant's available account, so two payouts can never
     together take more than the balance.
@@ -188,6 +188,10 @@ class Payout(models.Model):
     # v2 automatic payouts: the Singapore day of the scheduled run that made it; null for a
     # payout someone asked for. At most one automatic payout per merchant, mode and day.
     scheduled_for = models.DateField(null=True, blank=True)
+    # v2: the merchant's confirmed Kopi Bank account when the payout was made, so a later
+    # change of account never redirects money already on its way. Encrypted.
+    account_last4 = models.CharField(max_length=4, blank=True)
+    account_number_encrypted = models.TextField(blank=True, editable=False)
 
     class Meta:
         ordering = ["-created_at", "-id"]

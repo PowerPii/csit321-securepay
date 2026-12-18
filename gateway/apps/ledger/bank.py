@@ -1,7 +1,12 @@
-"""Kopi Bank's account API, behind the simulator's /sim/bank (docs/v2/BANK.md).
+"""Kopi Bank's API for SecurePay, behind the simulator's /sim/bank (docs/v2/BANK.md).
+
+* `verify()`: before SecurePay pays anyone out, the bank confirms that the seller's account
+  exists, is the right type (personal or business), and is in the name (and, for a business,
+  under the UEN) the seller gave. The bank answers yes or no; it never tells us the name.
+* `transfer()`: pays a payout into that account.
 
 Uses the gateway's one simulator client and key; only a signed reply is believed. Anything
-else is BankUnavailable: the payout stays pending and the worker tries again.
+else is BankUnavailable: a payout stays pending and the worker tries again.
 """
 import json
 import logging
@@ -41,18 +46,21 @@ def _call(method: str, path: str, **kwargs) -> dict:
     return data
 
 
-def transfer(payout) -> dict:
+def transfer(payout, account_number: str) -> dict:
     data = _call("POST", "/sim/bank/transfers", json={
         "transfer_id": payout.public_id, "merchant_id": payout.merchant.public_id,
-        "merchant_name": payout.merchant.name[:120], "amount": payout.amount,
-        "currency": payout.currency, "livemode": payout.livemode})
+        "merchant_name": payout.merchant.name[:120], "account_number": account_number,
+        "amount": payout.amount, "currency": payout.currency, "livemode": payout.livemode})
     if data.get("transfer_id") != payout.public_id or not isinstance(data.get("reference"), str):
         raise BankUnavailable
     return data
 
 
-def account(merchant) -> dict:
-    data = _call("GET", f"/sim/bank/accounts/{merchant.public_id}")
-    if data.get("merchant_id") != merchant.public_id:
+def verify(account_number: str, name: str, registration_number: str = "") -> dict:
+    body = {"account_number": account_number, "name": name[:120]}
+    if registration_number:
+        body["registration_number"] = registration_number
+    data = _call("POST", "/sim/bank/accounts/verify", json=body)
+    if data.get("object") != "account_verification" or not isinstance(data.get("found"), bool):
         raise BankUnavailable
     return data

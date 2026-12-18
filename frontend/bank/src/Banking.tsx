@@ -4,7 +4,10 @@ import ActivityList from "./Activity";
 import CardPanel from "./CardPanel";
 import Copy from "./Copy";
 import Disputes from "./Disputes";
+import Statements from "./Statements";
 import { Inbox, WaitingCode } from "./Inbox";
+import Pay from "./Pay";
+import Receive from "./Receive";
 import { sgd, time } from "./format";
 import { Icon, IconName } from "./icons";
 
@@ -13,9 +16,11 @@ const TOP_UPS = [10_000, 50_000, 100_000];
 /** Balances stop here (simulator apps/bank/personal.py). */
 const CAP = 1_000_000;
 
-export type Section = "overview" | "activity" | "messages" | "disputes";
+export type Section = "overview" | "pay" | "receive" | "activity" | "messages" | "disputes";
 const SECTIONS: { id: Section; label: string; icon: IconName }[] = [
   { id: "overview", label: "Overview", icon: "home" },
+  { id: "pay", label: "Pay", icon: "send" },
+  { id: "receive", label: "Receive", icon: "qr" },
   { id: "activity", label: "Activity", icon: "list" },
   { id: "messages", label: "Messages", icon: "chat" },
   { id: "disputes", label: "Disputes", icon: "scale" },
@@ -32,7 +37,7 @@ type Props = {
   onSignedOut: () => void;
 };
 
-/** The signed-in bank, in four sections (the #hash keeps the place on reload). The account
+/** The signed-in bank, in six sections (the #hash keeps the place on reload). The account
  * refreshes every 10 seconds while the page is open, so a payment shows up on its own. */
 export default function Banking({ account, onChange, onSignedOut }: Props) {
   const [section, setSection] = useState<Section>(fromHash);
@@ -123,13 +128,16 @@ export default function Banking({ account, onChange, onSignedOut }: Props) {
               <div>
                 <h1>Hello, {account.name.split(" ")[0]}</h1>
                 <p className="muted small account-line">
-                  Everyday account <span className="mono">{account.account_number}</span>
+                  {account.kind === "business" ? "Business account" : "Everyday account"}{" "}
+                  <span className="mono">{account.account_number}</span>
                   <Copy value={account.account_number} label="account number" />
                 </p>
               </div>
               <Updated at={updated} onRefresh={refresh} />
             </div>
-            {waiting[0] && <WaitingCode message={waiting[0]} onOpen={() => go("messages")} />}
+            {waiting[0] && (
+              <WaitingCode message={waiting[0]} onOpen={() => go("messages")} onDone={changed} onError={handle} />
+            )}
             {toDecide > 0 && (
               <p className="notice">
                 <span>
@@ -171,8 +179,13 @@ export default function Banking({ account, onChange, onSignedOut }: Props) {
             <ActivityList transactions={account.transactions} onChange={changed} onError={handle} filters level={2} />
           </section>
         )}
+        {section === "activity" && <Statements onError={handle} />}
 
-        {section === "messages" && <Inbox messages={account.messages} />}
+        {section === "pay" && <Pay account={account} onDone={changed} onError={handle} />}
+
+        {section === "receive" && <Receive account={account} onDone={changed} onError={handle} />}
+
+        {section === "messages" && <Inbox messages={account.messages} onDone={changed} onError={handle} />}
 
         {section === "disputes" && (
           <Disputes disputes={disputes} onDone={changed} onError={handle} onOpenActivity={() => go("activity")} />
@@ -195,7 +208,7 @@ function Updated({ at, onRefresh }: { at: string; onRefresh: () => void }) {
 
 /** The money, as the glass: what can be spent, and how much of the balance card payments
  * are holding. The bar is drawn in SVG so its widths are attributes (the CSP has no
- * inline styles). Sandbox money can be added from here. */
+ * inline styles). Money can be added from here. */
 function Balances({
   account,
   onDone,
@@ -259,7 +272,7 @@ function Balances({
       </dl>
       <div className="topup" role="group" aria-labelledby="topup-title">
         <span id="topup-title" className="tiny topup-label">
-          Add sandbox money
+          Add money
         </span>
         <div className="topups">
           {TOP_UPS.map((amount) => (

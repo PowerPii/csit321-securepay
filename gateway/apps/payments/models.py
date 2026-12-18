@@ -111,6 +111,9 @@ class Payment(models.Model):
     payment_method = models.CharField(max_length=8, default="card",
                                       choices=[("card", "card"), ("paynow", "paynow")])
     paynow_request_id = models.CharField(max_length=32, blank=True, default="")
+    # The PayNow QR (an SGQR code for SecurePay's UEN, this amount and reference) that the
+    # shopper scans with Kopi Bank's Scan and Pay. Blank on requests from before v2.
+    paynow_qr = models.CharField(max_length=512, blank=True, default="")
     paynow_returned_at = models.DateTimeField(null=True, blank=True)
     submitted_at = models.DateTimeField(null=True, blank=True)
 

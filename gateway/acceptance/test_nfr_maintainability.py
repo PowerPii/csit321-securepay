@@ -13,7 +13,8 @@ import re
 from pathlib import Path
 
 GATEWAY = Path(__file__).resolve().parents[1]
-PUBLIC_MODULES = {"apps.vault.service", "apps.vault.fingerprint", "apps.vault.demo_cards"}
+PUBLIC_MODULES = {"apps.vault.service", "apps.vault.fingerprint", "apps.vault.demo_cards",
+                  "apps.vault.accepted"}
 VAULT_QUERY = re.compile(r"""using\(\s*["']vault["']\s*\)|vault_storedcard|vault\.vault_""")
 
 

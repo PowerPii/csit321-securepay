@@ -73,7 +73,9 @@ def own_merchant_to_dict(merchant: Merchant) -> dict:
                      if merchant.is_personal else None),
         "payout_account": ({"bank": merchant.payout_bank,
                             "account_name": merchant.payout_account_name,
-                            "account_last4": merchant.payout_account_last4}
+                            "account_last4": merchant.payout_account_last4,
+                            "verified": merchant.payout_account_verified_at is not None,
+                            "verified_at": rfc3339(merchant.payout_account_verified_at)}
                            if merchant.payout_account_last4 else None),
         "pending_request": golive.application_to_dict(golive.pending(merchant)),
         "limits": tiers.limits(merchant),
@@ -250,6 +252,16 @@ class OwnGoLiveView(_OwnMerchantView):
         golive.submit_go_live(self.staff, body_or_empty(request), request.request_id)
         merchant = Merchant.objects.get(pk=self.staff.merchant_id)
         return Response(own_merchant_to_dict(merchant), status=status.HTTP_202_ACCEPTED)
+
+
+class OwnPayoutAccountView(_OwnMerchantView):
+    """POST {account_name, account_number, bank?}: add or change the Kopi Bank account
+    payouts go to. Kopi Bank confirms it first (docs/v2/BANK.md)."""
+
+    def post(self, request):
+        merchant = golive.set_payout_account(self.staff, body_or_empty(request),
+                                             request.request_id)
+        return Response(own_merchant_to_dict(merchant))
 
 
 class OwnUpgradeView(_OwnMerchantView):

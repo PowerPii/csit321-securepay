@@ -1,11 +1,15 @@
-"""Kopi Bank's accounts (v2 bank sandbox, docs/v2/BANK.md).
+"""Kopi Bank's accounts (v2, docs/v2/BANK.md).
 
-- Business accounts (slice 1): one per merchant. A gateway payout is a transfer into it,
-  credited once per payout ID.
-- Personal accounts (slice 2): a shopper opens one on the bank's own site. It comes with
-  sandbox money and a Visa debit card in the bank's range `4571 30`. The issuer node decides
-  each payment on that card against the account: a hold while authorised (`pending`), a
-  posting when captured, a credit for a refund.
+- Anyone opens an account on the bank's own site, as a personal or a business account. A
+  business account carries its registration number (UEN). Each comes with a Visa debit card
+  in the bank's range `4571 30`. The issuer node decides each payment on that card against
+  the account: a hold while authorised (`pending`), a posting when captured, a credit for a
+  refund.
+- Account holders send money to another account by its number, or by PayNow (a mobile
+  number for a personal account, the UEN for a business one), and pay PayNow QR codes.
+- A seller adds their Kopi Bank account to SecurePay, which checks it with the bank; a
+  payout is a transfer into it, credited once per payout ID. (Before v2 the bank opened an
+  account for each merchant by itself: those old rows keep their `merchant_id`.)
 
 The card number and security code are never stored: the bank derives them from the account
 with its key, as it does the 3-D Secure codes, and keeps a keyed hash to find the account.
@@ -38,6 +42,10 @@ class BankAccount(models.Model):
     # v2 privacy tech (docs/v2/ZK-AGE.md): the shopper's date of birth, as the bank knows it.
     # It never leaves the bank: shops only get a zero-knowledge proof of "old enough".
     birth_date = models.DateField(null=True, blank=True)
+    # A business account's registration number (UEN): its PayNow proxy too.
+    registration_number = models.CharField(max_length=10, unique=True, null=True, blank=True)
+    # A personal account's PayNow mobile number (8 digits, without +65), once registered.
+    paynow_mobile = models.CharField(max_length=8, unique=True, null=True, blank=True)
 
     def __str__(self):
         return f"{self.account_id} {self.kind} {self.name} {self.balance}"
@@ -46,7 +54,7 @@ class BankAccount(models.Model):
 class BankTransaction(models.Model):
     class Kind(models.TextChoices):
         PAYOUT = "payout"  # a credit from SecurePay (the acquirer) for a merchant payout
-        DEPOSIT = "deposit"  # the sandbox money a personal account opens with
+        DEPOSIT = "deposit"  # money paid in: the opening deposit, and cash deposits
         CARD_PAYMENT = "card_payment"  # a debit card payment: pending hold, then posted
         CARD_REFUND = "card_refund"  # a merchant refund back to the card
         # v2 chargebacks (docs/v2/CHARGEBACKS.md)
@@ -56,6 +64,12 @@ class BankTransaction(models.Model):
         # QR (posted at once, as PayNow moves money at once), and money the shop sent back.
         PAYNOW_PAYMENT = "paynow_payment"
         PAYNOW_REFUND = "paynow_refund"
+        # Money between account holders: by account number, or by PayNow (a mobile number,
+        # a UEN or a PayNow QR). One debit and one credit, posted at once.
+        TRANSFER_OUT = "transfer_out"
+        TRANSFER_IN = "transfer_in"
+        PAYNOW_OUT = "paynow_out"
+        PAYNOW_IN = "paynow_in"
 
     class Status(models.TextChoices):
         PENDING = "pending"  # authorised, money held, not yet taken

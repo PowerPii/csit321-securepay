@@ -17,6 +17,10 @@ const Contact = lazy(() => import("./pages/Contact"));
 const Status = lazy(() => import("./pages/Status"));
 const Privacy = lazy(() => import("./pages/Privacy"));
 const Terms = lazy(() => import("./pages/Terms"));
+const SellerTerms = lazy(() => import("./pages/SellerTerms"));
+const RefundPolicy = lazy(() => import("./pages/RefundPolicy"));
+const HelpHome = lazy(() => import("./pages/Help").then((m) => ({ default: m.HelpHome })));
+const HelpArticlePage = lazy(() => import("./pages/Help").then((m) => ({ default: m.HelpArticlePage })));
 const NotFound = lazy(() => import("./pages/NotFound"));
 
 /** Scroll to the top on page change, or to the #section when the link has one. */
@@ -78,6 +82,10 @@ export default function App() {
         <Route path="status" element={<Status />} />
         <Route path="privacy" element={<Privacy />} />
         <Route path="terms" element={<Terms />} />
+        <Route path="seller-terms" element={<SellerTerms />} />
+        <Route path="refund-policy" element={<RefundPolicy />} />
+        <Route path="help" element={<HelpHome />} />
+        <Route path="help/:slug" element={<HelpArticlePage />} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>

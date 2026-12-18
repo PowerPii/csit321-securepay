@@ -37,8 +37,8 @@ export interface RoutingOverview {
 }
 const MODES: { key: RoutingMode; label: string; help: string }[] = [
   { key: "securepay", label: "SecurePay only", help: "Every payment goes through the SecurePay Network." },
-  { key: "failover", label: "Fail over to Stripe", help: "The SecurePay Network; if its acquirer or switch is down, cards the Stripe sandbox can take go there instead. A down bank alone stays with us: the switch stands in for it." },
-  { key: "stripe", label: "Stripe first", help: "Every card the Stripe sandbox can take goes there (for demos). 3-D Secure, Kopi Bank and saved cards always stay with us." },
+  { key: "failover", label: "Fail over to Stripe", help: "The SecurePay Network; if its acquirer or switch is down, cards Stripe can take go there instead. A down bank alone stays with us: the switch stands in for it." },
+  { key: "stripe", label: "Stripe first", help: "Every card Stripe can take goes there. 3-D Secure, Kopi Bank and saved cards always stay with us." },
 ];
 
 export function Routing() {
@@ -56,17 +56,17 @@ export function Routing() {
       {d && (
         <Stack gap={1.5}>
           {!d.stripe_configured && (
-            <Alert severity="info">The Stripe sandbox has no test key on this server, so every payment stays on the SecurePay Network whatever is chosen here.</Alert>
+            <Alert severity="info">Stripe has no key on this server, so every payment stays on the SecurePay Network whatever is chosen here.</Alert>
           )}
           {d.stripe_configured && d.network_down && d.mode === "failover" && (
-            <Alert severity="warning">The SecurePay {d.network_down === "acquirer" ? "Acquirer" : "Switch"} is down: new payments go to the Stripe sandbox.</Alert>
+            <Alert severity="warning">The SecurePay {d.network_down === "acquirer" ? "Acquirer" : "Switch"} is down: new payments go to Stripe.</Alert>
           )}
           <ToggleButtonGroup exclusive size="small" value={d.mode} aria-label="Routing policy"
             onChange={(_, mode: RoutingMode | null) => { if (mode && mode !== d.mode) change.mutate(mode); }}>
             {MODES.map((m) => <ToggleButton key={m.key} value={m.key} disabled={change.isPending}>{m.label}</ToggleButton>)}
           </ToggleButtonGroup>
           <Typography variant="body2" color="text.secondary">{MODES.find((m) => m.key === d.mode)?.help}</Typography>
-          <Typography variant="body2">Sent to the Stripe sandbox in the last 24 hours: <b>{d.routed_to_stripe_last_24h}</b></Typography>
+          <Typography variant="body2">Sent to Stripe in the last 24 hours: <b>{d.routed_to_stripe_last_24h}</b></Typography>
         </Stack>
       )}
     </Section>

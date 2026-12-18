@@ -12,11 +12,12 @@ import { useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   api, post, query, type Balance, type GatewayBalance, type LedgerEntry, type LedgerEntryList, type LedgerRules,
-  type BankAccount, type MerchantBalance, type Page, type Payout, type SettlementFile,
+  type MerchantBalance, type OwnMerchant, type Page, type Payout, type SettlementFile, type Statement,
 } from "../api/client";
 import { useStaff } from "../auth";
 import { useMode } from "../mode";
 import { Pagination } from "../components/Pagination";
+import { PayoutAccountSection } from "../components/PayoutAccount";
 import { ErrorAlert, PageHeader, ScrollBox, Section, Tile } from "../components/ui";
 import { longDate, money, parseMoney, shortDate } from "../format";
 
@@ -196,7 +197,6 @@ function PayoutForm({ balance }: { balance: MerchantBalance }) {
       setText("");
       client.invalidateQueries({ queryKey: ["balance"] });
       client.invalidateQueries({ queryKey: ["payouts"] });
-      client.invalidateQueries({ queryKey: ["bank-account"] });
       client.invalidateQueries({ queryKey: ["ledger-entries"] });
     },
   });
@@ -217,7 +217,7 @@ function PayoutForm({ balance }: { balance: MerchantBalance }) {
       <Button variant="outlined" disabled={pay.isPending || balance.available < balance.rules.payout_minimum}
         onClick={() => setText((balance.available / 100).toFixed(2))}>Everything</Button>
       <Box role="status" sx={{ flex: 1 }}>
-        {pay.isSuccess && <Alert severity="success">Paid out {money(pay.data.amount)} to your bank account.</Alert>}
+        {pay.isSuccess && <Alert severity="success">Paid out {money(pay.data.amount)} to your Kopi Bank account{pay.data.account_last4 ? ` ending ${pay.data.account_last4}` : ""}.</Alert>}
       </Box>
       <ErrorAlert error={pay.error} />
     </Stack>
@@ -315,82 +315,53 @@ function SettlementFilesSection({ admin }: { admin: boolean }) {
   );
 }
 
-// v2 bank sandbox (docs/v2/BANK.md): the business account at Kopi Bank, read from the
-// bank itself, so the operator sees each payout arrive on the other side. The panel wears the
-// bank's colours (dark roast and ice blue), so it reads as the bank's statement, not ours.
-const KOPI = { roast: "#2B1E17", ice: "#BFDDEC", iceSoft: "#E6F1F7", cream: "#F7F3EE" };
-
-function KopiCup() {
-  return (
-    <Box component="svg" viewBox="0 0 20 20" aria-hidden="true" focusable="false" sx={{ width: 22, height: 22, flex: "none" }}>
-      <circle cx="10" cy="10" r="8" fill={KOPI.ice} />
-      <circle cx="10" cy="10" r="5.6" fill="#5A3A26" />
-    </Box>
-  );
+// v2 (docs/v2/BANK.md): payouts go to the merchant's own Kopi Bank account, confirmed with the
+// bank. The account's statement lives in the Kopi Bank app, where the seller opened it.
+function PayoutAccount() {
+  const own = useQuery({ queryKey: ["own-merchant"], queryFn: () => api<OwnMerchant>("/merchant") });
+  if (!own.data) return <ErrorAlert error={own.error} />;
+  return <PayoutAccountSection merchant={own.data} />;
 }
 
-function BankAccountSection() {
-  const q = useQuery({ queryKey: ["bank-account"], queryFn: () => api<BankAccount>("/bank-account"), refetchInterval: 10_000 });
-  const a = q.data;
+// v2 monthly statements: a PDF for each Singapore month the operator's balance existed, with
+// every payment, refund, fee, reserve movement and payout, and the opening and closing balance.
+// The current month is "to date" until it ends.
+function StatementsSection() {
+  const { mode } = useMode();
+  const list = useQuery({
+    queryKey: ["statements", mode],
+    queryFn: () => api<{ object: "list"; count: number; data: Statement[] }>(`/statements${query({ mode })}`),
+  });
   return (
-    <Section title="Your bank account">
-      <ErrorAlert error={q.error} />
-      {a && !a.opened && (
-        <Stack direction="row" gap={1.5} alignItems="center" sx={{ p: 2, borderRadius: 2, border: "1px dashed", borderColor: "divider" }}>
-          <Box sx={{ bgcolor: KOPI.roast, borderRadius: "50%", p: 0.75, display: "flex" }}><KopiCup /></Box>
-          <Typography variant="body2" color="text.secondary">
-            Your business account at {a.bank} opens with your first payout.
-          </Typography>
-        </Stack>
-      )}
-      {a && a.opened && (
-        <Paper variant="outlined" sx={{ overflow: "hidden", borderRadius: 2 }}>
-          <Stack
-            direction={{ xs: "column", sm: "row" }} justifyContent="space-between" alignItems={{ xs: "flex-start", sm: "center" }}
-            gap={1.5} sx={{ bgcolor: KOPI.roast, color: KOPI.cream, px: 2.5, py: 2 }}
-          >
-            <Stack direction="row" gap={1.5} alignItems="center">
-              <KopiCup />
-              <Box>
-                <Typography sx={{ fontWeight: 700, letterSpacing: "-0.01em" }}>{a.bank}</Typography>
-                <Typography variant="body2" sx={{ color: "#D9D0C7" }}>Business account {a.account_number} · {a.name}</Typography>
-              </Box>
-            </Stack>
-            <Box sx={{ textAlign: { sm: "right" } }}>
-              <Typography variant="caption" sx={{ color: KOPI.ice, fontWeight: 600 }}>Balance at the bank</Typography>
-              <Typography sx={{ fontSize: 26, fontWeight: 700, lineHeight: 1.1 }}>{money(a.balance)}</Typography>
-            </Box>
-          </Stack>
-          <ScrollBox label="Bank statement table">
-            <Table size="small" aria-label="Bank statement">
-              <TableHead><TableRow><TableCell>When</TableCell><TableCell>Description</TableCell><TableCell>Bank reference</TableCell>
-                <TableCell align="right">Money in</TableCell><TableCell align="right">Balance</TableCell></TableRow></TableHead>
-              <TableBody>
-                {a.transactions.length === 0 && (
-                  <TableRow><TableCell colSpan={5}><Typography variant="body2" color="text.secondary">No money in yet.</Typography></TableCell></TableRow>
-                )}
-                {a.transactions.map((t) => (
-                  <TableRow key={t.reference}>
-                    <TableCell sx={{ whiteSpace: "nowrap" }}>{shortDate(t.created_at)}</TableCell>
-                    <TableCell>
-                      {t.description}
-                      {!t.livemode && (
-                        <Chip size="small" label="Test" sx={{ ml: 1, height: 20, fontSize: 11, fontWeight: 700, bgcolor: KOPI.iceSoft, color: KOPI.roast }} />
-                      )}
-                    </TableCell>
-                    <TableCell sx={{ fontFamily: "monospace", fontSize: 12 }}>{t.reference}</TableCell>
-                    <TableCell align="right" sx={{ color: "#1D6B3A", fontWeight: 600, whiteSpace: "nowrap" }}>+{money(t.amount)}</TableCell>
-                    <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>{money(t.balance_after)}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </ScrollBox>
-          <Typography variant="caption" color="text.secondary" component="p" sx={{ px: 2, py: 1, borderTop: 1, borderColor: "divider" }}>
-            Read from {a.bank} every 10 seconds. A payout shows here once the bank has it, with the same reference as in Payouts.
-          </Typography>
-        </Paper>
-      )}
+    <Section title="Monthly statements">
+      <Typography variant="body2" color="text.secondary" mb={1}>
+        A PDF for each month: payments, refunds, fees, reserve and payouts, with your opening and closing balance.
+      </Typography>
+      <ErrorAlert error={list.error} />
+      <ScrollBox label="Monthly statements table">
+        <Table size="small" aria-label="Monthly statements">
+          <TableHead><TableRow>
+            <TableCell>Month</TableCell><TableCell>Status</TableCell><TableCell>File</TableCell>
+          </TableRow></TableHead>
+          <TableBody>
+            {list.data?.data.map((s) => (
+              <TableRow key={s.month}>
+                <TableCell sx={{ whiteSpace: "nowrap" }}>{s.label}</TableCell>
+                <TableCell>{s.complete ? "Complete" : "To date"}</TableCell>
+                <TableCell>
+                  <Button size="small" component="a" href={`${s.pdf_url}${query({ mode })}`} download={s.filename}
+                    aria-label={`Download the statement for ${s.label}`}>
+                    PDF
+                  </Button>
+                </TableCell>
+              </TableRow>
+            ))}
+            {list.data && list.data.data.length === 0 && (
+              <TableRow><TableCell colSpan={3}><Typography color="text.secondary" textAlign="center" py={1}>No statements yet.</Typography></TableCell></TableRow>
+            )}
+          </TableBody>
+        </Table>
+      </ScrollBox>
     </Section>
   );
 }
@@ -404,14 +375,15 @@ function MerchantView({ b }: { b: MerchantBalance }) {
         <Tile label="Next reserve release" value={b.next_release ? `${money(b.next_release.amount)} on ${shortDate(b.next_release.at)}` : "Nothing held"} />
       </Stack>
       <Box mb={2}>
-        <Section title="Pay out to your bank">
+        <Section title="Pay out to Kopi Bank">
           <PayoutForm balance={b} />
         </Section>
       </Box>
       <Box mb={2}><EntriesSection admin={false} /></Box>
       <Box mb={2}><PayoutsSection /></Box>
+      <Box mb={2}><StatementsSection /></Box>
       <Box mb={2}><SettlementFilesSection admin={false} /></Box>
-      <BankAccountSection />
+      <PayoutAccount />
     </>
   );
 }

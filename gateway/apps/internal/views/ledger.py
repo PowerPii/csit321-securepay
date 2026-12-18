@@ -48,7 +48,8 @@ def _auto_payout(merchant) -> dict:
 
 
 def _payout_row(payout) -> dict:
-    return {**payouts.to_dict(payout), "automatic": payout.automatic}
+    return {**payouts.to_dict(payout), "automatic": payout.automatic,
+            "account_last4": payout.account_last4 or None}
 
 
 def _kind_total(kind: str, currency: str = "SGD", livemode: bool = False) -> int:
@@ -169,23 +170,6 @@ class PayoutListView(StaffAPIView):
         return Response(_payout_row(payout), status=status.HTTP_201_CREATED)
 
 
-class BankAccountView(StaffAPIView):
-    """v2 bank sandbox: the merchant's business account at Kopi Bank, as the bank
-    reports it, so the operator sees each payout arrive (docs/v2/BANK.md)."""
-
-    roles = (Role.MERCHANT_OPERATOR,)
-
-    def get(self, request):
-        from apps.ledger import bank
-        from apps.ledger.payouts import unavailable
-
-        try:
-            data = bank.account(self.staff.merchant)
-        except bank.BankUnavailable:
-            raise unavailable() from None
-        return Response(data)
-
-
 def _settlement_files(view, request):
     from apps.ledger.models import SettlementFile
 
@@ -233,3 +217,31 @@ class SettlementFileCsvView(StaffAPIView):
         if f is None:
             raise not_found()
         return settlement.csv_response(f)
+
+
+class StatementListView(StaffAPIView):
+    """v2 monthly statements (docs/v2/STATEMENTS.md): the months the operator can download,
+    newest first, this month (to date) included. GET statements?mode="""
+
+    roles = (Role.MERCHANT_OPERATOR,)
+
+    def get(self, request):
+        from apps.ledger import statements
+
+        merchant = self.staff.merchant
+        months = statements.available_months(merchant, _mode(request))
+        return Response({"object": "list", "count": len(months),
+                         "data": [statements.to_dict(merchant, y, m) for y, m in months]})
+
+
+class StatementPdfView(StaffAPIView):
+    """One month's statement as a PDF. GET statements/<YYYY-MM>/pdf?mode="""
+
+    roles = (Role.MERCHANT_OPERATOR,)
+
+    def get(self, request, month: str):
+        from apps.ledger import statements
+
+        merchant, live = self.staff.merchant, _mode(request)
+        year, mon = statements.parse_month(month[:7], merchant, live)
+        return statements.pdf_response(merchant, year, mon, livemode=live)

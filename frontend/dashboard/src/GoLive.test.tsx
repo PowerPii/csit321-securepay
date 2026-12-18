@@ -65,7 +65,8 @@ describe("Go live", () => {
       "POST /merchant/identity": () => { merchant = own({ identity: verified }); return json(merchant); },
       "POST /merchant/go-live": () => {
         merchant = own({ identity: verified, live_status: "pending",
-          payout_account: { bank: "DBS / POSB", account_name: "TAN MEI LING", account_last4: "6789" } });
+          payout_account: { bank: "Kopi Bank", account_name: "TAN MEI LING", account_last4: "6789", verified: true,
+            verified_at: "2026-12-17T10:05:00Z" } });
         return json(merchant, 202);
       },
     });
@@ -88,17 +89,20 @@ describe("Go live", () => {
     // The account must be in the seller's own name, so the NRIC name is filled in.
     expect((screen.getByLabelText(/Name on the account/) as HTMLInputElement).value).toBe("TAN MEI LING");
     expect(screen.getByRole("heading", { name: "2. Where should we send your money?" })).toBeTruthy();
-    fireEvent.mouseDown(screen.getByRole("combobox", { name: /Bank/ }));
-    fireEvent.click(await screen.findByRole("option", { name: "DBS / POSB" }));
-    fireEvent.change(screen.getByLabelText(/Account number/), { target: { value: "0123456789" } });
+    expect(screen.getByText(/Payouts go to a Kopi Bank personal account/)).toBeTruthy();
+    expect(screen.queryByRole("combobox", { name: /Bank/ })).toBeNull();
+    fireEvent.change(screen.getByLabelText(/Kopi Bank account number/), { target: { value: "012-34567-89" } });
     fireEvent.click(screen.getByRole("checkbox", { name: "These details are correct" }));
     fireEvent.click(screen.getByRole("button", { name: "Send for checking" }));
 
     expect(await screen.findByText(/We are checking your details/)).toBeTruthy();
     expect(calls.find((c) => c.url.endsWith("/merchant/go-live"))!.body).toEqual({
-      bank: "DBS / POSB", account_name: "TAN MEI LING", account_number: "0123456789", website: "", confirmed: true,
+      bank: "Kopi Bank", account_name: "TAN MEI LING", account_number: "012-34567-89", website: "", confirmed: true,
     });
     expect(screen.getByText("TAN MEI LING · ending 6789")).toBeTruthy();
+    expect(screen.getByText(/^Confirmed /)).toBeTruthy();
+    // While the request is checked, the account can't be changed.
+    expect(screen.queryByRole("button", { name: "Change" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Send for checking" })).toBeNull();
   });
 
@@ -114,9 +118,8 @@ describe("Go live", () => {
     expect(await screen.findByText(/The UEN belongs to another business\./)).toBeTruthy();
     expect(screen.queryByText(/Singpass/)).toBeNull();
     expect(screen.queryByText(/limits as a personal seller/)).toBeNull();
-    fireEvent.mouseDown(screen.getByRole("combobox", { name: /Bank/ }));
-    fireEvent.click(await screen.findByRole("option", { name: "OCBC" }));
-    fireEvent.change(screen.getByLabelText(/Account number/), { target: { value: "5012345678" } });
+    expect(screen.getByText(/Payouts go to a Kopi Bank business account/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(/Kopi Bank account number/), { target: { value: "501-23456-78" } });
     fireEvent.change(screen.getByLabelText(/Registration number/), { target: { value: "bad" } });
     fireEvent.click(screen.getByRole("checkbox", { name: "These details are correct" }));
     fireEvent.click(screen.getByRole("button", { name: "Send for checking" }));
@@ -131,20 +134,22 @@ describe("Go live", () => {
       "GET /merchant": () => json(own({ identity: verified, live_status: "approved" })),
       "POST /merchant/upgrade": () => json(own({ identity: verified, live_status: "approved",
         pending_request: { id: "gol_1", kind: "upgrade", seller_type: "business", status: "pending",
-          business_name: "Mei's Bakes", registration_number: "53412345A", website: null, bank: "UOB",
+          business_name: "Mei's Bakes", registration_number: "53412345A", website: null, bank: "Kopi Bank",
           account_name: "Mei's Bakes", account_last4: "4321", reason: null, created_at: "2026-12-17T10:00:00Z", decided_at: null } })),
     });
     at("/go-live");
     expect(await screen.findByText(/You can take real payments/)).toBeTruthy();
-    fireEvent.change(screen.getByLabelText(/Business name/), { target: { value: "Mei's Bakes" } });
-    fireEvent.change(screen.getByLabelText(/Registration number/), { target: { value: "53412345A" } });
-    fireEvent.mouseDown(screen.getByRole("combobox", { name: /Bank/ }));
-    fireEvent.click(await screen.findByRole("option", { name: "UOB" }));
-    fireEvent.change(screen.getByLabelText(/Name on the account/), { target: { value: "Mei's Bakes" } });
-    fireEvent.change(screen.getByLabelText(/Account number/), { target: { value: "1234504321" } });
-    fireEvent.click(screen.getByRole("button", { name: "Move up to business" }));
+    // Live with no confirmed Kopi Bank account yet: the page asks for one.
+    expect(screen.getByRole("form", { name: "Payout account" })).toBeTruthy();
+    const upgrade = within(screen.getByRole("form", { name: "Move up to business" }));
+    fireEvent.change(upgrade.getByLabelText(/Business name/), { target: { value: "Mei's Bakes" } });
+    fireEvent.change(upgrade.getByLabelText(/Registration number/), { target: { value: "53412345A" } });
+    fireEvent.change(upgrade.getByLabelText(/Name on the account/), { target: { value: "Mei's Bakes" } });
+    fireEvent.change(upgrade.getByLabelText(/Kopi Bank account number/), { target: { value: "123-45043-21" } });
+    fireEvent.click(upgrade.getByRole("button", { name: "Move up to business" }));
     expect(await screen.findByText(/We are checking your move up to Mei's Bakes/)).toBeTruthy();
     expect(calls.find((c) => c.method === "POST")!.url).toBe("/internal/merchant/upgrade");
+    expect((calls.find((c) => c.method === "POST")!.body as Record<string, unknown>).bank).toBe("Kopi Bank");
   });
 
   it("hides API keys and webhooks from personal sellers and shows Go live", async () => {

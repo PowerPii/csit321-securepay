@@ -1,6 +1,6 @@
-"""Kopi Bank debit cards: the cards of personal accounts (docs/v2/BANK.md, slice 2).
+"""Kopi Bank debit cards: one for each account, personal or business (docs/v2/BANK.md).
 
-Each personal account has one Visa debit card in the bank's range `4571 30`. The bank never
+Each account has one Visa debit card in the bank's range `4571 30`. The bank never
 stores its number or security code: both are derived from the account ID with the bank's
 key, so the bank can show them to the signed-in account holder, and a keyed hash finds the
 account when a payment arrives.
@@ -115,8 +115,7 @@ def authorise(fields: dict, today: tuple[int, int]) -> str:
         return iso.SYSTEM_MALFUNCTION
     with transaction.atomic():
         account = (BankAccount.objects.select_for_update()
-                   .filter(card_pan_hash=pan_hash(str(fields["2"])),
-                           kind=BankAccount.Kind.PERSONAL).first())
+                   .filter(card_pan_hash=pan_hash(str(fields["2"]))).first())
         if account is None:
             return iso.INVALID_CARD_NUMBER
         if not _expiry_ok(account, fields.get("14", ""), today):
@@ -145,8 +144,7 @@ def record_stand_in(fields: dict) -> None:
         return
     with transaction.atomic():
         account = (BankAccount.objects.select_for_update()
-                   .filter(card_pan_hash=pan_hash(str(fields["2"])),
-                           kind=BankAccount.Kind.PERSONAL).first())
+                   .filter(card_pan_hash=pan_hash(str(fields["2"]))).first())
         if account is None or BankTransaction.objects.filter(
                 kind=BankTransaction.Kind.CARD_PAYMENT, stan=stan, rrn=rrn).exists():
             return

@@ -127,7 +127,6 @@ export default function PayNow({
   return (
     <section className="box paynow" aria-labelledby="paynow-title">
       <h1 id="paynow-title">Pay by PayNow</h1>
-      <p className="muted small">Simulated PayNow in the Kopi Bank sandbox. No real money moves.</p>
       {summary}
       {body}
     </section>

@@ -18,7 +18,7 @@ from apps.events.models import OutboundEmail
 from apps.fx.currencies import format_amount
 
 BRANDS = {"visa": "Visa", "mastercard": "Mastercard"}
-PAYNOW = "PayNow (Kopi Bank, simulated)"
+PAYNOW = "PayNow"
 
 
 def paid_with(payment, no_card: str = "Card") -> str:
@@ -100,8 +100,7 @@ def refund_body_for(refund) -> str:
         f"Refund ref:  {refund.reference}",
         f"Payment:     {payment.reference} ({money(payment.amount, payment.currency)})",
         "",
-        ("Your bank usually shows a refund within 5 to 10 working days. This is a simulated "
-         "payment, so no real money moves."),
+        "Your bank usually shows a refund within 5 to 10 working days.",
         "",
         ("Check the payment later (you will need the email address you paid with, and we "
          "will email you a one-time code):"),
@@ -164,9 +163,6 @@ def receipt_pdf(payment) -> bytes:
               colour=BRASS_LIGHT)
     page.text(right, 50, "Payment receipt", size=13, colour="#FFFFFF", align="right")
     page.rect(0, 92, pdf.PAGE_W, 2, fill=BRASS)
-    page.rect(left, 112, 236, 20, fill=MIST)
-    page.text(left + 8, 126, "TEST MODE  -  simulated payment, no real money", size=8.5,
-              bold=True, colour=INK)
 
     y = 170
     page.text(left, y, f"Paid to {payment.merchant.name}", size=17, bold=True)
@@ -223,8 +219,6 @@ def receipt_pdf(payment) -> bytes:
               "payment. Questions about the order go to the shop.", size=8.5, colour=MUTED)
     page.text(left, footer + 34, "SecurePay processes payments for the shop and never asks "
               "for your card details or a code by phone or message.", size=8.5, colour=MUTED)
-    page.text(left, footer + 48, "SecurePay is a final-year student project. This receipt is "
-              "for a simulated test payment.", size=8.5, colour=MUTED)
     return pdf.render(page, title=f"Receipt {payment.reference}")
 
 

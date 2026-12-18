@@ -31,7 +31,7 @@ const account: Account = {
       status: "posted",
       amount: 100_000,
       balance_after: 100_000,
-      description: "Sandbox money to start with",
+      description: "Welcome credit",
       created_at: "2026-12-02T07:00:00Z",
       posted_at: "2026-12-02T07:00:00Z",
     },
@@ -87,7 +87,12 @@ describe("Kopi Bank", () => {
     expect(await screen.findByText("Hello, Ana")).toBeTruthy();
     const [url, init] = fetchMock.mock.calls[1];
     expect(url).toBe("/api/signup");
-    expect(JSON.parse(init.body)).toEqual({ name: "Ana Tan", email: "ana@example.com", password: "correct horse battery" });
+    expect(JSON.parse(init.body)).toEqual({
+      kind: "personal",
+      name: "Ana Tan",
+      email: "ana@example.com",
+      password: "correct horse battery",
+    });
   });
 
   it("shows a field error from the bank", async () => {
@@ -109,7 +114,7 @@ describe("Kopi Bank", () => {
     expect(screen.getByText("On hold")).toBeTruthy();
     expect(screen.getByText("−S$45.90")).toBeTruthy();
     expect(screen.getByText("•••• •••• •••• 4242")).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "A checkout is waiting for your code" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "A checkout is waiting for you" })).toBeTruthy();
     expect(screen.getByLabelText("Code 4 8 2 9 1 3")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Show card details" }));
     fireEvent.change(screen.getByLabelText(/Enter your password/), { target: { value: "correct horse battery" } });
@@ -125,7 +130,9 @@ describe("Kopi Bank", () => {
   });
 
   it("moves between sections, shows texts in Messages and filters Activity", async () => {
-    fetchMock.mockImplementationOnce(() => reply(200, account));
+    fetchMock
+      .mockImplementationOnce(() => reply(200, account))
+      .mockImplementationOnce(() => reply(200, { object: "list", count: 0, data: [] }));
     const { container } = render(<App />);
     await screen.findByText("Hello, Ana");
     const nav = screen.getByRole("navigation", { name: "Online banking" });
@@ -137,11 +144,83 @@ describe("Kopi Bank", () => {
     fireEvent.click(screen.getByRole("link", { name: /Activity/ }));
     fireEvent.click(screen.getByRole("button", { name: "Money in" }));
     expect(screen.queryByText("Demo Shop")).toBeNull();
-    expect(screen.getByText("Sandbox money to start with")).toBeTruthy();
+    expect(screen.getByText("Welcome credit")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "All" }));
     fireEvent.click(screen.getByRole("button", { name: /Demo Shop/ }));
     expect(screen.getByText("Held on your account")).toBeTruthy();
     expect(screen.getByText("SPB000000001")).toBeTruthy();
+    const results = await axe.run(container, { rules: { "color-contrast": { enabled: false } } });
+    expect(results.violations.map((v) => v.id)).toEqual([]);
+  });
+
+  it("opens a business account under its UEN", async () => {
+    fetchMock.mockImplementationOnce(() => reply(401, {}));
+    render(<App />);
+    fireEvent.click(await screen.findByRole("tab", { name: "Open an account" }));
+    fireEvent.click(screen.getByRole("radio", { name: /Business/ }));
+    expect(screen.getByRole("heading", { name: "Open a business account" })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Registered business name"), { target: { value: "Kopi Corner Pte. Ltd." } });
+    fireEvent.change(screen.getByLabelText("UEN"), { target: { value: "53123456A" } });
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "hello@kopi.example" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "correct horse battery" } });
+    fetchMock.mockImplementationOnce(() =>
+      reply(201, { ...account, kind: "business", name: "Kopi Corner Pte. Ltd.", registration_number: "53123456A" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Open my account" }));
+    expect(await screen.findByText("Business account", { exact: false })).toBeTruthy();
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({
+      kind: "business",
+      name: "Kopi Corner Pte. Ltd.",
+      email: "hello@kopi.example",
+      password: "correct horse battery",
+      registration_number: "53123456A",
+    });
+  });
+
+  it("approves a card payment in Messages", async () => {
+    const waiting = {
+      ...account,
+      messages: [{ ...account.messages[0], can_approve: true, amount: 60_000, merchant_name: "Demo Shop", last4: "4242" }],
+    };
+    fetchMock.mockImplementationOnce(() => reply(200, waiting));
+    render(<App />);
+    await screen.findByText("Hello, Ana");
+    fireEvent.click(screen.getByRole("link", { name: /Messages/ }));
+    const approved = {
+      ...account,
+      messages: [{ ...waiting.messages[0], status: "authenticated", can_approve: false }],
+    };
+    fetchMock.mockImplementationOnce(() => reply(200, approved));
+    fireEvent.click(screen.getByRole("button", { name: "Approve payment" }));
+    expect(await screen.findByText("Payment approved", { exact: false })).toBeTruthy();
+    const [url, init] = fetchMock.mock.calls[1];
+    expect(url).toBe("/api/approvals/3ds_x");
+    expect(JSON.parse(init.body)).toEqual({ decision: "approve" });
+    expect(screen.queryByRole("button", { name: "Approve payment" })).toBeNull();
+  });
+
+  it("lists monthly statements under Activity, each a PDF download", async () => {
+    window.history.replaceState(null, "", "/#activity");
+    fetchMock.mockImplementation((url: string) =>
+      url === "/api/statements"
+        ? reply(200, {
+            object: "list",
+            count: 2,
+            data: [
+              { object: "statement", month: "2026-12", label: "December 2026", complete: false,
+                filename: "kopi-bank-statement-7890-2026-12.pdf", pdf_url: "/api/statements/2026-12.pdf" },
+              { object: "statement", month: "2026-11", label: "November 2026", complete: true,
+                filename: "kopi-bank-statement-7890-2026-11.pdf", pdf_url: "/api/statements/2026-11.pdf" },
+            ],
+          })
+        : reply(200, account),
+    );
+    const { container } = render(<App />);
+    expect(await screen.findByRole("heading", { name: "Monthly statements" })).toBeTruthy();
+    const pdf = await screen.findByRole("link", { name: "Download the statement for November 2026 (PDF)" });
+    expect(pdf.getAttribute("href")).toBe("/api/statements/2026-11.pdf");
+    expect(pdf.getAttribute("download")).toBe("kopi-bank-statement-7890-2026-11.pdf");
+    expect(screen.getByText("To date")).toBeTruthy();
     const results = await axe.run(container, { rules: { "color-contrast": { enabled: false } } });
     expect(results.violations.map((v) => v.id)).toEqual([]);
   });

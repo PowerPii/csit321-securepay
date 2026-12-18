@@ -113,9 +113,11 @@ export function CardForm({
     }
   }
 
+  // Everything on the right panel sits in one column (.pay-col): the panel lays its children
+  // out in a row, so the Card/PayNow buttons used to land beside the form, not above it.
   if (savedCards.length > 0 && !useNewCard) {
     return (
-      <>
+      <div className="pay-col">
         <h1 className="sr-only">Pay {money(session.amount, session.currency)} to {session.merchant.name}</h1>
         {customer && (
           <p className="muted small" role="status">
@@ -124,7 +126,7 @@ export function CardForm({
         )}
         <SavedCardPay sessionId={sessionId} session={session} onUpdate={onUpdate} cards={savedCards}
           email={email} setEmail={setEmail} onUseNew={() => setUseNewCard(true)} formError={formError} />
-      </>
+      </div>
     );
   }
 
@@ -139,18 +141,18 @@ export function CardForm({
 
   if (paynowOffered && method === "paynow") {
     return (
-      <>
+      <div className="pay-col">
         {methods}
         <PayNowStart sessionId={sessionId} session={session} onUpdate={onUpdate} email={email} setEmail={setEmail} />
         <a className="cancel-link" href={session.return_url}>
           Cancel and return to {session.merchant.name}
         </a>
-      </>
+      </div>
     );
   }
 
   return (
-    <>
+    <div className="pay-col">
     {methods}
     <form className="form" onSubmit={onSubmit} noValidate aria-labelledby="card-form-title">
       <h1 id="card-form-title" className="sr-only">Pay {money(session.amount, session.currency)} to {session.merchant.name} by card</h1>
@@ -180,7 +182,6 @@ export function CardForm({
         <span id="card-brands" className="card-brands muted tiny">
           <span className="card-chip visa">Visa</span>
           <span className="card-chip mastercard">Mastercard</span>
-          Test cards only: no real money moves.
         </span>
       </Field>
       <div className="pair">
@@ -212,6 +213,6 @@ export function CardForm({
         Session expires in {countdown(session.expires_at, now)} · Card details are encrypted and never shared with the shop.
       </p>
     </form>
-    </>
+    </div>
   );
 }

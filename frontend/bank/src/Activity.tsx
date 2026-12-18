@@ -18,6 +18,10 @@ export const KIND_TEXT: Record<Transaction["kind"], string> = {
   dispute_reversal: "Dispute closed for the shop",
   paynow_payment: "PayNow",
   paynow_refund: "PayNow refund",
+  transfer_out: "Transfer",
+  transfer_in: "Transfer in",
+  paynow_out: "PayNow",
+  paynow_in: "PayNow in",
 };
 
 export const REASON_TEXT: Record<DisputeReason, string> = {
@@ -35,6 +39,10 @@ const KIND_ICON: Record<Transaction["kind"], IconName | null> = {
   dispute_reversal: "scale",
   paynow_payment: null, // the shop's first letter instead, as for a card payment
   paynow_refund: "refund",
+  transfer_out: "arrow-out",
+  transfer_in: "arrow-in",
+  paynow_out: "arrow-out",
+  paynow_in: "arrow-in",
 };
 
 export type Filter = "all" | "pending" | "in" | "out";

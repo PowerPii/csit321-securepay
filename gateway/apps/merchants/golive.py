@@ -5,8 +5,13 @@ merchant revision, docs/v2/SIGN-UP.md).
   simulated: the dashboard shows the Myinfo notice, the seller agrees, and the sandbox takes
   the NRIC and name a real Myinfo would return. Only the name, a masked NRIC (S****567D) and a
   keyed digest are kept; the name becomes the name shoppers see at checkout and on receipts.
-* `submit_go_live()`: the payout bank account, and the UEN for a business, sent once for an
-  administrator to check. A personal seller's account must be in their own name.
+* `submit_go_live()`: the payout account, and the UEN for a business, sent once for an
+  administrator to check. Payouts only go to Kopi Bank: the gateway asks the bank to confirm
+  the account first (it exists, it is personal for a personal seller and business for a
+  business, the name matches, and a business account is under the UEN given). A personal
+  seller's account must also be in their own name, as Singpass gave it.
+* `set_payout_account()`: add or change the payout account at any time, confirmed the same
+  way. The merchant's operators are told by email.
 * `submit_upgrade()`: a personal seller moves up to a business. Before it is live this happens
   at once; once it is live an administrator checks the UEN first. Either way it is the same
   merchant, so its payments, links and balance stay.
@@ -44,6 +49,7 @@ NRIC_PATTERN = re.compile(r"^[STFGM]\d{7}[A-Z]$")
 WEIGHTS = (2, 7, 6, 5, 4, 3, 2)
 CHECK_LETTERS = {"ST": "JZIHGFEDCBA", "FG": "XWUTRQPNMLK", "M": "KLJNPQRTUWX"}
 ACCOUNT_NUMBER = re.compile(r"^\d{6,17}$")
+PAYOUT_BANK = "Kopi Bank"  # v2: the one bank SecurePay pays out to
 
 
 def nric_valid(nric: str) -> bool:
@@ -114,15 +120,52 @@ def _website(body: dict) -> str:
 
 
 def _bank(body: dict) -> dict:
-    bank = _text(body, "bank", "bank", 60)
-    name = _text(body, "account_name", "name on the bank account", 120)
+    """The payout account as typed: Kopi Bank (the only payout bank), name and number."""
+    bank = body.get("bank")
+    if bank not in (None, "") and (not isinstance(bank, str)
+                                   or bank.strip().lower() != PAYOUT_BANK.lower()):
+        raise invalid("invalid_field", "Payouts go to a Kopi Bank account.", param="bank")
+    name = _text(body, "account_name", "name on the account", 120)
     number = body.get("account_number")
     number = re.sub(r"[\s-]", "", number) if isinstance(number, str) else ""
     if not ACCOUNT_NUMBER.match(number):
-        raise invalid("invalid_field", "Enter the account number: 6 to 17 digits.",
-                      param="account_number")
-    return {"bank": bank, "account_name": name, "account_last4": number[-4:],
-            "account_number_encrypted": crypto.encrypt(number)}
+        raise invalid("invalid_field", "Enter the Kopi Bank account number, for example "
+                      "123-45678-9.", param="account_number")
+    return {"bank": PAYOUT_BANK, "account_name": name, "account_number": number}
+
+
+def _confirm(account: dict, seller_type: str, registration_number: str = "") -> dict:
+    """Ask Kopi Bank whether payouts can go to this account; the fields to keep if so."""
+    from apps.ledger import bank
+    from apps.ledger.payouts import unavailable
+
+    try:
+        answer = bank.verify(account["account_number"], account["account_name"],
+                             registration_number)
+    except bank.BankUnavailable:
+        raise unavailable() from None
+    if not answer["found"]:
+        raise ApiError(422, "account_not_found", "Kopi Bank has no account with this "
+                       "number. Check the number in the Kopi Bank app.",
+                       param="account_number")
+    if answer.get("account_type") != seller_type:
+        if seller_type == Merchant.SellerType.PERSONAL:
+            message = ("This is a Kopi Bank business account. As a personal seller, add "
+                       "your personal account.")
+        else:
+            message = ("This is a Kopi Bank personal account. Payouts for a business go to "
+                       "a Kopi Bank business account.")
+        raise ApiError(422, "account_type_mismatch", message, param="account_number")
+    if answer.get("name_matches") is not True:
+        raise ApiError(422, "account_name_mismatch", "The name does not match the name on "
+                       "this Kopi Bank account.", param="account_name")
+    if registration_number and answer.get("registration_number_matches") is not True:
+        raise ApiError(422, "account_uen_mismatch", "This Kopi Bank business account is "
+                       "registered under a different UEN.", param="registration_number")
+    number = account["account_number"]
+    return {"bank": PAYOUT_BANK, "account_name": account["account_name"],
+            "account_last4": number[-4:], "account_number_encrypted": crypto.encrypt(number),
+            "account_verified_at": timezone.now()}
 
 
 def _uen_taken(uen: str, merchant: Merchant) -> bool:
@@ -218,21 +261,19 @@ def submit_go_live(staff, body: dict, request_id: str = "") -> LiveApplication:
         if body.get("confirmed") is not True:
             raise invalid("missing_field", "Confirm that these details are correct.",
                           param="confirmed")
-        bank = _bank(body)
+        account = _bank(body)
         website = _website(body)
         uen = ""
         if merchant.is_personal:
             if merchant.identity_verified_at is None:
                 raise ApiError(409, "identity_not_verified", "Confirm your identity with "
                                "Singpass before you go live.")
-            if not same_name(bank["account_name"], merchant.identity_name):
-                raise ApiError(422, "account_name_mismatch", "Payouts can only go to a bank "
-                               f"account in your own name, {merchant.identity_name}.",
-                               param="account_name")
+            _own_name(account, merchant)
         else:
             uen = _uen(body, required=True)
             if _uen_taken(uen, merchant):
                 raise uen_taken_error()
+        bank = _confirm(account, merchant.seller_type, uen)
         application = _new_application(
             merchant, staff, LiveApplication.Kind.GO_LIVE, merchant.seller_type,
             business_name=merchant.name, registration_number=uen, website=website, **bank)
@@ -249,6 +290,55 @@ def submit_go_live(staff, body: dict, request_id: str = "") -> LiveApplication:
             "asked to go live. Check its details and approve or reject the request at "
             f"{mail.dashboard_link('merchants')}.")
     return application
+
+
+def _own_name(account: dict, merchant: Merchant) -> None:
+    if not same_name(account["account_name"], merchant.identity_name):
+        raise ApiError(422, "account_name_mismatch", "Payouts can only go to a Kopi Bank "
+                       f"account in your own name, {merchant.identity_name}.",
+                       param="account_name")
+
+
+def set_payout_account(staff, body: dict, request_id: str = "") -> Merchant:
+    """Add or change where payouts go, once Kopi Bank confirms the account (v2)."""
+    account = _bank(body)
+    merchant = Merchant.objects.get(pk=staff.merchant_id)
+    _need_active(merchant)
+    if pending(merchant):
+        raise request_pending()
+    seller_type = merchant.seller_type
+    if merchant.is_personal:
+        if merchant.identity_verified_at is None:
+            raise ApiError(409, "identity_not_verified", "Confirm your identity with Singpass "
+                           "before you add a payout account.")
+        _own_name(account, merchant)
+    uen = merchant.registration_number
+    confirmed = _confirm(account, seller_type, uen)  # outside the lock: it calls the bank
+    with transaction.atomic():
+        merchant = _locked(staff.merchant_id)
+        _need_active(merchant)
+        if merchant.seller_type != seller_type or merchant.registration_number != uen:
+            raise ApiError(409, "merchant_changed", "Your account changed. Try again.")
+        if pending(merchant):
+            raise request_pending()
+        previous = merchant.payout_account_last4
+        merchant.payout_bank = confirmed["bank"]
+        merchant.payout_account_name = confirmed["account_name"]
+        merchant.payout_account_last4 = confirmed["account_last4"]
+        merchant.payout_account_number_encrypted = confirmed["account_number_encrypted"]
+        merchant.payout_account_verified_at = confirmed["account_verified_at"]
+        merchant.save(update_fields=["payout_bank", "payout_account_name",
+                                     "payout_account_last4", "payout_account_number_encrypted",
+                                     "payout_account_verified_at", "updated_at"])
+        _audit("merchant.payout_account_changed", staff, merchant, request_id=request_id,
+               account_last4=merchant.payout_account_last4,
+               previous_last4=previous or None)
+        _tell_operators(
+            merchant, "your payout account changed",
+            f"Hello,\n\nPayouts for {merchant.name} now go to the Kopi Bank account ending "
+            f"{merchant.payout_account_last4}. If you did not make this change, sign in at "
+            f"{mail.dashboard_link('')} and change it back, then change your password.")
+    return merchant
 
 
 def submit_upgrade(staff, body: dict, request_id: str = "") -> Merchant:
@@ -279,7 +369,7 @@ def submit_upgrade(staff, body: dict, request_id: str = "") -> Merchant:
             _audit("merchant.upgraded", staff, merchant, request_id=request_id,
                    registration_number=uen, reviewed=False)
             return merchant
-        bank = _bank(body)
+        bank = _confirm(_bank(body), Merchant.SellerType.BUSINESS, uen)
         application = _new_application(
             merchant, staff, LiveApplication.Kind.UPGRADE, Merchant.SellerType.BUSINESS,
             business_name=name, registration_number=uen, website=website, **bank)
@@ -307,8 +397,9 @@ def _copy_bank(merchant: Merchant, application: LiveApplication) -> list[str]:
     merchant.payout_account_name = application.account_name
     merchant.payout_account_last4 = application.account_last4
     merchant.payout_account_number_encrypted = application.account_number_encrypted
+    merchant.payout_account_verified_at = application.account_verified_at
     return ["payout_bank", "payout_account_name", "payout_account_last4",
-            "payout_account_number_encrypted"]
+            "payout_account_number_encrypted", "payout_account_verified_at"]
 
 
 def decide(staff, merchant_id: str, approve: bool, reason: str = "",

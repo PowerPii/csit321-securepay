@@ -499,7 +499,9 @@ export interface OwnMerchant {
   can_use_api?: boolean;
   website?: string | null;
   identity?: { verified: boolean; name: string | null; nric: string | null; verified_at: string | null } | null;
-  payout_account?: { bank: string; account_name: string; account_last4: string } | null;
+  /** v2 (docs/v2/BANK.md): a Kopi Bank account, confirmed with the bank (`verified`). */
+  payout_account?: { bank: string; account_name: string; account_last4: string;
+    verified?: boolean; verified_at?: string | null } | null;
   pending_request?: LiveRequest | null;
   limits?: { monthly_cap: number | null; used_this_month: number; left_this_month: number | null;
     payout_wait_days: number } | null;
@@ -799,6 +801,8 @@ export interface Payout {
   status: "pending" | "paid";
   bank_reference?: string | null;
   arrived_at?: string | null;
+  /** v2: the last four digits of the Kopi Bank account it went to. */
+  account_last4?: string | null;
   merchant_id: string;
   created_at: string;
 }
@@ -822,14 +826,12 @@ export interface SettlementFile {
   };
 }
 
-/** v2 bank sandbox: the merchant's business account, as Kopi Bank reports it. */
-export interface BankAccount {
-  bank: string;
-  opened: boolean;
-  name: string | null;
-  account_number: string | null;
-  balance: number;
-  currency: string;
-  transactions: { reference: string; kind: string; transfer_id: string; amount: number; balance_after: number;
-    livemode: boolean; description: string; created_at: string }[];
+/** v2 monthly statements (gateway/apps/ledger/statements.py): one PDF per Singapore month. */
+export interface Statement {
+  object: "statement";
+  month: string;
+  label: string;
+  complete: boolean;
+  filename: string;
+  pdf_url: string;
 }

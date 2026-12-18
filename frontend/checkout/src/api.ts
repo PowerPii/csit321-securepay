@@ -141,6 +141,11 @@ export const sendAgeProof = (sessionId: string, proof: Record<string, unknown>) 
 export const verify = (sessionId: string, code: string) =>
   call(`${encodeURIComponent(sessionId)}/verify`, { method: "POST", body: JSON.stringify({ code }) });
 
+// v2: the shopper may approve the payment in the Kopi Bank app instead of typing the code;
+// asked every few seconds while the bank's challenge shows.
+export const checkBankApproval = (sessionId: string) =>
+  call(`${encodeURIComponent(sessionId)}/verify/check`, { method: "POST", body: "{}" });
+
 export const resendCode = (sessionId: string) =>
   call(`${encodeURIComponent(sessionId)}/verify/resend`, { method: "POST", body: "{}" });
 

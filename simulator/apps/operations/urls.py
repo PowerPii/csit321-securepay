@@ -30,7 +30,7 @@ urlpatterns = [
     path("3ds/<str:three_ds_id>", threeds_views.detail, name="sim-3ds"),
     path("3ds/<str:three_ds_id>/challenge", threeds_views.challenge, name="sim-3ds-challenge"),
     path("bank/transfers", bank_views.transfer, name="sim-bank-transfer"),
-    path("bank/accounts/<str:merchant_id>", bank_views.account, name="sim-bank-account"),
+    path("bank/accounts/verify", bank_views.verify, name="sim-bank-verify"),
     # v2 simulated PayNow (docs/v2/PAYNOW.md)
     path("bank/paynow", bank_views.paynow_create, name="sim-bank-paynow"),
     path("bank/paynow/<str:request_id>", bank_views.paynow_detail,

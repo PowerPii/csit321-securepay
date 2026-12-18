@@ -18,7 +18,9 @@ export type IconName =
   | "shield"
   | "eye"
   | "refresh"
-  | "chevron";
+  | "chevron"
+  | "send"
+  | "qr";
 
 const PATHS: Record<IconName, string> = {
   home: "M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1Z",
@@ -36,6 +38,8 @@ const PATHS: Record<IconName, string> = {
   eye: "M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Zm10 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z",
   refresh: "M20 11a8 8 0 0 0-14.5-4.5L4 8m0-4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16m0 4v-4h-4",
   chevron: "m9 6 6 6-6 6",
+  send: "M4 12 20 4l-6 16-3-7Zm7 1 9-9",
+  qr: "M4 4h6v6H4ZM14 4h6v6h-6ZM4 14h6v6H4ZM14 14h2v2h-2ZM18 18h2v2h-2ZM14 18h2M18 14h2",
 };
 
 export function Icon({ name, className = "icon" }: IconProps) {

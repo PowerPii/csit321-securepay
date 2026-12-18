@@ -36,9 +36,6 @@ export default function App() {
       <header className="top">
         <span className="logo">
           <Wordmark />
-          <span className="pill" title="A pretend bank: no real money, no real cards">
-            Sandbox
-          </span>
         </span>
         {account && (
           <span className="who">
@@ -69,8 +66,7 @@ export default function App() {
         )}
       </main>
       <footer className="foot small muted">
-        Kopi Bank is a sandbox bank for the SecurePay project. No real money moves and its cards work
-        only at SecurePay checkouts.
+        Kopi Bank will never ask for your password or a code by phone, text or email.
       </footer>
     </>
   );

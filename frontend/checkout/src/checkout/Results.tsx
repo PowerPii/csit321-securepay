@@ -74,7 +74,7 @@ const NOT_COMPLETED: Record<string, { icon: "cross" | "warn" | "clock"; title: s
     title: "Payment declined",
     text: () => "Your bank declined this payment. No money was taken. You can try a different card.",
     button: () => "Try another card",
-    badge: "Declined by simulated bank",
+    badge: "Declined by your bank",
   },
   not_completed: {
     icon: "warn",

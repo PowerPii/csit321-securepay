@@ -1,25 +1,34 @@
-"""Kopi Bank: merchant business accounts and payout transfers (docs/v2/BANK.md).
+"""Kopi Bank for the gateway (docs/v2/BANK.md): checking an account, and payouts.
 
-Personal accounts (online banking) are in personal.py, their debit cards in cards.py.
+Online banking is in personal.py, cards in cards.py, transfers and PayNow in transfers.py.
 
-`transfer` credits a merchant's account for a gateway payout. The merchant's account is
-opened on its first transfer. The payout ID is the transfer's identity: the same ID again
-returns the first credit, never a second one, and with a different amount it is refused.
+`verify` tells SecurePay whether an account number belongs to an account someone opened at
+the bank, its type, and whether the name (and a business's UEN) SecurePay has on file
+match it: the seller adds their own Kopi Bank account to SecurePay, which checks it here.
+The bank never shows SecurePay the holder's name, balance or statement.
+
+`transfer` credits that account for a gateway payout. The payout ID is the transfer's
+identity: the same ID again returns the first credit, never a second one, and with a
+different account or amount it is refused.
 """
+
 import re
 import secrets
 import string
 
 from django.db import IntegrityError, transaction
+from django.utils import timezone
 
+from apps.bank import transfers
 from apps.bank.models import BankAccount, BankTransaction
 from apps.common.http import ApiError, rfc3339
-from apps.common.ids import new_id
 from apps.common.validation import is_integer
 
 MERCHANT_ID = re.compile(r"^mer_[0-9A-Za-z]{24}$")
 PAYOUT_ID = re.compile(r"^po_[0-9A-Za-z]{24}$")
-FIELDS = {"transfer_id", "merchant_id", "merchant_name", "amount", "currency", "livemode"}
+FIELDS = {"transfer_id", "merchant_id", "merchant_name", "account_number", "amount",
+          "currency", "livemode"}
+VERIFY_FIELDS = {"account_number", "name", "registration_number"}
 BANK = "Kopi Bank"
 _REF = string.digits + string.ascii_uppercase
 
@@ -49,6 +58,11 @@ def parse_transfer(body) -> dict:
     if not isinstance(body["merchant_name"], str) or not 1 <= len(body["merchant_name"]) <= 120:
         raise ApiError(400, "invalid_field", "'merchant_name' must be 1 to 120 characters.",
                        "merchant_name")
+    if not isinstance(body["account_number"], str):
+        raise ApiError(400, "invalid_field", "'account_number' must be a string.",
+                       "account_number")
+    body = {**body, "account_number": transfers.normalise_account_number(
+        body["account_number"])}
     if not is_integer(body["amount"]) or not 1 <= body["amount"] <= 100_000_000:
         raise ApiError(400, "invalid_field", "'amount' must be 1 to 100000000 cents.", "amount")
     if body["currency"] != "SGD":
@@ -58,29 +72,15 @@ def parse_transfer(body) -> dict:
     return body
 
 
-def _open(merchant_id: str, name: str) -> BankAccount:
-    account = BankAccount.objects.filter(merchant_id=merchant_id).first()
-    if account is not None:
-        return account
-    for _ in range(5):
-        try:
-            with transaction.atomic():
-                return BankAccount.objects.create(
-                    account_id=new_id("acct"), merchant_id=merchant_id, name=name,
-                    account_number=_account_number())
-        except IntegrityError:
-            account = BankAccount.objects.filter(merchant_id=merchant_id).first()
-            if account is not None:
-                return account
-    raise ApiError(503, "service_unavailable", "Could not open the account; try again.")
-
-
 def transfer(body: dict) -> tuple[BankTransaction, bool]:
-    """(credit, created). Credits the merchant's account once per transfer_id."""
+    """(credit, created). Credits the seller's account once per transfer_id."""
     existing = (BankTransaction.objects.select_related("account")
                 .filter(transfer_id=body["transfer_id"]).first())
     if existing is None:
-        account = _open(body["merchant_id"], body["merchant_name"])
+        account = transfers.find_payee_account(body["account_number"])
+        if account is None:
+            raise ApiError(404, "account_not_found", "There is no Kopi Bank account with "
+                           "this number.", "account_number")
         try:
             with transaction.atomic():
                 account = BankAccount.objects.select_for_update().get(pk=account.pk)
@@ -91,17 +91,59 @@ def transfer(body: dict) -> tuple[BankTransaction, bool]:
                     transfer_id=body["transfer_id"],
                     reference="SPB" + "".join(secrets.choice(_REF) for _ in range(9)),
                     amount=body["amount"], balance_after=account.balance,
-                    livemode=body["livemode"],
-                    description=f"SecurePay payout {body['transfer_id']}")
+                    livemode=body["livemode"], posted_at=timezone.now(),
+                    description=f"SecurePay payout: {body['merchant_name']}"[:140])
             return credit, True
         except IntegrityError:
             existing = (BankTransaction.objects.select_related("account")
                         .get(transfer_id=body["transfer_id"]))
-    if (existing.account.merchant_id, existing.amount) != (body["merchant_id"], body["amount"]):
+    if ((existing.account.account_number, existing.amount)
+            != (body["account_number"], body["amount"])):
         raise ApiError(409, "transfer_id_conflict",
                        "This transfer_id was already used with a different request.",
                        "transfer_id")
     return existing, False
+
+
+def parse_verify(body) -> dict:
+    if not isinstance(body, dict):
+        raise ApiError(400, "invalid_request", "Body must be a JSON object.")
+    for name in body:
+        if name not in VERIFY_FIELDS:
+            raise ApiError(400, "invalid_field", f"Unknown field '{name}'.", name)
+    for name in ("account_number", "name"):
+        if not isinstance(body.get(name), str) or not body[name].strip():
+            raise ApiError(400, "missing_field", f"'{name}' is required.", name)
+    uen = body.get("registration_number")
+    if uen is not None and not isinstance(uen, str):
+        raise ApiError(400, "invalid_field", "'registration_number' must be a string.",
+                       "registration_number")
+    return {"account_number": transfers.normalise_account_number(body["account_number"]),
+            "name": body["name"][:120],
+            "registration_number": "".join((uen or "").split()).upper() or None}
+
+
+def same_name(a: str, b: str) -> bool:
+    """Names match ignoring case, spacing and punctuation (as the gateway's own check)."""
+    def key(text: str) -> str:
+        return " ".join("".join(c if c.isalnum() else " " for c in text.casefold()).split())
+    return bool(key(a)) and key(a) == key(b)
+
+
+def verify(body: dict) -> dict:
+    """Whether SecurePay can pay out to this account. Yes/no answers only, never the name."""
+    account = transfers.find_payee_account(body["account_number"])
+    if account is None:
+        return {"object": "account_verification", "bank": BANK, "found": False,
+                "account_type": None, "name_matches": False,
+                "registration_number_matches": None,
+                "account_last4": body["account_number"].replace("-", "")[-4:]}
+    uen = body["registration_number"]
+    return {"object": "account_verification", "bank": BANK, "found": True,
+            "account_type": account.kind, "name_matches": same_name(account.name, body["name"]),
+            "registration_number_matches": (None if uen is None
+                                            else uen == (account.registration_number or "")),
+            "account_last4": account.account_number.replace("-", "")[-4:]}
 
 
 def transaction_to_dict(t: BankTransaction) -> dict:
@@ -109,22 +151,3 @@ def transaction_to_dict(t: BankTransaction) -> dict:
             "transfer_id": t.transfer_id, "amount": t.amount, "currency": "SGD",
             "balance_after": t.balance_after, "livemode": t.livemode,
             "description": t.description, "created_at": rfc3339(t.created_at)}
-
-
-def account_to_dict(account: BankAccount | None, merchant_id: str) -> dict:
-    if account is None:  # no payout yet: the account opens with the first one
-        return {"object": "bank_account", "bank": BANK, "merchant_id": merchant_id,
-                "opened": False, "account_id": None, "name": None, "account_number": None,
-                "balance": 0, "currency": "SGD", "transactions": []}
-    return {"object": "bank_account", "bank": BANK, "merchant_id": merchant_id,
-            "opened": True, "account_id": account.account_id, "name": account.name,
-            "account_number": masked(account.account_number), "balance": account.balance,
-            "currency": "SGD", "created_at": rfc3339(account.created_at),
-            "transactions": [transaction_to_dict(t) for t in account.transactions.all()[:50]]}
-
-
-def account_for(merchant_id: str) -> dict:
-    if not MERCHANT_ID.match(merchant_id):
-        raise ApiError(400, "invalid_field", "Not a merchant ID.", "merchant_id")
-    return account_to_dict(BankAccount.objects.filter(merchant_id=merchant_id).first(),
-                           merchant_id)

@@ -139,7 +139,6 @@ export function SavedCardsPage({ onEnded, onAddPasskey }: { onEnded: () => void;
           <button className="btn primary" type="submit" disabled={busy}>
             {busy ? "Saving…" : "Save with my passkey"}
           </button>
-          <p className="muted tiny">Test cards only: no real money moves.</p>
         </form>
       )}
     </div>

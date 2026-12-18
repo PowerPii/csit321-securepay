@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
+import { BANK_APPROVAL_POLL_MS } from "./checkout/VerifyCode";
 import type { Session } from "./api";
 import { assertion, stubPasskeyDevice } from "./testPasskeys";
 
@@ -73,15 +74,16 @@ describe("checkout page", () => {
     expect(screen.getByText("Wireless mouse × 1")).toBeTruthy();
   });
 
-  it("marks a test payment \"Test mode\" and a live one \"Demo\" (v2)", async () => {
+  it("shows no test-mode or demo label on a test or a live payment", async () => {
     mockFetch({ [SID]: () => json(session()) });
     const view = render(<App path={`/pay/${SID}`} />);
-    expect(await screen.findByText("Test mode")).toBeTruthy();
+    expect(await screen.findByText("Card number")).toBeTruthy();
+    expect(screen.queryByText(/test mode|test cards|^demo$|simulated|sandbox|no real money/i)).toBeNull();
     view.unmount();
     mockFetch({ [SID]: () => json(session({ livemode: true })) });
     render(<App path={`/pay/${SID}`} />);
-    expect(await screen.findByText("Demo")).toBeTruthy();
-    expect(screen.queryByText("Test mode")).toBeNull();
+    expect(await screen.findByText("Card number")).toBeTruthy();
+    expect(screen.queryByText(/test mode|test cards|^demo$|simulated|sandbox|no real money/i)).toBeNull();
   });
 
   it("tells a signed-in customer the payment joins their history and fills in the email", async () => {
@@ -272,7 +274,7 @@ describe("checkout page", () => {
     render(<App path={`/pay/${SID}`} />);
     expect(await screen.findByText("Confirm this payment")).toBeTruthy();
     expect(screen.getByText(/phone ending 21/)).toBeTruthy();
-    expect(screen.getByRole("note", { name: "Simulated text message" }).textContent).toContain("135790");
+    expect(screen.getByRole("note", { name: "Text message from Kopi Bank" }).textContent).toContain("135790");
     fireEvent.change(screen.getByLabelText("Code from your bank"), { target: { value: "135790" } });
     fireEvent.click(screen.getByRole("button", { name: "Confirm with my bank" }));
     expect(await screen.findByText("Payment successful")).toBeTruthy();
@@ -291,11 +293,45 @@ describe("checkout page", () => {
       })),
     });
     render(<App path={`/pay/${SID}`} />);
-    expect(await screen.findByText(/Messages in your Kopi Bank app/)).toBeTruthy();
-    expect(screen.queryByRole("note", { name: "Simulated text message" })).toBeNull();
+    expect(await screen.findByText(/Approve this payment in your Kopi Bank app/)).toBeTruthy();
+    expect(screen.queryByRole("note", { name: "Text message from Kopi Bank" })).toBeNull();
     const link = screen.getByRole("link", { name: "Open Kopi Bank (new tab)" });
     expect(link.getAttribute("href")).toBe("https://bank.localhost");
     expect(link.getAttribute("rel")).toContain("noopener");
+  });
+
+  it("carries on by itself once the shopper approves in the bank app (v2)", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const waiting = session({
+        status: "verification_required", result: "verification_required", reference: "SP-AAAA-BBBB",
+        card: { brand: "visa", last4: "0005" },
+        verification: { method: "three_ds", passkey: false, code_sent: true, sent_to: null,
+          code_expires_at: new Date(Date.now() + 600_000).toISOString(), attempts_remaining: 3, resend_available_at: null,
+          issuer_challenge: { bank: "Kopi Bank", card_last4: "0005", phone_hint: "•••• 07", delivery: "bank_app",
+            simulated_text_code: null, bank_app_url: "https://bank.localhost" } },
+      });
+      let approved = false;
+      const calls = mockFetch({
+        "/verify/check": () => json(approved
+          ? session({ status: "authorised", result: "approved", reference: "SP-AAAA-BBBB", authorised_at: "2026-11-13T05:00:00Z" })
+          : waiting),
+        [SID]: () => json(waiting),
+      });
+      render(<App path={`/pay/${SID}`} />);
+      expect(await screen.findByText(/Waiting for you to approve in Kopi Bank/)).toBeTruthy();
+      await act(() => vi.advanceTimersByTimeAsync(BANK_APPROVAL_POLL_MS));
+      expect(calls.filter((c) => c.url.endsWith("/verify/check")).length).toBe(1);
+      expect(screen.queryByText("Payment successful")).toBeNull();
+      approved = true;
+      await act(() => vi.advanceTimersByTimeAsync(BANK_APPROVAL_POLL_MS));
+      expect(await screen.findByText("Payment successful")).toBeTruthy();
+      const checks = calls.filter((c) => c.url.endsWith("/verify/check")).length;
+      await act(() => vi.advanceTimersByTimeAsync(BANK_APPROVAL_POLL_MS * 3));
+      expect(calls.filter((c) => c.url.endsWith("/verify/check")).length).toBe(checks);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("lets a signed-in shopper approve with a passkey instead of the code (v2)", async () => {

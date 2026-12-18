@@ -7,6 +7,7 @@ from django.db import connection, transaction
 from django.utils import timezone
 
 from apps.audit.models import AuditEvent
+from apps.common.errors import ApiError
 from apps.ledger import checks, fees, jobs, payouts, posting
 from apps.ledger.models import JournalEntry, LedgerAccount, Payout
 from apps.refunds.tests import captured_payment, refund
@@ -254,18 +255,41 @@ def test_a_payout_waits_while_the_bank_is_down_and_the_worker_sends_it_once(
     assert run_worker.send_pending_payouts in run_worker.JOBS
 
 
-def test_the_operator_sees_the_payout_arrive_in_the_bank_account(
+def test_the_payout_goes_to_the_confirmed_kopi_bank_account(
         staff_client, shop, fake_sim, django_capture_on_commit_callbacks):
     captured_payment(shop)
     operator = staff_client("merchant_operator", merchant=shop.merchant)
-    assert operator.get("/internal/bank-account").json()["opened"] is False
     with django_capture_on_commit_callbacks(execute=True):
-        operator.post("/internal/payouts", {"amount": 2500}, content_type="application/json")
-    account = operator.get("/internal/bank-account").json()
-    assert (account["bank"], account["opened"], account["balance"]) == ("Kopi Bank", True,
-                                                                       2500)
-    [credit] = account["transactions"]
-    assert credit["amount"] == 2500 and credit["reference"].startswith("SPB")
-    assert staff_client("administrator").get("/internal/bank-account").status_code == 403
+        row = operator.post("/internal/payouts", {"amount": 2500},
+                            content_type="application/json").json()
+    assert row["account_last4"] == "4821"
+    [credit] = fake_sim.bank.values()
+    assert credit["to_account"] == "100048214" and credit["amount"] == 2500
+    assert operator.get("/internal/bank-account").status_code == 404  # v1 sandbox view gone
+
+
+def test_no_payout_without_a_confirmed_account(make_merchant, fake_sim):
+    shop = make_merchant(payout_account=False)
+    captured_payment(shop)
+    with pytest.raises(ApiError) as caught:
+        payouts.create(shop.merchant, 2000, actor_type="staff", actor_id="stf_x")
+    assert (caught.value.status_code, caught.value.code) == (409, "payout_account_missing")
+    # an automatic payout just waits for the account
+    assert payouts.create(shop.merchant, None, actor_type="system", actor_id="auto",
+                          scheduled_for=later(0).date()) is None
+    assert posting.merchant_balances(shop.merchant)["available"] == SPLIT.net
+
+
+def test_an_older_payout_with_no_account_kept_goes_to_the_current_one(
+        shop, fake_sim, django_capture_on_commit_callbacks):
+    captured_payment(shop)
     fake_sim.bank_mode = "hang"
-    assert operator.get("/internal/bank-account").status_code == 503
+    with django_capture_on_commit_callbacks(execute=True):
+        payout = payouts.create(shop.merchant, 2000, actor_type="staff", actor_id="stf_x")
+    Payout.objects.filter(pk=payout.pk).update(account_number_encrypted="", account_last4="")
+    fake_sim.bank_mode = "normal"
+    assert payouts.send_pending(now=later(1)) == 1
+    payout.refresh_from_db()
+    assert payout.account_last4 == "4821" and payout.status == "paid"
+    [credit] = fake_sim.bank.values()
+    assert credit["to_account"] == "100048214"

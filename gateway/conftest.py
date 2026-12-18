@@ -6,9 +6,11 @@ from typing import ClassVar
 
 import pytest
 from django.core.cache import cache
+from django.utils import timezone
 from jsonschema import Draft202012Validator
 from rest_framework.test import APIClient
 
+from apps.common import crypto
 from apps.merchants.models import ApiKey, Merchant
 
 CONTRACTS = Path(__file__).resolve().parent.parent / "contracts"
@@ -110,7 +112,12 @@ def valid_body(**overrides):
 
 @pytest.fixture
 def make_merchant(db):
-    def make(name="Demo Shop", status=Merchant.Status.ACTIVE, **fields):
+    def make(name="Demo Shop", status=Merchant.Status.ACTIVE, payout_account=True, **fields):
+        if payout_account:  # v2: a Kopi Bank account the bank has confirmed
+            fields = {"payout_bank": "Kopi Bank", "payout_account_name": name,
+                      "payout_account_last4": "4821",
+                      "payout_account_number_encrypted": crypto.encrypt("100048214"),
+                      "payout_account_verified_at": timezone.now()} | fields
         merchant = Merchant(name=name, status=status, **fields)
         secret = merchant.rotate_signing_secret()
         merchant.save()
@@ -139,7 +146,9 @@ class FakeSimulator:
     """
 
     APPROVE = frozenset({"4242424242424242", "5555555555554444", "4000000000003220"})
-    APPROVE_PREFIXES = ("42424200", "55555500", "40003220")  # the demo ranges (SIMULATOR-CONTRACT.md 5)
+    APPROVE_PREFIXES = ("42424200", "55555500", "40003220",  # the demo ranges (SIMULATOR-CONTRACT.md 5)
+                        "457120")  # v2: a Kopi Bank card, the only kind live payments take
+    KOPI_CARD = "4571200000074242"  # a Kopi Bank card for live payments in tests (v2)
     DECLINE: ClassVar = {"4000000000009995": "insufficient_funds",
                          "4000000000000002": "card_declined"}
     HANG = frozenset({"4000000000000119", "4000000000000127", "4000000000000135"})
@@ -159,6 +168,8 @@ class FakeSimulator:
         self.threeds = {}  # v2 3-D Secure: three_ds_id -> the bank's authentication
         self.threeds_mode = "normal"  # "normal", "hang" (the bank does not answer)
         self.bank = {}  # v2 bank sandbox: transfer_id -> credit
+        # v2 Kopi Bank accounts for the account check: number -> {kind, name, uen}
+        self.bank_accounts = {}
         self.bank_mode = "normal"  # "normal", "hang"
         self.dispute_events = []  # v2 chargebacks: the acquirer's feed
         self.disputes_mode = "normal"  # "normal", "hang"
@@ -313,6 +324,20 @@ class FakeSimulator:
 
         if self.bank_mode == "hang":
             raise httpx.ReadTimeout("no reply", request=request)
+        if request.url.path == "/sim/bank/accounts/verify":
+            account = self.bank_accounts.get(body["account_number"].replace("-", ""))
+
+            def key(text):
+                return "".join(c for c in text.lower() if c.isalnum())
+            uen = body.get("registration_number")
+            return self.reply({
+                "object": "account_verification", "bank": "Kopi Bank",
+                "found": account is not None,
+                "account_type": account and account["kind"],
+                "name_matches": bool(account) and key(account["name"]) == key(body["name"]),
+                "registration_number_matches": (None if uen is None or account is None
+                                                else uen == account.get("uen")),
+                "account_last4": body["account_number"][-4:]})
         if request.url.path == "/sim/bank/transfers":
             if body["transfer_id"] in self.bank:
                 return self.reply(self.bank[body["transfer_id"]])
@@ -325,19 +350,10 @@ class FakeSimulator:
                 "currency": "SGD", "balance_after": balance, "livemode": body["livemode"],
                 "description": f"SecurePay payout {body['transfer_id']}",
                 "created_at": "2026-11-28T05:00:00Z", "status": "credited",
-                "account_number": "•••• 4821"}
+                "account_number": "•••• " + body["account_number"][-4:],
+                "to_account": body["account_number"], "account_type": "business"}
             return self.reply(credit, 201)
-        merchant_id = request.url.path.rsplit("/", 1)[1]
-        credits = [c for c in self.bank.values() if c["merchant_id"] == merchant_id]
-        return self.reply({
-            "object": "bank_account", "bank": "Kopi Bank", "merchant_id": merchant_id,
-            "opened": bool(credits), "account_id": "acct_" + "A" * 24 if credits else None,
-            "name": "Test Shop" if credits else None,
-            "account_number": "•••• 4821" if credits else None,
-            "balance": sum(c["amount"] for c in credits), "currency": "SGD",
-            "transactions": [{k: v for k, v in c.items()
-                              if k not in ("merchant_id", "status", "account_number")}
-                             for c in reversed(credits)]})
+        return self.reply({"error": {"code": "not_found"}}, 404)
 
     def token_api(self, request, body):
         """v2 network tokens: Kopi Bank's token service (simulator apps/tokens)."""

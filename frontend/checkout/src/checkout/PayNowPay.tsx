@@ -66,7 +66,7 @@ export function PayNowStart({ sessionId, session, onUpdate, email, setEmail }: S
           <p className="muted small">Receipt to {session.customer_email_masked}</p>
         )
       )}
-      <ConsentBox id="paynow-privacy-consent" checked={consent} onChange={setConsent} error={errors.privacy_consent}>
+      <ConsentBox id="paynow-agree" checked={consent} onChange={setConsent} error={errors.privacy_consent}>
         I agree that SecurePay uses my details to process and protect this payment, as the privacy notice says.
       </ConsentBox>
       <button className="btn primary" type="submit" disabled={busy}>

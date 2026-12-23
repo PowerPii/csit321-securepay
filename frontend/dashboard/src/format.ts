@@ -76,6 +76,27 @@ export function statusLabel(status: PaymentStatus, amount = 0, refunded = 0): st
   return STATUS_LABELS[status] ?? status;
 }
 
+/** v2 simple seller view: the same statuses in a shop owner's words. */
+export const SIMPLE_STATUS_LABELS: Record<PaymentStatus, string> = {
+  created: "Waiting for shopper",
+  screening: "Checking",
+  verification_required: "Waiting for shopper",
+  processing: "Processing",
+  authorised: "Approved, not charged yet",
+  captured: "Paid",
+  declined: "Failed",
+  blocked: "Failed",
+  unresolved: "Checking with the bank",
+  cancelled: "Cancelled",
+  expired: "Not paid",
+};
+
+/** The status in plain words: "Paid", "Refunded", "Partly refunded", "Failed"... */
+export function simpleStatusLabel(status: PaymentStatus, amount = 0, refunded = 0): string {
+  if (status === "captured" && refunded > 0) return refunded >= amount ? "Refunded" : "Partly refunded";
+  return SIMPLE_STATUS_LABELS[status] ?? status;
+}
+
 /** Dark badges for settled money, outlined for everything else (wireframe Badge tones). */
 export function statusTone(status: PaymentStatus): "dark" | "neutral" {
   return status === "captured" ? "dark" : "neutral";

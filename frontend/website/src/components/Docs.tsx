@@ -2,7 +2,7 @@ import { Box, Container, Link, Table, TableBody, TableCell, TableContainer, Tabl
 import Grid from "@mui/material/Grid2";
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { Link as RouterLink, useLocation } from "react-router-dom";
-import type { Field } from "../content/apiReference";
+import { ENDPOINTS, type Field } from "../content/apiReference";
 import { brand, fonts } from "../theme";
 
 /** Text with `backticks` shown as inline code. */
@@ -268,13 +268,8 @@ export const DOCS_NAV: DocNavGroup[] = [
     base: "/developers/api",
     items: [
       { id: "basics", label: "Basics" },
-      { id: "create-payment", label: "Create a payment" },
-      { id: "get-payment", label: "Retrieve a payment" },
-      { id: "capture-payment", label: "Capture a payment" },
-      { id: "cancel-payment", label: "Cancel a payment" },
-      { id: "create-refund", label: "Refund a payment" },
-      { id: "list-refunds", label: "List refunds" },
-      { id: "get-refund", label: "Retrieve a refund" },
+      // Every endpoint section on the page, balance, payouts and issued cards included.
+      ...ENDPOINTS.map((e) => ({ id: e.id, label: e.title })),
       { id: "payment-object", label: "The Payment object" },
       { id: "refund-object", label: "The Refund object" },
       { id: "events", label: "Webhook events" },

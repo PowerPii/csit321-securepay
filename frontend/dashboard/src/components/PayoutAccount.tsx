@@ -2,11 +2,11 @@
 // Kopi Bank app and adds here. SecurePay asks Kopi Bank to confirm it before any money goes:
 // the account exists, it is personal for a personal seller and business for a business, the
 // name matches, and a business account is under the merchant's UEN.
-import { Alert, Box, Button, Stack, TextField, Typography } from "@mui/material";
+import { Alert, Box, Button, LinearProgress, Stack, TextField, Typography } from "@mui/material";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { ApiError, post, type OwnMerchant } from "../api/client";
-import { longDate } from "../format";
+import { longDate, money } from "../format";
 import { Badge, ErrorAlert, Row, Section } from "./ui";
 
 export const PAYOUT_BANK = "Kopi Bank";
@@ -113,6 +113,31 @@ export function PayoutAccountSection({ merchant }: { merchant: OwnMerchant }) {
           <ChangeForm merchant={merchant} onDone={a && confirmed ? () => setChanging(false) : undefined} />
         </Box>
       )}
+    </Section>
+  );
+}
+
+/** v2 personal seller tier (docs/v2/SIGN-UP.md): the monthly cap on live payments and how long
+ *  new money waits before it can be paid out. Shown on Go live and on Balance and payouts. */
+export function PersonalLimits({ merchant }: { merchant: OwnMerchant }) {
+  const l = merchant.limits;
+  if (!l) return null;
+  const used = l.monthly_cap ? Math.min(100, (100 * l.used_this_month) / l.monthly_cap) : 0;
+  return (
+    <Section title="Your limits as a personal seller">
+      {l.monthly_cap !== null && (
+        <>
+          <Row label="Live payments this month" value={`${money(l.used_this_month)} of ${money(l.monthly_cap)}`} />
+          <LinearProgress variant="determinate" value={used} sx={{ my: 1, height: 8, borderRadius: 4 }}
+            aria-label="Share of this month's limit used" />
+          {l.left_this_month !== null && <Row label="Left this month" value={money(l.left_this_month)} />}
+        </>
+      )}
+      <Row label="Money waits before payout" value={`${l.payout_wait_days} days`} />
+      <Typography variant="body2" color="text.secondary" mt={1}>
+        {l.payout_wait_days > 0 && `Each payment joins your payouts ${l.payout_wait_days} days after it was made. `}
+        You take payments with payment links and QR codes. API keys and webhooks come with a business account.
+      </Typography>
     </Section>
   );
 }

@@ -27,6 +27,7 @@ from apps.common.timefmt import rfc3339
 from apps.customers.service import link_payment
 from apps.events.models import EventType
 from apps.events.outbox import record_payment_event
+from apps.merchants import tiers
 from apps.passkeys import rp as passkey_rp
 from apps.passkeys.models import Passkey
 from apps.passkeys.models import WebAuthnChallenge as _Challenge
@@ -334,6 +335,7 @@ def submit(payment: Payment, request_id: str, ip: str | None = None,
 
 def _screen_and_act(payment: Payment, request_id: str, ip: str | None):
     """created -> screening -> processing | verification_required | blocked (FR-CHK-04)."""
+    tiers.check_paying(payment)  # a personal seller's monthly cap, under a merchant lock
     check_transition(PaymentStatus.CREATED, PaymentStatus.SCREENING)
     payment.status = PaymentStatus.SCREENING
     payment.submitted_at = timezone.now()

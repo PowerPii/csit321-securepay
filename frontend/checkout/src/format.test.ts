@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardBrand, countdown, initials, formatCardNumber, formatExpiry, linkTokenFromPath, luhnOk, money, parseExpiry, sessionIdFromPath } from "./format";
+import { cardBrand, countdown, expiryPassed, initials, formatCardNumber, formatExpiry, kopiBankCard, linkTokenFromPath, luhnOk, money, parseExpiry, sessionIdFromPath } from "./format";
 
 describe("sessionIdFromPath", () => {
   it("reads the session id from the hosted checkout URL", () => {
@@ -42,6 +42,28 @@ describe("card input helpers", () => {
     expect(parseExpiry("12 / 30")).toEqual({ month: 12, year: 2030 });
     expect(parseExpiry("13 / 30")).toBeNull();
     expect(parseExpiry("1")).toBeNull();
+  });
+  it("keeps the month and the last two digits when autofill gives a four-digit year", () => {
+    expect(formatExpiry("12/2030")).toBe("12 / 30");
+    expect(formatExpiry("1/2030")).toBe("01 / 30");
+    expect(formatExpiry("12 / 2030")).toBe("12 / 30");
+    expect(formatExpiry("122030")).toBe("12 / 30");
+    expect(parseExpiry(formatExpiry("12/2030"))).toEqual({ month: 12, year: 2030 });
+    // Typing one digit past "MM / YY" still keeps the first four.
+    expect(formatExpiry("12 / 305")).toBe("12 / 30");
+  });
+  it("finds an expiry month that has passed, counting the whole expiry month as valid", () => {
+    const now = new Date(2026, 11, 23); // 23 Dec 2026
+    expect(expiryPassed({ month: 11, year: 2026 }, now)).toBe(true);
+    expect(expiryPassed({ month: 12, year: 2025 }, now)).toBe(true);
+    expect(expiryPassed({ month: 12, year: 2026 }, now)).toBe(false);
+    expect(expiryPassed({ month: 1, year: 2027 }, now)).toBe(false);
+  });
+  it("knows Kopi Bank's cards by their first six digits, as the gateway does", () => {
+    expect(kopiBankCard("4571201234567890")).toBe(true);
+    expect(kopiBankCard("4571301234567890")).toBe(true);
+    expect(kopiBankCard("4242424242424242")).toBe(false);
+    expect(kopiBankCard("45713")).toBe(false);
   });
   it("counts down and stops at zero", () => {
     const now = Date.parse("2026-11-13T05:00:00Z");

@@ -8,7 +8,7 @@ const MILESTONES = [
   { id: "M1", date: "5 Nov 2026", what: "User Requirement Specification, initial version", status: "Submitted" },
   { id: "M2", date: "21 Nov 2026", what: "User Requirement Specification, final version", status: "Submitted" },
   { id: "M3", date: "12 Dec 2026", what: "Preliminary technical documentation, user manual, peer assessment and slides", status: "In progress" },
-  { id: "M4", date: "19 Dec 2026", what: "Progress report and prototype demonstration", status: "Planned" },
+  { id: "M4", date: "19 Dec 2026", what: "Progress report and prototype demonstration", status: "Demo given 17 Dec" },
   { id: "M5", date: "13 Feb 2027", what: "Preliminary product, draft manuals, source code, video and slides", status: "Planned" },
   { id: "M6", date: "20 Feb 2027", what: "Final manuals, peer assessment, slides and reflective diaries", status: "Planned" },
 ];
@@ -46,7 +46,7 @@ export default function Project() {
       <PageHero
         overline="Project progress · FYP-26-S4-36"
         title="Where our final-year project stands"
-        lead="Our schedule, course milestones and meeting record for CSIT321. Last updated 27 November 2026 (week 8 of 20)."
+        lead="Our schedule, course milestones and meeting record for CSIT321. Last updated 23 December 2026 (week 12 of 20)."
       />
 
       <Section>

@@ -5,7 +5,7 @@ import { Row } from "../ui";
 import { CheckIcon, CrossIcon, WarnIcon, ClockIcon } from "./icons";
 import { PAYNOW_NAME } from "./PayNowPay";
 
-const AUTO_RETURN_SECONDS = 5;
+export const AUTO_RETURN_SECONDS = 12;
 
 export function Checking({ session }: { session: Session }) {
   return (
@@ -27,6 +27,26 @@ export function Approved({ session }: { session: Session }) {
   const [left, setLeft] = useState(AUTO_RETURN_SECONDS);
   const [stay, setStay] = useState(false);
   const returned = useRef(false);
+  useEffect(() => {
+    // A shopper reading the receipt or pressing anything keeps the page: any tap, click or
+    // key, or focus on a control, stops the automatic return. (The page moving focus to the
+    // heading when the payment is approved is not the shopper, so it does not count.)
+    if (stay) return;
+    const keep = () => setStay(true);
+    const focused = (e: FocusEvent) => {
+      if ((e.target as Element | null)?.closest?.("a, button, input, select, textarea, summary")) keep();
+    };
+    document.addEventListener("pointerdown", keep);
+    document.addEventListener("touchstart", keep, { passive: true });
+    document.addEventListener("keydown", keep);
+    document.addEventListener("focusin", focused);
+    return () => {
+      document.removeEventListener("pointerdown", keep);
+      document.removeEventListener("touchstart", keep);
+      document.removeEventListener("keydown", keep);
+      document.removeEventListener("focusin", focused);
+    };
+  }, [stay]);
   useEffect(() => {
     // WCAG 2.2.1: a time limit the customer can turn off ("Stay on this page").
     if (stay) return;
@@ -130,7 +150,11 @@ export function NotCompleted({ session }: { session: Session }) {
         {v.icon === "cross" ? <CrossIcon /> : v.icon === "warn" ? <WarnIcon /> : <ClockIcon />}
         {v.title}
       </h1>
-      {session.payment_method === "paynow" && session.paynow ? (
+      {session.payment_method === "paynow" && session.paynow && session.result === "expired" ? (
+        // The checkout ended while the code was open and the bank did not answer the stop, so
+        // nobody knows yet whether the shopper paid: never say they did.
+        <p className="muted">If you paid this by PayNow, Kopi Bank gives the money back to your account. Return to {m} to start the payment again.</p>
+      ) : session.payment_method === "paynow" && session.paynow ? (
         // The shopper paid at Kopi Bank, so money did leave their account: the bank gives it back.
         <p className="muted">Kopi Bank gives the money you paid by PayNow back to your account.{session.result === "declined" ? " You can try a card instead." : ""}</p>
       ) : (

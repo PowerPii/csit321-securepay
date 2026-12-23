@@ -20,6 +20,8 @@ merchant revision, docs/v2/SIGN-UP.md).
 """
 import re
 
+from django.conf import settings
+from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.core.validators import URLValidator
 from django.db import IntegrityError, transaction
@@ -32,6 +34,7 @@ from apps.audit.models import AuditEvent
 from apps.audit.models import record as audit
 from apps.common import crypto
 from apps.common.errors import ApiError, invalid
+from apps.common.throttling import counter_lock
 from apps.merchants.models import LiveApplication, Merchant
 from apps.merchants.registration import UEN_PATTERN
 
@@ -134,11 +137,26 @@ def _bank(body: dict) -> dict:
     return {"bank": PAYOUT_BANK, "account_name": name, "account_number": number}
 
 
-def _confirm(account: dict, seller_type: str, registration_number: str = "") -> dict:
+def _count_check(merchant: Merchant) -> None:
+    """At most PAYOUT_ACCOUNT_CHECKS_PER_HOUR Kopi Bank account checks per merchant an hour."""
+    limit = settings.GATEWAY_RULES["PAYOUT_ACCOUNT_CHECKS_PER_HOUR"]
+    key = f"payout-account-checks:{merchant.public_id}"
+    with counter_lock(key):
+        used = cache.get(key, 0)
+        if used >= limit:
+            raise ApiError(429, "too_many_account_checks", "You've checked several Kopi Bank "
+                           "accounts in the last hour. Try again in an hour.")
+        cache.set(key, used + 1, 3600)
+
+
+def _confirm(account: dict, seller_type: str, registration_number: str = "", *,
+             merchant: Merchant | None = None) -> dict:
     """Ask Kopi Bank whether payouts can go to this account; the fields to keep if so."""
     from apps.ledger import bank
     from apps.ledger.payouts import unavailable
 
+    if merchant is not None:
+        _count_check(merchant)
     try:
         answer = bank.verify(account["account_number"], account["account_name"],
                              registration_number)
@@ -250,30 +268,43 @@ def request_pending() -> ApiError:
     return ApiError(409, "live_request_pending", "A request is already waiting for review.")
 
 
+def _go_live_checks(merchant: Merchant, body: dict) -> tuple[dict, str, str]:
+    """(account, website, uen) once the request may go ahead. Raises otherwise."""
+    _need_active(merchant)
+    if merchant.live_status == Merchant.LiveStatus.APPROVED:
+        raise ApiError(409, "already_live", "This merchant is already live.")
+    if pending(merchant):
+        raise request_pending()
+    if body.get("confirmed") is not True:
+        raise invalid("missing_field", "Confirm that these details are correct.",
+                      param="confirmed")
+    account = _bank(body)
+    website = _website(body)
+    uen = ""
+    if merchant.is_personal:
+        if merchant.identity_verified_at is None:
+            raise ApiError(409, "identity_not_verified", "Confirm your identity with "
+                           "Singpass before you go live.")
+        _own_name(account, merchant)
+    else:
+        uen = _uen(body, required=True)
+        if _uen_taken(uen, merchant):
+            raise uen_taken_error()
+    return account, website, uen
+
+
 def submit_go_live(staff, body: dict, request_id: str = "") -> LiveApplication:
+    merchant = Merchant.objects.get(pk=staff.merchant_id)
+    account, website, uen = _go_live_checks(merchant, body)
+    seller_type = merchant.seller_type
+    # Outside the lock: it calls the bank (up to 5 s), and every other write to the merchant
+    # would wait for it. The checks run again under the lock below.
+    bank = _confirm(account, seller_type, uen, merchant=merchant)
     with transaction.atomic():
         merchant = _locked(staff.merchant_id)
-        _need_active(merchant)
-        if merchant.live_status == Merchant.LiveStatus.APPROVED:
-            raise ApiError(409, "already_live", "This merchant is already live.")
-        if pending(merchant):
-            raise request_pending()
-        if body.get("confirmed") is not True:
-            raise invalid("missing_field", "Confirm that these details are correct.",
-                          param="confirmed")
-        account = _bank(body)
-        website = _website(body)
-        uen = ""
-        if merchant.is_personal:
-            if merchant.identity_verified_at is None:
-                raise ApiError(409, "identity_not_verified", "Confirm your identity with "
-                               "Singpass before you go live.")
-            _own_name(account, merchant)
-        else:
-            uen = _uen(body, required=True)
-            if _uen_taken(uen, merchant):
-                raise uen_taken_error()
-        bank = _confirm(account, merchant.seller_type, uen)
+        if merchant.seller_type != seller_type:
+            raise ApiError(409, "merchant_changed", "Your account changed. Try again.")
+        _go_live_checks(merchant, body)
         application = _new_application(
             merchant, staff, LiveApplication.Kind.GO_LIVE, merchant.seller_type,
             business_name=merchant.name, registration_number=uen, website=website, **bank)
@@ -313,7 +344,8 @@ def set_payout_account(staff, body: dict, request_id: str = "") -> Merchant:
                            "before you add a payout account.")
         _own_name(account, merchant)
     uen = merchant.registration_number
-    confirmed = _confirm(account, seller_type, uen)  # outside the lock: it calls the bank
+    # Outside the lock: it calls the bank.
+    confirmed = _confirm(account, seller_type, uen, merchant=merchant)
     with transaction.atomic():
         merchant = _locked(staff.merchant_id)
         _need_active(merchant)
@@ -347,8 +379,8 @@ def submit_upgrade(staff, body: dict, request_id: str = "") -> Merchant:
     name = _text(body, "business_name", "business name", 120)
     uen = _uen(body, required=True)
     website = _website(body)
-    with transaction.atomic():
-        merchant = _locked(staff.merchant_id)
+
+    def checks(merchant):
         _need_active(merchant)
         if not merchant.is_personal:
             raise ApiError(409, "already_business", "This account is already a business.")
@@ -356,20 +388,41 @@ def submit_upgrade(staff, body: dict, request_id: str = "") -> Merchant:
             raise request_pending()
         if _uen_taken(uen, merchant):
             raise uen_taken_error()
-        if merchant.live_status != Merchant.LiveStatus.APPROVED:
+
+    merchant = Merchant.objects.get(pk=staff.merchant_id)
+    checks(merchant)
+    bank = None
+    if merchant.live_status == Merchant.LiveStatus.APPROVED:
+        # Live: an administrator checks the UEN and the business account first. Ask the bank
+        # outside the lock (it can take seconds), then check everything again under it.
+        bank = _confirm(_bank(body), Merchant.SellerType.BUSINESS, uen, merchant=merchant)
+    with transaction.atomic():
+        merchant = _locked(staff.merchant_id)
+        checks(merchant)
+        if (merchant.live_status == Merchant.LiveStatus.APPROVED) != (bank is not None):
+            raise ApiError(409, "merchant_changed", "Your account changed. Try again.")
+        if bank is None:
             # Still in test mode: nothing live depends on the details, so switch now and let
-            # the go-live request check the UEN.
+            # the go-live request check the UEN. The personal payout account cannot take a
+            # business's payouts, so it goes; the business adds its own (review, 23 Dec 2026).
             merchant.seller_type = Merchant.SellerType.BUSINESS
             merchant.name = name
+            merchant.registration_number = uen
             merchant.website = website or merchant.website
+            merchant.payout_bank = merchant.payout_account_name = ""
+            merchant.payout_account_last4 = merchant.payout_account_number_encrypted = ""
+            merchant.payout_account_verified_at = None
             if merchant.live_status == Merchant.LiveStatus.REJECTED:
                 merchant.live_status = Merchant.LiveStatus.NOT_STARTED
                 merchant.live_status_reason = ""
-            merchant.save()
+            try:
+                with transaction.atomic():
+                    merchant.save()
+            except IntegrityError:  # the same UEN saved by another merchant a moment ago
+                raise uen_taken_error() from None
             _audit("merchant.upgraded", staff, merchant, request_id=request_id,
                    registration_number=uen, reviewed=False)
             return merchant
-        bank = _confirm(_bank(body), Merchant.SellerType.BUSINESS, uen)
         application = _new_application(
             merchant, staff, LiveApplication.Kind.UPGRADE, Merchant.SellerType.BUSINESS,
             business_name=name, registration_number=uen, website=website, **bank)

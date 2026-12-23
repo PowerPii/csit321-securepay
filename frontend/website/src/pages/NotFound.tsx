@@ -1,10 +1,10 @@
 import { Button, Container, Stack, Typography } from "@mui/material";
 import { Link as RouterLink } from "react-router-dom";
-import { usePageTitle } from "../components/usePageTitle";
+import { usePageMeta } from "../components/usePageTitle";
 import { fonts } from "../theme";
 
 export default function NotFound() {
-  usePageTitle("Page not found");
+  usePageMeta("Page not found", undefined, { noindex: true });
   return (
     <Container maxWidth="sm" sx={{ py: { xs: 12, md: 18 }, textAlign: "center" }}>
       <Typography sx={{ fontFamily: fonts.mono, color: "text.secondary", mb: 2 }}>404 resource_not_found</Typography>

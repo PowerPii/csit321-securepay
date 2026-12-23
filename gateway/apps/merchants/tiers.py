@@ -15,14 +15,19 @@ from datetime import datetime, time
 from zoneinfo import ZoneInfo
 
 from django.conf import settings
-from django.db.models import Sum
+from django.db.models import Q, Sum
 from django.utils import timezone
 
 from apps.common.errors import ApiError
 
 SINGAPORE = ZoneInfo("Asia/Singapore")
-# A payment that ended without money moving does not count toward the monthly cap.
-NOT_COUNTED = ("declined", "blocked", "cancelled", "expired")
+# A payment that ended without money moving does not count toward the monthly cap, and nor
+# does one nobody has paid yet: opening a payment link makes a `created` payment, and counting
+# those let anyone with the link fill a seller's cap without paying (review, 23 Dec 2026).
+NOT_COUNTED = ("created", "declined", "blocked", "cancelled", "expired")
+# Shown to shoppers instead of the seller's own message, which says how much is left.
+SHOPPER_LIMIT_MESSAGE = ("This shop can't take this payment right now. No money was taken. "
+                         "Please contact the shop.")
 
 
 def monthly_cap() -> int | None:
@@ -43,15 +48,23 @@ def month_start(now=None) -> datetime:
     return datetime.combine(local.date().replace(day=1), time.min, tzinfo=SINGAPORE)
 
 
-def month_total(merchant, now=None) -> int:
-    """SGD cents of this month's live payments that may still take or have taken money."""
+def month_total(merchant, now=None, *, exclude_pk=None) -> int:
+    """SGD cents of this month's live payments that took money or are taking it now.
+
+    Counted: every payment a shopper has submitted that did not fail, and a `created` one
+    whose shopper has a PayNow QR open (the bank may be paying it as we speak). A `created`
+    payment nobody has paid yet is not counted; `check_paying` checks again, under a lock on
+    the merchant, the moment its shopper pays.
+    """
     from apps.payments.models import Payment
 
-    total = (Payment.objects.filter(merchant=merchant, livemode=True,
-                                    created_at__gte=month_start(now))
-             .exclude(status__in=NOT_COUNTED)
-             .aggregate(total=Sum("settlement_amount"))["total"])
-    return total or 0
+    paynow_open = Q(status="created", payment_method="paynow") & ~Q(paynow_request_id="")
+    rows = (Payment.objects.filter(merchant=merchant, livemode=True,
+                                   created_at__gte=month_start(now))
+            .filter(~Q(status__in=NOT_COUNTED) | paynow_open))
+    if exclude_pk is not None:
+        rows = rows.exclude(pk=exclude_pk)
+    return rows.aggregate(total=Sum("settlement_amount"))["total"] or 0
 
 
 def not_live() -> ApiError:
@@ -73,6 +86,22 @@ def check_new_payment(merchant, *, livemode: bool, settlement_amount: int) -> No
                            f"Personal sellers can take up to {_dollars(cap)} a month. "
                            f"{_dollars(max(cap - used, 0))} is left this month.",
                            param="amount")
+
+
+def check_paying(payment) -> None:
+    """Raise unless a personal seller's cap still has room for this payment, now that its
+    shopper pays (card submit, or a PayNow QR). Call inside the caller's transaction: the
+    merchant row is locked so two shoppers paying at once cannot both use the last room.
+    The shopper gets a plain message; the seller's own amounts stay on the dashboard."""
+    from apps.merchants.models import Merchant
+
+    cap = monthly_cap()
+    if not payment.livemode or cap is None or not payment.merchant.is_personal:
+        return
+    Merchant.objects.select_for_update().filter(pk=payment.merchant_id).first()
+    used = month_total(payment.merchant, exclude_pk=payment.pk)
+    if used + payment.settlement_amount > cap:
+        raise ApiError(409, "monthly_limit_reached", SHOPPER_LIMIT_MESSAGE)
 
 
 def limits(merchant) -> dict | None:

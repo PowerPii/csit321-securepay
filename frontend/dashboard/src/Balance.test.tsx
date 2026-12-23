@@ -9,11 +9,11 @@ const json = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });
 
 function mockFetch(routes: Record<string, (body?: unknown) => Response>) {
-  const calls: { url: string; method: string; body?: unknown }[] = [];
+  const calls: { url: string; method: string; body?: unknown; headers: Record<string, string> }[] = [];
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     const method = init?.method ?? "GET";
     const body = init?.body ? JSON.parse(String(init.body)) : undefined;
-    calls.push({ url, method, body });
+    calls.push({ url, method, body, headers: (init?.headers ?? {}) as Record<string, string> });
     const key = `${method} ${url.replace(/^\/internal/, "").split("?")[0]}`;
     const reply = routes[key];
     if (!reply) throw new Error(`unexpected ${key}`);
@@ -160,6 +160,8 @@ describe("Balance", () => {
     fireEvent.click(screen.getByRole("button", { name: "Pay out" }));
     expect(await screen.findByText("Paid out S$ 50.00 to your Kopi Bank account ending 4821.")).toBeTruthy();
     expect(calls.filter((c) => c.method === "POST").map((c) => c.body)).toEqual([{ amount: 5000, mode: "test" }]);
+    // The gateway pays once per key, so a double click or a retry can't pay twice.
+    expect(calls.find((c) => c.method === "POST")!.headers["Idempotency-Key"]).toMatch(/^dash-payout-/);
     await waitFor(() => expect(screen.getByText("S$ 54.22")).toBeTruthy());
   });
 
@@ -206,6 +208,69 @@ describe("Balance", () => {
       { bank: "Kopi Bank", account_name: "Volt & Co. Pte. Ltd.", account_number: "000-00000-0" },
       { bank: "Kopi Bank", account_name: "Volt & Co. Pte. Ltd.", account_number: "482-10482-1" },
     ]);
+  });
+
+  it("puts the Kopi Bank account first and says why Pay out waits until it is confirmed (v2)", async () => {
+    mockFetch({
+      "GET /me": () => json(operator),
+      "GET /balance": () => json(merchantBalance),
+      "GET /ledger/entries": () => json(entries),
+      "GET /payouts": () => json(noPayouts),
+      "GET /settlements": () => json(noFiles),
+      "GET /merchant": () => json(ownMerchant(null)),
+      "GET /statements": () => json(noStatements),
+    });
+    at("/balance");
+    const reason = await screen.findByText("Add and confirm your Kopi Bank account first: payouts can only go there.");
+    const payOut = screen.getByRole("button", { name: "Pay out" }) as HTMLButtonElement;
+    expect(payOut.disabled).toBe(true);
+    expect(payOut.getAttribute("aria-describedby")).toBe(reason.id);
+    const account = screen.getByRole("heading", { name: "Payouts go to" });
+    const tiles = screen.getByText("Available to pay out");
+    expect(account.compareDocumentPosition(tiles) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await expectAccessible();
+  });
+
+  it("keeps the simple view to balances, payouts and statements, with the accounting behind a button (v2)", async () => {
+    const seller = { ...operator, developer_tools: false,
+      merchant: { ...operator.merchant, seller_type: "personal", live_status: "approved" } };
+    mockFetch({
+      "GET /me": () => json(seller),
+      "GET /balance": () => json({ ...merchantBalance,
+        auto_payout: { hour_sgt: 9, next_run_at: "2026-12-24T01:00:00Z", wait_days: 7 } }),
+      "GET /ledger/entries": () => json(entries),
+      "GET /payouts": () => json({ ...noPayouts, count: 1, data: [
+        { id: "po_9", object: "payout", amount: 5000, currency: "SGD", status: "paid", bank_reference: "KB-1",
+          arrived_at: "2026-12-20T01:05:00Z", account_last4: "4821", merchant_id: "mer_1",
+          created_at: "2026-12-20T01:00:00Z", automatic: true }] }),
+      "GET /settlements": () => json(noFiles),
+      "GET /merchant": () => json({ ...ownMerchant(), seller_type: "personal",
+        limits: { monthly_cap: 200000, used_this_month: 125000, left_this_month: 75000, payout_wait_days: 7 } }),
+      "GET /statements": () => json(noStatements),
+    });
+    at("/balance");
+    expect(await screen.findByRole("heading", { level: 1, name: "Balance and payouts" })).toBeTruthy();
+    expect(await screen.findByText(/per payment\. 10% of each payment is held/)).toBeTruthy();
+    expect(screen.getByText(/goes to your Kopi Bank account by itself every day after 9 am \(Singapore time\)/)).toBeTruthy();
+    expect(await screen.findByText("Your limits as a personal seller")).toBeTruthy();
+    expect(screen.getByText("S$ 1,250.00 of S$ 2,000.00")).toBeTruthy();
+    expect(screen.getByText("S$ 750.00")).toBeTruthy();
+    expect(screen.getByText("7 days")).toBeTruthy();
+    expect(within(await screen.findByRole("table", { name: "Payouts" })).getByText("Automatic")).toBeTruthy();
+    expect(screen.getByRole("table", { name: "Monthly statements" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /How this works/ }).getAttribute("href"))
+      .toBe("https://www.securepaysg.me/help/getting-paid");
+    expect(screen.queryByRole("table", { name: "Ledger entries" })).toBeNull();
+    expect(screen.queryByRole("table", { name: "Settlement files" })).toBeNull();
+    await expectAccessible();
+
+    const toggle = screen.getByRole("button", { name: "Show accounting details" });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    const ledger = await screen.findByRole("table", { name: "Ledger entries" });
+    expect(await within(ledger).findByRole("button", { name: "Open Payment received jrn_1" })).toBeTruthy();
+    expect(screen.getByRole("table", { name: "Settlement files" })).toBeTruthy();
   });
 
   it("offers a PDF statement for each month in the selected mode", async () => {

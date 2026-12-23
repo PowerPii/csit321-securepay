@@ -1,10 +1,10 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { getMe, type Customer } from "../accountApi";
 import { addCard, ApiError, getSavedCards, getSession, submit, type CheckoutSavedCard } from "../api";
-import { brandName, cardBrand, countdown, digitsOnly, formatCardNumber, formatExpiry, luhnOk, money, parseExpiry } from "../format";
+import { brandName, cardBrand, countdown, digitsOnly, expiryPassed, formatCardNumber, formatExpiry, kopiBankCard, luhnOk, money, parseExpiry } from "../format";
 import { passkeysSupported } from "../passkeys";
 import { ConsentBox } from "../Privacy";
-import { Field, invalidProps } from "../ui";
+import { ErrorSummary, Field, fieldErrorCount, invalidProps } from "../ui";
 import { LockIcon } from "./icons";
 import { PayNowStart } from "./PayNowPay";
 import { SavedCardPay } from "./SavedCardPay";
@@ -18,13 +18,16 @@ export function CardForm({
   session,
   onUpdate,
   formError,
-}: SessionFormProps & { formError?: string }) {
+  notice,
+}: SessionFormProps & { formError?: string; notice?: string }) {
   const [email, setEmail] = useState("");
   const [number, setNumber] = useState("");
   const [expiry, setExpiry] = useState("");
   const [cvc, setCvc] = useState("");
-  const [name, setName] = useState(""); // shown as in the wireframe; not sent, the simulator does not need it
+  // Optional and never sent: it is here for the browser's card autofill, as in the wireframe.
+  const [name, setName] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>(formError ? { form: formError } : {});
+  const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
   const now = useSessionExpiry({ sessionId, session, onUpdate });
   const [customer, setCustomer] = useState<Customer | null>(null);
@@ -35,7 +38,17 @@ export function CardForm({
   // v2 simulated PayNow (docs/v2/PAYNOW.md): SGD payments only.
   const [method, setMethod] = useState<"card" | "paynow">("card");
   const paynowOffered = session.currency === "SGD" && session.payment_method !== undefined;
-  const brand = cardBrand(digitsOnly(number));
+  const digits = digitsOnly(number);
+  const brand = cardBrand(digits);
+  // Live payments take only Kopi Bank's cards (gateway/apps/vault/accepted.py, same wording):
+  // say so as soon as the first six digits show another card, not after Pay.
+  const notAccepted = paynowOffered
+    ? "This card can't be used here. Pay with a Kopi Bank card, or with PayNow."
+    : "This card can't be used here. Pay with a Kopi Bank card.";
+  const wrongBank = session.livemode === true && digits.length >= 6 && !kopiBankCard(digits);
+  // A refusal from Pay goes once the number is changed to a Kopi Bank card.
+  const staleRefusal = session.livemode === true && errors.number === notAccepted && !wrongBank;
+  const numberError = (staleRefusal ? undefined : errors.number) ?? (wrongBank ? notAccepted : undefined);
 
   useEffect(() => {
     // Signed in to a SecurePay account on this browser (C10): the payment joins its history
@@ -57,10 +70,12 @@ export function CardForm({
   function check(): Record<string, string> {
     const e: Record<string, string> = {};
     if (session.email_required && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) e.email = "Enter a valid email address.";
-    if (!luhnOk(digitsOnly(number))) e.number = "Enter a valid card number.";
-    if (!parseExpiry(expiry)) e.expiry = "Enter the expiry date as MM / YY.";
+    if (!luhnOk(digits)) e.number = "Enter a valid card number.";
+    else if (wrongBank) e.number = notAccepted;
+    const exp = parseExpiry(expiry);
+    if (!exp) e.expiry = "Enter the expiry date as MM / YY.";
+    else if (expiryPassed(exp)) e.expiry = "This card has expired. Check the expiry date, or use another card.";
     if (!/^\d{3,4}$/.test(cvc)) e.cvc = "Enter the 3 or 4 digit security code.";
-    if (!name.trim()) e.name = "Enter the name shown on the card.";
     if (!consent) e.privacy_consent = "Tick the box above to agree to the privacy notice, then press Pay.";
     return e;
   }
@@ -69,6 +84,7 @@ export function CardForm({
     ev.preventDefault();
     const found = check();
     setErrors(found);
+    if (fieldErrorCount(found)) setAttempt((n) => n + 1);
     if (Object.keys(found).length || busy) return;
     const exp = parseExpiry(expiry)!;
     setBusy(true);
@@ -157,6 +173,8 @@ export function CardForm({
     <form className="form" onSubmit={onSubmit} noValidate aria-labelledby="card-form-title">
       <h1 id="card-form-title" className="sr-only">Pay {money(session.amount, session.currency)} to {session.merchant.name} by card</h1>
       {errors.form && <p className="alert" role="alert">{errors.form}</p>}
+      {notice && !errors.form && <p className="box grey small" role="status">{notice}</p>}
+      <ErrorSummary count={fieldErrorCount(errors)} attempt={attempt} />
       {customer && (
         <p className="muted small" role="status">
           Signed in as {customer.full_name}. This payment will appear in your payment history.
@@ -172,16 +190,22 @@ export function CardForm({
           <p className="muted small">Receipt to {session.customer_email_masked}</p>
         )
       )}
-      <Field label="Card number" error={errors.number} id="number">
+      <Field label="Card number" error={numberError} id="number">
         <div className="card-input">
           <input id="number" inputMode="numeric" autoComplete="cc-number" placeholder="1234 5678 9012 3456"
-            {...invalidProps("number", errors.number, "card-brands")}
+            {...invalidProps("number", numberError, "card-brands")}
             value={number} onChange={(e) => setNumber(formatCardNumber(e.target.value))} />
           {brand && <span className={`card-chip ${brand}`} data-testid="card-brand">{brandName(brand)}</span>}
         </div>
         <span id="card-brands" className="card-brands muted tiny">
-          <span className="card-chip visa">Visa</span>
-          <span className="card-chip mastercard">Mastercard</span>
+          {session.livemode ? (
+            <><span className="card-chip visa">Visa</span> Kopi Bank cards</>
+          ) : (
+            <>
+              <span className="card-chip visa">Visa</span>
+              <span className="card-chip mastercard">Mastercard</span>
+            </>
+          )}
         </span>
       </Field>
       <div className="pair">
@@ -194,7 +218,7 @@ export function CardForm({
             value={cvc} onChange={(e) => setCvc(digitsOnly(e.target.value))} />
         </Field>
       </div>
-      <Field label="Name on card" error={errors.name} id="name">
+      <Field label="Name on card (optional)" id="name">
         <input id="name" autoComplete="cc-name" placeholder="As shown on card"
           value={name} onChange={(e) => setName(e.target.value)} />
       </Field>

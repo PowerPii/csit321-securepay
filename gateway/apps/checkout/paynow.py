@@ -34,6 +34,7 @@ from apps.common.errors import ApiError, invalid
 from apps.common.timefmt import rfc3339
 from apps.customers.service import link_payment
 from apps.events import signing
+from apps.merchants import tiers
 from apps.payments import processor
 from apps.payments.models import OutcomeReason, Payment
 from apps.payments.processing import apply_authorise_answer
@@ -142,6 +143,11 @@ def start(payment: Payment, body: dict, request_id: str) -> Payment:
         raise invalid("privacy_consent_required", "Agree to the privacy notice to pay.",
                       param="privacy_consent")
     email = None if payment.customer_email else checkout._clean_email(body.get("email"))
+    if not payment.paynow_request_id:
+        # A personal seller's monthly cap. An open QR counts toward it from here on
+        # (tiers.month_total), so the next shopper's check sees this one.
+        with transaction.atomic():
+            tiers.check_paying(payment)
 
     if payment.paynow_request_id:  # a reload, or a second tab: the same QR if still usable
         try:

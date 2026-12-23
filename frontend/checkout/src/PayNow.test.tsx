@@ -108,6 +108,53 @@ describe("PayNow at the checkout", () => {
     render(<App path={`/pay/${SID}`} />);
     fireEvent.click(await screen.findByRole("button", { name: "Pay by card instead" }));
     expect(await screen.findByLabelText("Card number")).toBeTruthy();
+    expect(screen.queryByText(/That PayNow code ended/)).toBeNull();
+  });
+
+  it("checks at once when the shopper comes back to the page, one request at a time", async () => {
+    let checks = 0;
+    mockFetch({ [SID]: () => json(waiting()), "/paynow/check": () => { checks += 1; return json(paid); } });
+    render(<App path={`/pay/${SID}`} />);
+    await screen.findByText("Scan to pay with PayNow");
+    fireEvent.focus(window);
+    fireEvent.focus(window); // still waiting for the first reply: no second request
+    expect(await screen.findByText("Payment successful")).toBeTruthy();
+    expect(checks).toBe(1);
+  });
+
+  it("waits for each reply before asking again", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let checks = 0;
+    let answer: (r: Response) => void = () => undefined;
+    mockFetch({
+      [SID]: () => json(waiting()),
+      "/paynow/check": () => { checks += 1; return new Promise<Response>((r) => { answer = r; }) as unknown as Response; },
+    });
+    render(<App path={`/pay/${SID}`} />);
+    await screen.findByText("Scan to pay with PayNow");
+    await act(() => vi.advanceTimersByTimeAsync(PAYNOW_POLL_MS * 4));
+    expect(checks).toBe(1); // the bank has not answered yet
+    await act(async () => { answer(json(waiting())); });
+    await act(() => vi.advanceTimersByTimeAsync(PAYNOW_POLL_MS + 1000));
+    expect(checks).toBe(2);
+  });
+
+  it("says once that the code ended when the QR closes without a payment", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    mockFetch({ [SID]: () => json(waiting()), "/paynow/check": () => json(session()) });
+    render(<App path={`/pay/${SID}`} />);
+    await screen.findByText("Scan to pay with PayNow");
+    await act(() => vi.advanceTimersByTimeAsync(PAYNOW_POLL_MS));
+    const notice = await screen.findByText("That PayNow code ended, so nothing was paid. Pay by card, or get a new code.");
+    expect(notice.getAttribute("role")).toBe("status");
+    expect(screen.getByLabelText("Card number")).toBeTruthy();
+  });
+
+  it("does not say the shopper paid when the checkout ended with the code still open", async () => {
+    mockFetch({ [SID]: () => json({ ...paid, result: "expired", status: "expired" }) });
+    render(<App path={`/pay/${SID}`} />);
+    expect(await screen.findByText(/If you paid this by PayNow, Kopi Bank gives the money back/)).toBeTruthy();
+    expect(screen.queryByText(/Kopi Bank gives the money you paid/)).toBeNull();
   });
 
   it("says the bank gives the money back when a paid PayNow payment does not go ahead", async () => {

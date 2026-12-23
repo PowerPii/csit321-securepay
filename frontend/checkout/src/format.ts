@@ -29,9 +29,14 @@ export function formatCardNumber(value: string): string {
   return digitsOnly(value).slice(0, 19).replace(/(\d{4})(?=\d)/g, "$1 ");
 }
 
-/** "1230" or "12/30" -> "12 / 30". */
+/** "1230" or "12/30" -> "12 / 30". Autofill may give a four-digit year ("12/2030",
+ *  "1/2030", "122030"): keep the month and the last two digits of the year. */
 export function formatExpiry(value: string): string {
-  const d = digitsOnly(value).slice(0, 4);
+  const full = value.match(/^\s*(\d{1,2})\s*\/\s*(20\d{2})\s*$/);
+  const raw = digitsOnly(value);
+  const d = full ? full[1].padStart(2, "0") + full[2].slice(2)
+    : raw.length === 6 && raw.slice(2, 4) === "20" ? raw.slice(0, 2) + raw.slice(4)
+    : raw.slice(0, 4);
   return d.length > 2 ? `${d.slice(0, 2)} / ${d.slice(2)}` : d;
 }
 
@@ -41,6 +46,18 @@ export function parseExpiry(value: string): { month: number; year: number } | nu
   const month = Number(d.slice(0, 2));
   if (month < 1 || month > 12) return null;
   return { month, year: 2000 + Number(d.slice(2)) };
+}
+
+/** True once the card's month has passed: a card is good to the end of its expiry month. */
+export function expiryPassed({ month, year }: { month: number; year: number }, now = new Date()): boolean {
+  return year < now.getFullYear() || (year === now.getFullYear() && month < now.getMonth() + 1);
+}
+
+/** Live payments take only Kopi Bank's cards: the same BINs as gateway/apps/vault/accepted.py. */
+export const KOPI_BANK_BINS = ["457120", "457130"]; // virtual cards, debit cards
+
+export function kopiBankCard(digits: string): boolean {
+  return KOPI_BANK_BINS.includes(digits.slice(0, 6));
 }
 
 export function luhnOk(digits: string): boolean {

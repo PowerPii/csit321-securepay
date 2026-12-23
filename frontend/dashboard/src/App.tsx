@@ -1,7 +1,7 @@
 // One SPA with role-based routes for merchant operators, administrators and analysts.
 // The backend stays the authority on permissions; routes here only hide what a role can't use.
 import { CssBaseline, ThemeProvider } from "@mui/material";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MutationCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { ApiError } from "./api/client";
@@ -14,7 +14,15 @@ import {
 import { theme } from "./theme";
 
 function makeQueryClient(): QueryClient {
-  const client = new QueryClient({
+  const client: QueryClient = new QueryClient({
+    // The same for an action (a refund, a payout) that comes back 401, once signed in.
+    mutationCache: new MutationCache({
+      onError: (error) => {
+        if (error instanceof ApiError && error.status === 401 && client.getQueryData(["me"])) {
+          client.invalidateQueries({ queryKey: ["me"] });
+        }
+      },
+    }),
     defaultOptions: {
       queries: {
         // Client errors are final; only server errors are retried.

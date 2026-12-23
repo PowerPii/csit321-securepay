@@ -214,3 +214,32 @@ def test_staff_payout_list_marks_automatic_payouts(shop, other_shop, fake_sim, s
     # Another merchant's operator sees none of them.
     other = staff_client(Role.MERCHANT_OPERATOR, merchant=other_shop.merchant)
     assert other.get("/internal/payouts").json()["data"] == []
+
+
+def test_merchants_with_no_account_do_not_hold_up_the_rest(make_merchant, fake_sim, settings):
+    # Review, 23 Dec 2026: accounts that can never be paid (no Kopi Bank account yet) used to
+    # take the whole batch on every run, so the merchants after them were never paid.
+    for i in range(4):
+        waiting = make_merchant(name=f"No Account {i}", payout_account=False)
+        captured_payment(waiting)
+    paid_shop = make_merchant(name="Has Account")
+    captured_payment(paid_shop)
+    run_at = sgt(settings.GATEWAY_RULES["AUTO_PAYOUT_HOUR_SGT"])
+    assert auto_payouts.pay_due(now=run_at, limit=2) == 1
+    assert list(Payout.objects.values_list("merchant_id", flat=True)) == [paid_shop.merchant.pk]
+
+
+def test_a_double_tap_on_pay_out_pays_out_once(shop, fake_sim, staff_client):
+    captured_payment(shop)
+    operator = staff_client("merchant_operator", merchant=shop.merchant)
+
+    def send(key="dash-payout-0001"):
+        return operator.post("/internal/payouts", {"amount": 1000},
+                             content_type="application/json", headers={"Idempotency-Key": key})
+
+    first, second = send(), send()
+    assert (first.status_code, second.status_code) == (201, 200)
+    assert first.json()["id"] == second.json()["id"]
+    assert Payout.objects.count() == 1
+    assert send("dash-payout-0002").status_code == 201
+    assert Payout.objects.count() == 2

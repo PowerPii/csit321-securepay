@@ -58,7 +58,8 @@ def next_run(now=None) -> datetime:
 
 
 def _candidates(day: date):
-    """Available accounts with money in them and no automatic payout yet today."""
+    """Available accounts with money in them, a confirmed Kopi Bank account to pay into, and
+    no automatic payout yet today."""
     done = Payout.objects.filter(merchant=OuterRef("merchant"), livemode=OuterRef("livemode"),
                                  currency=OuterRef("currency"), scheduled_for=day)
     accounts = (LedgerAccount.objects
@@ -66,6 +67,10 @@ def _candidates(day: date):
                 .exclude(merchant__status__in=STOPPED)
                 .exclude(livemode=True, merchant__status__in=[
                     s for s in Merchant.Status.values if s != Merchant.Status.ACTIVE])
+                # No account to pay into: nothing to do yet. Left in, these filled every batch
+                # and the merchants after them were never paid (review, 23 Dec 2026).
+                .exclude(merchant__payout_account_verified_at__isnull=True)
+                .exclude(merchant__payout_account_number_encrypted="")
                 .exclude(Exists(done))
                 .annotate(total=Sum("lines__amount"))
                 # A liability's balance is minus its lines' sum.
@@ -82,7 +87,12 @@ def pay_due(now=None, limit: int | None = None) -> int:
     if day is None:
         return 0
     made = 0
-    for account in list(_candidates(day)[:limit or settings.WORKER_BATCH_SIZE]):
+    batch = limit or settings.WORKER_BATCH_SIZE
+    # An account whose money is all inside a seller's payout wait gets no payout today and
+    # stays a candidate, so look past those rather than at the same first `batch` each time.
+    for account in _candidates(day)[:batch * 10].iterator():
+        if made >= batch:
+            break
         try:
             payout = payouts.create(account.merchant, None, actor_type="system",
                                     actor_id=ACTOR, currency=account.currency,

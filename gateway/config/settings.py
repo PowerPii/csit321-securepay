@@ -205,6 +205,9 @@ REST_FRAMEWORK.update(
             "anon": env("THROTTLE_ANON", "60/min"),
             # Per IP: forgot-password and business registration forms (FR-ACC-07, FR-MER-01).
             "account_email": env("THROTTLE_ACCOUNT_EMAIL", "20/hour"),
+            # Each payment link's "Continue to payment", whoever presses it: a script cannot
+            # flood one link with unpaid payments from many addresses (review, 23 Dec 2026).
+            "payment_link_start": env("THROTTLE_PAYMENT_LINK_START", "120/hour"),
             # Per IP: customer sign-in and sign-up (on top of the per-account lockout).
             "customer_auth": env("THROTTLE_CUSTOMER_AUTH", "30/min"),
         },
@@ -259,6 +262,10 @@ GATEWAY_RULES = {
     # after this hour in Singapore, the worker pays each merchant's available balance to the
     # bank, so a seller never has to press Pay out (they still can, for an early payout).
     "AUTO_PAYOUT_HOUR_SGT": 9,
+    # Kopi Bank account checks (adding a payout account, go-live, upgrade) one merchant may
+    # make in an hour: the replies say whether an account exists and whose it is, so they are
+    # not a free lookup (review, 23 Dec 2026).
+    "PAYOUT_ACCOUNT_CHECKS_PER_HOUR": 10,
     # Days a capture's money waits before it can be paid out, by seller tier. Business sellers
     # have no wait beyond the reserve. "personal" is the hook for the proposed personal seller
     # tier (sellers without a UEN, Merchant.seller_type): its figure is a placeholder for the

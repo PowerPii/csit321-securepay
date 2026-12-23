@@ -6,7 +6,8 @@ import type { ReactNode } from "react";
 import { CtaBand } from "../components/CtaBand";
 import { PageHero, Section, SectionHeading } from "../components/Section";
 import { StatusChip } from "../components/StatusChip";
-import { usePageTitle } from "../components/usePageTitle";
+import { usePageMeta } from "../components/usePageTitle";
+import { HELP_FACTS as F } from "../content/facts";
 import { MEASURED, RULES, SCREENS } from "../content/site";
 import { Screenshot } from "../components/Screenshot";
 import { brand, fonts } from "../theme";
@@ -22,7 +23,87 @@ type Feature = {
   shot?: { shot: (typeof SCREENS)[keyof typeof SCREENS]; caption: string };
 };
 
+/** v2 small-merchant revision: ways to get paid with no code (docs/v2/PAYMENT-LINKS.md,
+ *  PAYNOW.md, LEDGER.md, STATEMENTS.md, SIMPLE-VIEW.md, SIGN-UP.md). */
+const SELLER_FEATURES: Feature[] = [
+  {
+    id: "links",
+    overline: "Payment links",
+    title: "Payment links and QR codes, no code needed",
+    lead: "A shop owner makes a link for an item and a price in the dashboard, then shares the link or its QR code on WhatsApp, Instagram or a printed card at the stall.",
+    points: [
+      "A link has an item name, a price in SGD and an optional description.",
+      "One link can be paid many times: every shopper who opens it pays separately.",
+      "Shoppers pay on the same hosted checkout as an API payment, by card or PayNow, with the same fraud screening.",
+      "SecurePay takes the money for the shop as soon as a link payment is approved, because the shop has no server to do it.",
+      "The Payment links page shows how many times each link was paid. A link can be turned off and on again, and is never deleted.",
+    ],
+    facts: [
+      { k: "Price", v: `${RULES.minAmount} – ${RULES.maxAmount}` },
+      { k: "Item name", v: "Up to 100 characters" },
+      { k: "Code to write", v: "None" },
+    ],
+  },
+  {
+    id: "paynow",
+    overline: "PayNow",
+    title: "PayNow with Scan and Pay",
+    lead: "At checkout the shopper picks PayNow and gets a QR code. They scan it with Scan and Pay in the Kopi Bank app, check the shop and the amount, and pay from their account.",
+    points: [
+      "The checkout shows only the QR code, with an Open Kopi Bank link for a shopper paying on the phone they bank on.",
+      "The QR holds the exact amount and the payment's reference, so the shopper can't change either.",
+      "The checkout sees the payment within seconds. Screening runs once the bank says paid; a stopped payment is sent back to the shopper automatically.",
+      "Refunds go back to the shopper's Kopi Bank account by PayNow.",
+      "Simulated inside our Kopi Bank sandbox: nothing talks to the real PayNow, and no official PayNow artwork is used.",
+    ],
+    facts: [
+      { k: "Currency", v: "SGD" },
+      { k: "Shopper pays from", v: "A Kopi Bank account" },
+      { k: "Fee", v: `${F.fee}, as for a card` },
+    ],
+  },
+  {
+    id: "payouts",
+    overline: "Payouts",
+    title: "Paid to Kopi Bank every morning, with monthly statements",
+    lead: "Once a day the worker pays each seller's available balance to their Kopi Bank account, so a shop owner never has to remember to press Pay out.",
+    points: [
+      "Payouts go only to a Kopi Bank account in the seller's or the business's name, which SecurePay checks with the bank first.",
+      "A seller can still press Pay out on the Balance page for their money sooner.",
+      "A “You got paid” email goes to the seller for every payment, with the fee and what was held back.",
+      "A PDF statement for each calendar month: opening balance, payments, refunds, disputes, fees, reserve, payouts and closing balance, then every entry.",
+      "A daily settlement file lists every movement on the account.",
+    ],
+    facts: [
+      { k: "Automatic payout", v: `Daily after ${F.payoutHour} SGT` },
+      { k: "Smallest payout", v: F.payoutMin },
+      { k: "Reserve", v: `${F.reserve} for ${F.reserveDays} days` },
+      { k: "Statements", v: "Monthly PDF, up to 24 months" },
+    ],
+  },
+  {
+    id: "simple-view",
+    overline: "Simple view",
+    title: "A simple view for shops, and selling without a UEN",
+    lead: "A new seller's dashboard starts simple: Home, Payment links, Payments, Balance and payouts, and Disputes. API keys, webhooks and issued cards appear when they turn on Developer tools.",
+    points: [
+      "Home shows a getting-started checklist until the seller hides it: confirm the email, make a link, pay it once, share it, go live.",
+      "Every paid payment on Home and in the payments list has a Refund button.",
+      "The Disputes page explains each reason in plain words, suggests the proof that helps, and counts the days left to answer.",
+      "Personal sellers go live with Singpass instead of a UEN (simulated in this project) and sell with links and QR codes.",
+      "A personal seller can move up to a business by adding a UEN, and keeps every payment, link and balance.",
+    ],
+    facts: [
+      { k: "Personal seller cap", v: `${F.personalCap} a month` },
+      { k: "Personal payout wait", v: `${F.personalWaitDays} days` },
+      { k: "Time to answer a dispute", v: `${F.disputeDays} days` },
+      { k: "Dispute fee", v: F.disputeFee },
+    ],
+  },
+];
+
 const FEATURES: Feature[] = [
+  ...SELLER_FEATURES,
   {
     id: "checkout",
     overline: "Hosted checkout",
@@ -37,7 +118,7 @@ const FEATURES: Feature[] = [
       "Strict Content Security Policy and no third-party scripts on the payment page.",
     ],
     facts: [
-      { k: "Currency", v: RULES.currency },
+      { k: "Currencies", v: "SGD and 7 more, paid out in SGD" },
       { k: "Amount range", v: `${RULES.minAmount} – ${RULES.maxAmount}` },
       { k: "Checkout link lifetime", v: RULES.checkoutTtl },
     ],
@@ -132,7 +213,7 @@ const FEATURES: Feature[] = [
       "Payments list with filters, and a detail view with the full timeline and the fraud decision.",
       "Capture, cancel and full or partial refunds, with every action written to the audit log.",
       "For analysts: a review queue, alerts, reports, history search, a block list and editable fraud rules.",
-      "For administrators: merchant approval, staff accounts, gateway limits and integrity checks.",
+      "For administrators: go-live checks, staff accounts, gateway limits and integrity checks.",
       "Password plus TOTP for every staff account, and a 15-minute lockout after 5 failed sign-ins.",
     ],
     facts: [
@@ -149,7 +230,7 @@ const ALSO = [
   { title: "Guest status check", text: "Guests look up a payment with its reference, their email and a one-time code, and can download a PDF receipt." },
   { title: "Fraud rules and reports", text: "Analysts edit rules without a deploy, with each version kept. Reports export to CSV, and new alerts show on the dashboard within seconds." },
   { title: "Integrity checks", text: "A worker re-checks payment hashes and seals the audit log in a chain, so an edited row shows up." },
-  { title: "Merchant self-registration", text: "A business registers with its UEN, verifies its email and waits for an administrator to approve it before any API key exists." },
+  { title: "Sign-up in minutes", text: "A seller signs up with a name, email and password and is in test mode once the email is confirmed. Going live takes a Kopi Bank account, a UEN or Singpass, and one check." },
   { title: "Webhook delivery log", text: "Merchants see every webhook attempt with its status code and timing, and can resend an event that was not delivered." },
   { title: "“Why was this blocked?”", text: "Analysts see the rules that fired and the features that pushed the model score up or down for each decision." },
   { title: "Real email delivery", text: "Receipts, verification codes and password resets go to real inboxes through Resend, which reports back when a message is delivered or bounces." },
@@ -160,13 +241,16 @@ const ALSO = [
 ];
 
 export default function Product() {
-  usePageTitle("Product");
+  usePageMeta(
+    "Product",
+    "What SecurePay does: payment links and QR codes, PayNow with Scan and Pay, daily payouts to Kopi Bank with monthly statements, a simple seller view, and the hosted checkout, card vault, fraud screening and webhooks underneath.",
+  );
   return (
     <>
       <PageHero
         overline="Product"
         title="What SecurePay does"
-        lead="Six parts: a hosted checkout, a card vault, fraud screening, webhooks, safe retries and a staff dashboard. Each section lists the actual rules and limits we built."
+        lead="Ways for a shop to get paid without writing code, then the six core parts underneath: a hosted checkout, a card vault, fraud screening, webhooks, safe retries and a staff dashboard. Each section lists the actual rules and limits we built."
       >
         <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ mt: 4 }}>
           {FEATURES.map((f) => (
@@ -217,12 +301,12 @@ export default function Product() {
       ))}
 
       <Section tone="dark">
-        <SectionHeading dark overline="Also built" title="Beyond the core payment path" lead="These came after the six core parts above, and are all running on the demo server." />
+        <SectionHeading dark overline="Also built" title="Beyond the core payment path" lead="These came after the six core parts, and are all running on the demo server." />
         <Grid container spacing={2}>
           {ALSO.map((l) => (
             <Grid key={l.title} size={{ xs: 12, sm: 6, md: 3 }}>
               <Box sx={{ height: "100%", p: 3, borderRadius: 4, border: "1px solid rgba(255,255,255,0.14)", bgcolor: "rgba(255,255,255,0.04)" }}>
-                <Typography variant="h6" sx={{ mb: 1 }}>
+                <Typography variant="h6" component="h3" sx={{ mb: 1 }}>
                   {l.title}
                 </Typography>
                 <Typography sx={{ color: "rgba(255,255,255,0.65)", fontSize: 15, lineHeight: 1.6 }}>{l.text}</Typography>

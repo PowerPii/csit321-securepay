@@ -246,8 +246,12 @@ class RefundView(StaffAPIView):
     def post(self, request, payment_id: str):
         payment = get_payment(self.staff, payment_id)
         body = body_or_empty(request)
+        # Optional here: the dashboard sends one per refund dialog, so a double tap on the
+        # refund button gets the first refund back instead of making a second.
+        key = (request.headers.get("Idempotency-Key") or "").strip()[:200]
         refund, created = refunds.start(payment.public_id, self.staff.merchant, dict(body),
-                                        self.actor())
+                                        self.actor(),
+                                        request_key=f"dashboard:{key}" if key else "")
         refund = refunds.submit(refund, created, request.request_id)
         return Response(refund_to_dict(refund), status=status.HTTP_201_CREATED)
 

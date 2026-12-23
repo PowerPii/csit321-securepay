@@ -1,6 +1,6 @@
 // Spending insights on the customer account (/account/spending): totals, a chart per section
 // with a table alternative, the empty state, and an axe scan (as in the 18 Nov 2026 pass).
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import axe from "axe-core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import Account from "./Account";
@@ -64,7 +64,7 @@ describe("spending insights page", () => {
     render(<Account path="/account/spending" hash="" />);
     expect(await screen.findByRole("heading", { name: "Spending" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Spending" }).getAttribute("aria-current")).toBe("page");
-    expect(urls.some((u) => u.endsWith("/customer/insights"))).toBe(true);
+    await waitFor(() => expect(urls.some((u) => u.endsWith("/customer/insights"))).toBe(true));
     expect((await screen.findByText("Spent after refunds")).nextElementSibling?.textContent).toBe("S$ 2,602.90");
     expect(screen.getByText(/S\$ 45.00 in 1 payment is on hold/)).toBeTruthy();
     expect(screen.getByText(/December 2025 to November 2026/)).toBeTruthy();

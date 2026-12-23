@@ -1,6 +1,7 @@
 // Hosted checkout orchestration: load, poll and display the current payment step.
 import { useEffect, useState, type ReactNode } from "react";
 import { getSession, type Session } from "./api";
+import { loadFailure } from "./loadFailure";
 import { sessionIdFromPath } from "./format";
 import { Shell, useFocusHeadingOnChange } from "./ui";
 import { CardForm } from "./checkout/CardForm";
@@ -19,11 +20,17 @@ const PENDING_POLL_MS = 10_000;
 type View =
   | { kind: "loading" }
   | { kind: "missing" }
+  | { kind: "failed" }
   | { kind: "session"; session: Session; checking: boolean; error?: string };
+
+export const PAYNOW_ENDED = "That PayNow code ended, so nothing was paid. Pay by card, or get a new code.";
 
 export default function App({ path = window.location.pathname }: { path?: string }) {
   const sessionId = sessionIdFromPath(path);
   const [view, setView] = useState<View>(sessionId ? { kind: "loading" } : { kind: "missing" });
+  const [attempt, setAttempt] = useState(0);
+  // Shown once on the card form when a PayNow code ends without a payment.
+  const [paynowEnded, setPaynowEnded] = useState(false);
   const stepKey = view.kind === "session"
     ? `${view.checking || view.session.result === "processing" ? "checking" : view.session.result}${view.session.paynow?.status === "waiting" ? "-paynow" : ""}`
     : view.kind;
@@ -32,10 +39,12 @@ export default function App({ path = window.location.pathname }: { path?: string
 
   useEffect(() => {
     if (!sessionId) return;
+    let live = true;
     getSession(sessionId)
-      .then((session) => setView({ kind: "session", session, checking: false }))
-      .catch(() => setView({ kind: "missing" }));
-  }, [sessionId]);
+      .then((session) => { if (live) setView({ kind: "session", session, checking: false }); })
+      .catch((err) => { if (live) setView({ kind: loadFailure(err) }); });
+    return () => { live = false; };
+  }, [sessionId, attempt]);
 
   const pending = view.kind === "session" && view.session.result === "pending";
   useEffect(() => {
@@ -51,6 +60,22 @@ export default function App({ path = window.location.pathname }: { path?: string
   if (view.kind === "loading") {
     return <Shell status="Secure checkout"><p className="muted center">Loading…</p></Shell>;
   }
+  if (view.kind === "failed") {
+    return (
+      <Shell status="Secure checkout">
+        <section className="panel-right only" ref={panel}>
+          <div className="result">
+            <h1>We couldn't load this payment</h1>
+            <p className="muted">Check your connection, then try again.</p>
+            <button type="button" className="btn primary"
+              onClick={() => { setView({ kind: "loading" }); setAttempt((n) => n + 1); }}>
+              Try again
+            </button>
+          </div>
+        </section>
+      </Shell>
+    );
+  }
   if (view.kind === "missing" || !sessionId) {
     return (
       <Shell status="Secure checkout">
@@ -65,8 +90,15 @@ export default function App({ path = window.location.pathname }: { path?: string
   }
 
   const { session, checking, error } = view;
-  const update = (s: Session, c = false, e?: string) =>
+  const update = (s: Session, c = false, e?: string) => {
+    setPaynowEnded(false);
     setView({ kind: "session", session: s, checking: c, error: e });
+  };
+  // The QR's own checks found the code ended (not "Pay by card instead"): say so once.
+  const codeEnded = (s: Session) => {
+    update(s);
+    if (s.result === "open" && s.paynow?.status !== "waiting") setPaynowEnded(true);
+  };
   const inFlight = checking || session.result === "processing";
 
   let status = "Secure checkout";
@@ -78,9 +110,10 @@ export default function App({ path = window.location.pathname }: { path?: string
     body = <AgeCheck sessionId={sessionId} session={session} onUpdate={update} />;
   } else if (session.result === "open" && session.paynow?.status === "waiting") {
     status = "Pay with PayNow";
-    body = <PayNowWaiting sessionId={sessionId} session={session} onUpdate={update} />;
+    body = <PayNowWaiting sessionId={sessionId} session={session} onUpdate={update} onServerUpdate={codeEnded} />;
   } else if (session.result === "open") {
-    body = <CardForm sessionId={sessionId} session={session} onUpdate={update} formError={error} />;
+    body = <CardForm sessionId={sessionId} session={session} onUpdate={update} formError={error}
+      notice={paynowEnded ? PAYNOW_ENDED : undefined} />;
   } else if (session.result === "verification_required") {
     status = "Verify your payment";
     body = <VerifyCode sessionId={sessionId} session={session} onUpdate={update} />;

@@ -289,7 +289,7 @@ function Balances({
           ))}
         </div>
         <span className="tiny topup-note" role="status">
-          {added ? `Added ${sgd(added)}.` : "Pretend money, for trying payments. Balances stop at S$10,000."}
+          {added ? `Added ${sgd(added)}.` : "Balances stop at S$10,000."}
         </span>
       </div>
     </section>

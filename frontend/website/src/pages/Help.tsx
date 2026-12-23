@@ -1,10 +1,11 @@
-import { Box, Card, CardActionArea, Container, Link, Typography } from "@mui/material";
+import { Box, Button, Card, CardActionArea, Container, Link, Stack, Typography } from "@mui/material";
 import Grid from "@mui/material/Grid2";
 import ArrowForwardRoundedIcon from "@mui/icons-material/ArrowForwardRounded";
 import { Fragment, type ReactNode } from "react";
 import { Link as RouterLink, useParams } from "react-router-dom";
 import { PageHero, Section } from "../components/Section";
-import { usePageTitle } from "../components/usePageTitle";
+import { usePageMeta } from "../components/usePageTitle";
+import { REGISTER_URL } from "../content/site";
 import { AUDIENCE_LABEL, HELP_ARTICLES, HELP_BY_SLUG, type HelpArticle, type HelpAudience, type HelpBlock } from "../content/help";
 import { brand } from "../theme";
 import NotFound from "./NotFound";
@@ -109,10 +110,19 @@ function AudienceSection({ audience, lead }: { audience: HelpAudience; lead: str
 }
 
 export function HelpHome() {
-  usePageTitle("Help centre");
+  usePageMeta("Help centre", "Plain answers for sellers taking payments with SecurePay, from getting started and payment links to payouts, refunds and disputes, and for shoppers paying a shop that uses it.");
   return (
     <>
-      <PageHero overline="Help centre" title="How can we help?" lead="Plain answers for sellers taking payments with SecurePay, and for shoppers paying a shop that uses it." />
+      <PageHero overline="Help centre" title="How can we help?" lead="Plain answers for sellers taking payments with SecurePay, and for shoppers paying a shop that uses it.">
+        <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ mt: 4 }}>
+          <Button href={REGISTER_URL} target="_blank" rel="noopener" variant="contained" size="large">
+            Start selling
+          </Button>
+          <Button component={RouterLink} to="/help/getting-started" size="large" sx={{ color: brand.navy }} endIcon={<ArrowForwardRoundedIcon />}>
+            New here? Get started
+          </Button>
+        </Stack>
+      </PageHero>
       <Section tone="white" py={{ xs: 6, md: 9 }}>
         <AudienceSection audience="sellers" lead="Setting up, taking payments, getting paid, and what to do when something goes wrong." />
         <AudienceSection audience="shoppers" lead="Paying, finding a payment, and getting your money back." />
@@ -135,7 +145,7 @@ export function HelpHome() {
 export function HelpArticlePage() {
   const { slug = "" } = useParams();
   const article = HELP_BY_SLUG[slug];
-  usePageTitle(article ? article.title : "Page not found");
+  usePageMeta(article ? article.title : "Page not found", article?.summary);
   if (!article) return <NotFound />;
   const related = (article.related ?? []).map((s) => HELP_BY_SLUG[s]).filter(Boolean);
   return (

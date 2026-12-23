@@ -7,16 +7,17 @@
 // can only be paid into an account in their own name, has a monthly limit and a longer payout
 // wait, and can move up to a business later without losing anything.
 import {
-  Alert, Box, Button, Checkbox, FormControlLabel, LinearProgress, Stack, TextField, Typography,
+  Alert, Box, Button, Checkbox, FormControlLabel, Stack, TextField, Typography,
 } from "@mui/material";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { api, post, type OwnMerchant } from "../api/client";
 import {
-  KopiAccountInputs, PAYOUT_BANK, PayoutAccountSection, fieldError, kopiAccountReady, type KopiAccountFields,
+  KopiAccountInputs, PAYOUT_BANK, PayoutAccountSection, PersonalLimits, fieldError, kopiAccountReady,
+  type KopiAccountFields,
 } from "../components/PayoutAccount";
-import { Badge, ErrorAlert, PageHeader, Row, Section } from "../components/ui";
-import { money } from "../format";
+import { Badge, ErrorAlert, Loading, PageHeader, Row, Section } from "../components/ui";
+import { helpUrl } from "../site";
 
 const STATUS: Record<string, { label: string; text: string }> = {
   not_started: { label: "Test mode", text: "You can try everything in test mode. Send the details below when you are ready for real payments." },
@@ -121,27 +122,6 @@ function GoLiveForm({ merchant, step }: { merchant: OwnMerchant; step: string })
   );
 }
 
-function Limits({ merchant }: { merchant: OwnMerchant }) {
-  const l = merchant.limits;
-  if (!l) return null;
-  const used = l.monthly_cap ? Math.min(100, (100 * l.used_this_month) / l.monthly_cap) : 0;
-  return (
-    <Section title="Your limits as a personal seller">
-      {l.monthly_cap !== null && (
-        <>
-          <Row label="Live payments this month" value={`${money(l.used_this_month)} of ${money(l.monthly_cap)}`} />
-          <LinearProgress variant="determinate" value={used} sx={{ my: 1, height: 8, borderRadius: 4 }}
-            aria-label="Share of this month's limit used" />
-        </>
-      )}
-      <Row label="Money waits before payout" value={`${l.payout_wait_days} days`} />
-      <Typography variant="body2" color="text.secondary" mt={1}>
-        You take payments with payment links and QR codes. API keys and webhooks come with a business account.
-      </Typography>
-    </Section>
-  );
-}
-
 function Upgrade({ merchant }: { merchant: OwnMerchant }) {
   const live = merchant.live_status === "approved";
   const [form, setForm] = useState({ business_name: "", registration_number: "", website: "" });
@@ -180,7 +160,7 @@ function Upgrade({ merchant }: { merchant: OwnMerchant }) {
 export function GoLivePage() {
   const own = useOwn();
   const m = own.data;
-  if (!m) return <><PageHeader title="Go live" /><ErrorAlert error={own.error} /></>;
+  if (!m) return <><PageHeader title="Go live" /><ErrorAlert error={own.error} />{own.isPending && <Loading />}</>;
   const status = m.live_status ?? "approved";
   const personal = m.seller_type === "personal";
   const pending = m.pending_request;
@@ -188,7 +168,8 @@ export function GoLivePage() {
   const needsIdentity = personal && !m.identity?.verified;
   return (
     <>
-      <PageHeader title="Go live" subtitle={personal ? "Personal seller · no UEN" : "Business"} />
+      <PageHeader title="Go live" subtitle={personal ? "Personal seller · no UEN" : "Business"}
+        help={helpUrl(personal ? "personal-sellers" : "getting-started")} />
       <Stack gap={2.5}>
         <Alert severity={status === "approved" ? "success" : status === "rejected" ? "warning" : "info"}
           action={<Badge label={STATUS[status].label} tone="dark" />}>
@@ -207,7 +188,7 @@ export function GoLivePage() {
         {canSend && needsIdentity && <Identity />}
         {canSend && !needsIdentity && <GoLiveForm merchant={m} step={personal ? "2. " : ""} />}
         {(m.payout_account || status === "approved") && <PayoutAccountSection merchant={m} />}
-        <Limits merchant={m} />
+        <PersonalLimits merchant={m} />
         {personal && !pending && <Upgrade merchant={m} />}
       </Stack>
     </>

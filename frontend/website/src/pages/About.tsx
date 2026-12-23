@@ -2,7 +2,7 @@ import { Box, Card, CardContent, Link, Typography } from "@mui/material";
 import Grid from "@mui/material/Grid2";
 import { CtaBand } from "../components/CtaBand";
 import { PageHero, Section, SectionHeading } from "../components/Section";
-import { usePageTitle } from "../components/usePageTitle";
+import { usePageMeta } from "../components/usePageTitle";
 import { REPO_URL, TEAM } from "../content/site";
 import { brand, fonts } from "../theme";
 
@@ -34,7 +34,7 @@ function initials(name: string) {
 }
 
 export default function About() {
-  usePageTitle("About");
+  usePageMeta("About", "SecurePay is the CSIT321 final-year project of five students at UOW, through SIM: a payment gateway prototype that screens every payment for fraud. Test cards only.");
   return (
     <>
       <PageHero

@@ -11,14 +11,16 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
-  api, post, query, type Balance, type GatewayBalance, type LedgerEntry, type LedgerEntryList, type LedgerRules,
+  api, query, type Balance, type GatewayBalance, type LedgerEntry, type LedgerEntryList, type LedgerRules,
   type MerchantBalance, type OwnMerchant, type Page, type Payout, type SettlementFile, type Statement,
 } from "../api/client";
 import { useStaff } from "../auth";
 import { useMode } from "../mode";
+import { isSimpleView } from "../simple";
+import { helpUrl } from "../site";
 import { Pagination } from "../components/Pagination";
-import { PayoutAccountSection } from "../components/PayoutAccount";
-import { ErrorAlert, PageHeader, ScrollBox, Section, Tile } from "../components/ui";
+import { PAYOUT_BANK, PayoutAccountSection, PersonalLimits } from "../components/PayoutAccount";
+import { ErrorAlert, Loading, PageHeader, ScrollBox, Section, Tile } from "../components/ui";
 import { longDate, money, parseMoney, shortDate } from "../format";
 
 export const KIND_LABEL: Record<string, string> = {
@@ -37,13 +39,23 @@ export const ACCOUNT_LABEL: Record<string, string> = {
   merchant_reserve: "Merchant reserve",
 };
 
-const KINDS = [{ key: "", label: "All" }, ...Object.entries(KIND_LABEL).map(([key, label]) => ({ key, label }))];
+/** v2 simple seller view: the same kinds in a shop owner's words. */
+export const SIMPLE_KIND_LABEL: Record<string, string> = { ...KIND_LABEL, capture: "Payment received" };
 
-/** "2.9% + S$ 0.30 per capture, 10% held for 7 days". */
-export function rulesText(r: LedgerRules): string {
+/** "2.9% + S$ 0.30 per capture, 10% held for 7 days"; "per payment" in the simple view. */
+export function rulesText(r: LedgerRules, simple = false): string {
   const pct = (bps: number) => `${(bps / 100).toLocaleString("en-SG", { maximumFractionDigits: 2 })}%`;
-  return `Fee ${pct(r.fee_percent_bps)} + ${money(r.fee_fixed)} per capture. `
-    + `${pct(r.reserve_bps)} of each capture is held in reserve for ${r.reserve_hold_days} days.`;
+  const each = simple ? "payment" : "capture";
+  return `Fee ${pct(r.fee_percent_bps)} + ${money(r.fee_fixed)} per ${each}. `
+    + `${pct(r.reserve_bps)} of each ${each} is held in reserve for ${r.reserve_hold_days} days.`;
+}
+
+/** "Your available balance goes to your Kopi Bank account by itself every day after 9 am". */
+export function autoPayoutText(hour: number | undefined): string {
+  const when = hour === undefined ? "every day"
+    : `every day after ${hour % 12 || 12} ${hour < 12 ? "am" : "pm"} (Singapore time)`;
+  return `Your available balance goes to your ${PAYOUT_BANK} account by itself ${when}. `
+    + "Use Pay out if you want it sooner.";
 }
 
 /** The merchant's side of an entry: what it did to available and reserve. */
@@ -87,10 +99,10 @@ function LinesTable({ entry }: { entry: LedgerEntry }) {
   );
 }
 
-function EntryDialog({ entry, onClose }: { entry: LedgerEntry | null; onClose: () => void }) {
+function EntryDialog({ entry, labels, onClose }: { entry: LedgerEntry | null; labels: Record<string, string>; onClose: () => void }) {
   return (
     <Dialog open={!!entry} onClose={onClose} fullWidth maxWidth="sm" aria-labelledby="entry-title">
-      <DialogTitle id="entry-title">{entry ? `${KIND_LABEL[entry.kind] ?? entry.kind}: ${entry.description}` : "Entry"}</DialogTitle>
+      <DialogTitle id="entry-title">{entry ? `${labels[entry.kind] ?? entry.kind}: ${entry.description}` : "Entry"}</DialogTitle>
       <DialogContent>
         {entry && (
           <>
@@ -109,7 +121,9 @@ function EntryDialog({ entry, onClose }: { entry: LedgerEntry | null; onClose: (
   );
 }
 
-function EntriesSection({ admin }: { admin: boolean }) {
+function EntriesSection({ admin, simple = false }: { admin: boolean; simple?: boolean }) {
+  const labels = simple ? SIMPLE_KIND_LABEL : KIND_LABEL;
+  const kinds = [{ key: "", label: "All" }, ...Object.entries(labels).map(([key, label]) => ({ key, label }))];
   const [params, setParams] = useSearchParams();
   const kind = params.get("kind") ?? "";
   const page = Number(params.get("page") ?? "1") || 1;
@@ -131,7 +145,7 @@ function EntriesSection({ admin }: { admin: boolean }) {
   return (
     <Section title="Ledger entries">
       <Stack direction="row" gap={1} flexWrap="wrap" role="group" aria-label="Filter by entry kind" mb={2}>
-        {KINDS.map((k) => (
+        {kinds.map((k) => (
           <Chip key={k.key || "all"} clickable label={k.label} onClick={() => set({ kind: k.key })} aria-pressed={kind === k.key}
             sx={{ fontWeight: 600, bgcolor: kind === k.key ? "#13243F" : "#E8ECF2", color: kind === k.key ? "#fff" : "#13243F",
               border: "1px solid #8a8a8a" }} />
@@ -157,11 +171,11 @@ function EntriesSection({ admin }: { admin: boolean }) {
                   <TableCell sx={{ whiteSpace: "nowrap" }}>{shortDate(e.occurred_at)}</TableCell>
                   <TableCell>
                     <Typography variant="body2" fontWeight={600}>
-                      <Box component="button" type="button" aria-label={`Open ${KIND_LABEL[e.kind]} ${e.id}`}
+                      <Box component="button" type="button" aria-label={`Open ${labels[e.kind] ?? e.kind} ${e.id}`}
                         onClick={(ev: { stopPropagation: () => void }) => { ev.stopPropagation(); setOpen(e); }}
                         sx={{ font: "inherit", color: "inherit", background: "none", border: 0, p: 0, cursor: "pointer", textAlign: "left",
                           "&:hover": { textDecoration: "underline" }, "&:focus-visible": { outline: "2px solid #13243F", outlineOffset: 2 } }}>
-                        {KIND_LABEL[e.kind] ?? e.kind}
+                        {labels[e.kind] ?? e.kind}
                       </Box>
                     </Typography>
                     <Typography variant="caption" color="text.secondary">{e.description}</Typography>
@@ -181,20 +195,35 @@ function EntriesSection({ admin }: { admin: boolean }) {
         </Table>
       </ScrollBox>
       <Pagination page={page} data={data} onChange={(next) => set({ page: String(next) })} />
-      <EntryDialog entry={open} onClose={() => setOpen(null)} />
+      <EntryDialog entry={open} labels={labels} onClose={() => setOpen(null)} />
     </Section>
   );
 }
 
-function PayoutForm({ balance }: { balance: MerchantBalance }) {
+function payoutKey(): string {
+  try {
+    return `dash-payout-${crypto.randomUUID()}`;
+  } catch {
+    return `dash-payout-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  }
+}
+
+/** `blocked` says, on the page, why Pay out can't be used yet (no confirmed account). */
+function PayoutForm({ balance, blocked }: { balance: MerchantBalance; blocked?: string }) {
   const client = useQueryClient();
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
+  // One key per payout attempt: a double click, or a retry after a lost answer, reuses it, so
+  // the gateway pays once. A new amount gets a new key.
+  const [key, setKey] = useState(payoutKey);
   const { mode } = useMode();
   const pay = useMutation({
-    mutationFn: (amount: number) => post<Payout>("/payouts", { amount, mode }),
+    mutationFn: (amount: number) => api<Payout>("/payouts", {
+      method: "POST", headers: { "Idempotency-Key": key }, body: JSON.stringify({ amount, mode }),
+    }),
     onSuccess: () => {
       setText("");
+      setKey(payoutKey());
       client.invalidateQueries({ queryKey: ["balance"] });
       client.invalidateQueries({ queryKey: ["payouts"] });
       client.invalidateQueries({ queryKey: ["ledger-entries"] });
@@ -209,18 +238,27 @@ function PayoutForm({ balance }: { balance: MerchantBalance }) {
     setError(null);
     pay.mutate(amount);
   };
+  const off = pay.isPending || !!blocked || balance.available < balance.rules.payout_minimum;
+  const changeText = (value: string) => {
+    setText(value);
+    if (pay.isError) { pay.reset(); setKey(payoutKey()); }
+  };
   return (
+    <>
+    {blocked && <Typography id="payout-blocked" variant="body2" color="text.secondary" mb={1.5}>{blocked}</Typography>}
     <Stack component="form" onSubmit={submit} direction={{ xs: "column", sm: "row" }} gap={1} alignItems={{ sm: "flex-start" }} aria-label="Pay out">
-      <TextField size="small" label="Amount (S$)" value={text} onChange={(ev) => setText(ev.target.value)}
+      <TextField size="small" label="Amount (S$)" value={text} onChange={(ev) => changeText(ev.target.value)} disabled={!!blocked}
         error={!!error} helperText={error ?? `Up to ${money(Math.max(balance.available, 0))}`} inputProps={{ inputMode: "decimal" }} />
-      <Button type="submit" variant="contained" disabled={pay.isPending || balance.available < balance.rules.payout_minimum}>Pay out</Button>
-      <Button variant="outlined" disabled={pay.isPending || balance.available < balance.rules.payout_minimum}
-        onClick={() => setText((balance.available / 100).toFixed(2))}>Everything</Button>
+      <Button type="submit" variant="contained" disabled={off}
+        aria-describedby={blocked ? "payout-blocked" : undefined}>Pay out</Button>
+      <Button variant="outlined" disabled={off}
+        onClick={() => changeText((balance.available / 100).toFixed(2))}>Everything</Button>
       <Box role="status" sx={{ flex: 1 }}>
         {pay.isSuccess && <Alert severity="success">Paid out {money(pay.data.amount)} to your Kopi Bank account{pay.data.account_last4 ? ` ending ${pay.data.account_last4}` : ""}.</Alert>}
       </Box>
       <ErrorAlert error={pay.error} />
     </Stack>
+    </>
   );
 }
 
@@ -242,7 +280,10 @@ function PayoutsSection() {
             {list.data?.data.map((p) => (
               <TableRow key={p.id}>
                 <TableCell sx={{ whiteSpace: "nowrap" }}>{shortDate(p.created_at)}</TableCell>
-                <TableCell sx={{ fontFamily: "monospace", fontSize: 12 }}>{p.id}</TableCell>
+                <TableCell sx={{ fontFamily: "monospace", fontSize: 12 }}>
+                  {p.id}
+                  {p.automatic && <Typography variant="caption" color="text.secondary" display="block" fontFamily="inherit">Automatic</Typography>}
+                </TableCell>
                 <TableCell>{p.status === "paid" ? "Paid" : "On its way to the bank"}</TableCell>
                 <TableCell sx={{ fontFamily: "monospace", fontSize: 12 }}>{p.bank_reference ?? ""}</TableCell>
                 <TableCell align="right">{money(p.amount)}</TableCell>
@@ -315,14 +356,6 @@ function SettlementFilesSection({ admin }: { admin: boolean }) {
   );
 }
 
-// v2 (docs/v2/BANK.md): payouts go to the merchant's own Kopi Bank account, confirmed with the
-// bank. The account's statement lives in the Kopi Bank app, where the seller opened it.
-function PayoutAccount() {
-  const own = useQuery({ queryKey: ["own-merchant"], queryFn: () => api<OwnMerchant>("/merchant") });
-  if (!own.data) return <ErrorAlert error={own.error} />;
-  return <PayoutAccountSection merchant={own.data} />;
-}
-
 // v2 monthly statements: a PDF for each Singapore month the operator's balance existed, with
 // every payment, refund, fee, reserve movement and payout, and the opening and closing balance.
 // The current month is "to date" until it ends.
@@ -366,24 +399,59 @@ function StatementsSection() {
   );
 }
 
-function MerchantView({ b }: { b: MerchantBalance }) {
+// v2 (docs/v2/BANK.md): payouts go to the merchant's own Kopi Bank account, confirmed with the
+// bank. The account's statement lives in the Kopi Bank app, where the seller opened it. Until
+// it is confirmed, that section comes first and Pay out says why it can't be used.
+function MerchantView({ b, simple }: { b: MerchantBalance; simple: boolean }) {
+  const own = useQuery({ queryKey: ["own-merchant"], queryFn: () => api<OwnMerchant>("/merchant") });
+  const [details, setDetails] = useState(false);
+  const m = own.data;
+  const a = m?.payout_account;
+  const confirmed = !!a && a.verified !== false && a.bank === PAYOUT_BANK;
+  const account = m ? <PayoutAccountSection merchant={m} /> : <ErrorAlert error={own.error} />;
+  const blocked = m && !confirmed ? `Add and confirm your ${PAYOUT_BANK} account first: payouts can only go there.` : undefined;
   return (
     <>
+      {m && !confirmed && <Box mb={2}>{account}</Box>}
       <Stack direction={{ xs: "column", md: "row" }} gap={2} mb={2}>
         <Tile label="Available to pay out" value={money(b.available)} />
-        <Tile label="Held in reserve" value={money(b.reserve)} />
-        <Tile label="Next reserve release" value={b.next_release ? `${money(b.next_release.amount)} on ${shortDate(b.next_release.at)}` : "Nothing held"} />
+        <Tile label={simple ? "Held for refunds and disputes" : "Held in reserve"} value={money(b.reserve)} />
+        <Tile label={simple ? "Next money released" : "Next reserve release"}
+          value={b.next_release ? `${money(b.next_release.amount)} on ${shortDate(b.next_release.at)}` : "Nothing held"} />
       </Stack>
+      <Typography variant="body2" color="text.secondary" mb={2}>{autoPayoutText(b.auto_payout?.hour_sgt)}</Typography>
+      {m?.seller_type === "personal" && m.limits && <Box mb={2}><PersonalLimits merchant={m} /></Box>}
       <Box mb={2}>
-        <Section title="Pay out to Kopi Bank">
-          <PayoutForm balance={b} />
+        <Section title={`Pay out to ${PAYOUT_BANK}`}>
+          <PayoutForm balance={b} blocked={blocked} />
         </Section>
       </Box>
-      <Box mb={2}><EntriesSection admin={false} /></Box>
-      <Box mb={2}><PayoutsSection /></Box>
-      <Box mb={2}><StatementsSection /></Box>
-      <Box mb={2}><SettlementFilesSection admin={false} /></Box>
-      <PayoutAccount />
+      {simple ? (
+        <>
+          <Box mb={2}><PayoutsSection /></Box>
+          <Box mb={2}><StatementsSection /></Box>
+          {(confirmed || !m) && <Box mb={2}>{account}</Box>}
+          <Button aria-expanded={details} aria-controls="accounting-details" onClick={() => setDetails(!details)} sx={{ mb: 2 }}>
+            {details ? "Hide accounting details" : "Show accounting details"}
+          </Button>
+          <Box id="accounting-details" hidden={!details}>
+            {details && (
+              <>
+                <Box mb={2}><EntriesSection admin={false} simple /></Box>
+                <SettlementFilesSection admin={false} />
+              </>
+            )}
+          </Box>
+        </>
+      ) : (
+        <>
+          <Box mb={2}><EntriesSection admin={false} /></Box>
+          <Box mb={2}><PayoutsSection /></Box>
+          <Box mb={2}><StatementsSection /></Box>
+          <Box mb={2}><SettlementFilesSection admin={false} /></Box>
+          {(confirmed || !m) && account}
+        </>
+      )}
     </>
   );
 }
@@ -437,6 +505,7 @@ function GatewayView({ b }: { b: GatewayBalance }) {
 export function BalancePage() {
   const staff = useStaff();
   const admin = staff.role === "administrator";
+  const simple = isSimpleView(staff);
   const { mode } = useMode();
   const balance = useQuery({
     queryKey: ["balance", mode],
@@ -446,10 +515,12 @@ export function BalancePage() {
   const b = balance.data;
   return (
     <>
-      <PageHeader title="Balance"
-        subtitle={`${mode === "live" ? "Live mode" : "Test mode"}. ${b ? rulesText(b.rules) : admin ? "The gateway's books." : "What you are owed, and every movement behind it."}`} />
+      <PageHeader title={simple ? "Balance and payouts" : "Balance"}
+        subtitle={`${mode === "live" ? "Live mode" : "Test mode"}. ${b ? rulesText(b.rules, simple) : admin ? "The gateway's books." : "What you are owed, and every movement behind it."}`}
+        help={admin ? undefined : helpUrl("getting-paid")} />
       <ErrorAlert error={balance.error} />
-      {b?.scope === "merchant" && <MerchantView b={b} />}
+      {balance.isPending && <Loading />}
+      {b?.scope === "merchant" && <MerchantView b={b} simple={simple} />}
       {b?.scope === "gateway" && <GatewayView b={b} />}
     </>
   );

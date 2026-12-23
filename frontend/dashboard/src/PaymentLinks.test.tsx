@@ -69,6 +69,51 @@ describe("payment links", () => {
     await expectAccessible();
   });
 
+  it("says the link was copied, or how to copy it, and offers the phone's share sheet", async () => {
+    const writeText = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("denied"));
+    const share = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    Object.defineProperty(navigator, "share", { configurable: true, value: share });
+    try {
+      mockFetch({
+        ...operator,
+        "GET /payment-links": () => json({ ...empty, count: 1, data: [link] }),
+        [`GET /payment-links/${link.id}`]: () => json({ ...link, qr_svg: QR }),
+      });
+      at("/payment-links");
+      expect(await screen.findByText(/shoppers pay by card or PayNow/)).toBeTruthy();
+      expect(screen.getByRole("link", { name: /How this works/ }).getAttribute("href"))
+        .toBe("https://www.securepaysg.me/help/payment-links");
+      fireEvent.click(await screen.findByRole("button", { name: "Open link Pandan chiffon cake" }));
+      const dialog = await screen.findByRole("dialog");
+      fireEvent.click(await within(dialog).findByRole("button", { name: "Copy link" }));
+      expect(await within(dialog).findByText("Link copied")).toBeTruthy();
+      expect(writeText).toHaveBeenCalledWith(link.url);
+      expect(within(dialog).getByRole("status").textContent).toBe("Link copied");
+      fireEvent.click(within(dialog).getByRole("button", { name: "Copy link" }));
+      expect(await within(dialog).findByText("Couldn't copy: press and hold the link to copy it")).toBeTruthy();
+      fireEvent.click(within(dialog).getByRole("button", { name: "Share" }));
+      expect(share).toHaveBeenCalledWith(expect.objectContaining({ url: link.url, title: "Pandan chiffon cake" }));
+      await expectAccessible();
+    } finally {
+      Reflect.deleteProperty(navigator, "clipboard");
+      Reflect.deleteProperty(navigator, "share");
+    }
+  });
+
+  it("offers no Share button where the browser has no share sheet", async () => {
+    mockFetch({
+      ...operator,
+      "GET /payment-links": () => json({ ...empty, count: 1, data: [link] }),
+      [`GET /payment-links/${link.id}`]: () => json({ ...link, qr_svg: QR }),
+    });
+    at("/payment-links");
+    fireEvent.click(await screen.findByRole("button", { name: "Open link Pandan chiffon cake" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(await within(dialog).findByRole("button", { name: "Copy link" })).toBeTruthy();
+    expect(within(dialog).queryByRole("button", { name: "Share" })).toBeNull();
+  });
+
   it("checks the price before sending anything", async () => {
     const calls = mockFetch({ ...operator, "GET /payment-links": () => json(empty) });
     at("/payment-links");

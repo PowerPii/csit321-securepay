@@ -6,6 +6,9 @@
 
 export const REPO_URL = "https://github.com/PowerPii/csit321-secure-pay";
 
+/** This website's own address, for canonical links and og:url (index.html, public/sitemap.xml). */
+export const SITE_URL = "https://www.securepaysg.me";
+
 /**
  * The live demo gateway (Fifa hosts it at securepaysg.me since 19 Nov 2026; before that an sslip.io name).
  * The server's Caddy image sets VITE_GATEWAY_URL from its DOMAIN at build time (deploy/compose.prod.yaml), so

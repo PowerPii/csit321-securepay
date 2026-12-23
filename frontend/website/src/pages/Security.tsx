@@ -10,7 +10,7 @@ import PolicyRoundedIcon from "@mui/icons-material/PolicyRounded";
 import BugReportRoundedIcon from "@mui/icons-material/BugReportRounded";
 import { CtaBand } from "../components/CtaBand";
 import { PageHero, Section, SectionHeading } from "../components/Section";
-import { usePageTitle } from "../components/usePageTitle";
+import { usePageMeta } from "../components/usePageTitle";
 import { RULES } from "../content/site";
 import { brand } from "../theme";
 
@@ -33,7 +33,10 @@ const REFERENCES = [
 ];
 
 export default function Security() {
-  usePageTitle("Security");
+  usePageMeta(
+    "Security",
+    "How SecurePay protects a payment: HTTPS only, card data encrypted in its own vault and deleted after the payment, signed API replies and webhooks, two-step staff sign-in and an audit trail.",
+  );
   return (
     <>
       <PageHero

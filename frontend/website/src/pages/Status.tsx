@@ -5,7 +5,7 @@ import { Link as RouterLink } from "react-router-dom";
 import { Section } from "../components/Section";
 import { StatusChip, type Tone } from "../components/StatusChip";
 import { StatusMeasures, type Measures } from "../components/StatusMeasures";
-import { usePageTitle } from "../components/usePageTitle";
+import { usePageMeta } from "../components/usePageTitle";
 import { GATEWAY_URL } from "../content/site";
 import { brand, fonts } from "../theme";
 
@@ -189,7 +189,7 @@ function Incidents({ data }: { data: StatusData }) {
 }
 
 export default function Status() {
-  usePageTitle("Status");
+  usePageMeta("Status", "Live status of each part of SecurePay, checked every 5 minutes, with 90 days of uptime, recent incidents and what payments experienced in the last 24 hours.");
   const [data, setData] = useState<StatusData | null>(null);
   const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(true);

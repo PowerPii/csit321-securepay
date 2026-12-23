@@ -7,7 +7,11 @@
  * (CHARGEBACKS.md, SIMPLE-VIEW.md). Change them there first, then here.
  *
  * Text may hold links written as [label](/path) or [label](https://...).
+ * A new article's address also goes in public/sitemap.xml.
  */
+
+import { HELP_FACTS } from "./facts";
+import { REGISTER_URL } from "./site";
 
 export type HelpAudience = "sellers" | "shoppers";
 
@@ -27,23 +31,9 @@ export interface HelpArticle {
   related?: string[];
 }
 
-/** The figures the articles quote, in one place so they stay in step with the gateway. */
-export const HELP_FACTS = {
-  fee: "2.9% + S$0.30",
-  reserve: "10%",
-  reserveDays: 7,
-  payoutHour: "9 am",
-  payoutMin: "S$1.00",
-  personalCap: "S$2,000",
-  personalWaitDays: 7,
-  disputeFee: "S$15",
-  disputeDays: 7,
-  shopperDisputeDays: 120,
-  holdDays: 7,
-  minAmount: "S$0.50",
-  maxAmount: "S$10,000",
-  codeMinutes: 10,
-};
+/** The figures the articles quote live in ./facts, shared with the pricing page and the seller
+ *  terms so they stay in step with the gateway. */
+export { HELP_FACTS } from "./facts";
 
 const F = HELP_FACTS;
 
@@ -57,13 +47,13 @@ export const HELP_ARTICLES: HelpArticle[] = [
     body: [
       { kind: "p", text: "You don't need a website or a developer to take payments with SecurePay. Most sellers are set up in a few minutes." },
       { kind: "steps", items: [
-        "Sign up with your name, email address and a password, then open the link we email you to confirm your address.",
+        `[Sign up](${REGISTER_URL}) with your name, email address and a password, then open the link we email you to confirm your address.`,
         "Make a payment link for something you sell: an item name and a price. See [Take payments with a link or QR code](/help/payment-links).",
         "Pay your link once yourself to see what your shoppers will see. Nothing you do before going live moves real money.",
         "Share the link or its QR code with your shoppers.",
         "Go live: tell us where to send your money and who you are. We check it once, and then shoppers can pay you.",
       ] },
-      { kind: "p", text: "The Home page of your dashboard shows these steps as a checklist, ticking each one off as you go. You can hide it once you're done." },
+      { kind: "p", text: "The Home page of your dashboard (called Overview once you turn on Developer tools) shows these steps as a checklist, ticking each one off as you go. You can hide it once you're done." },
       { kind: "h", text: "Business or personal seller?" },
       { kind: "p", text: "If you have a registered business, add its UEN when you go live. If you sell from home without one, for example as a baker, crafter or tutor, you can still sell as a personal seller, with a few limits. See [Selling without a registered business](/help/personal-sellers)." },
       { kind: "h", text: "What going live needs" },
@@ -109,7 +99,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     title: "When you get paid",
     summary: "Payouts go to your Kopi Bank account every morning. Here's what we keep back, and for how long.",
     body: [
-      { kind: "p", text: "Every day after " + F.payoutHour + " Singapore time we send the money you can be paid to your Kopi Bank account. You don't need to do anything. If you'd like your money sooner, choose Pay out on the Balance and payouts page." },
+      { kind: "p", text: "Every day after " + F.payoutHour + " Singapore time we send the money you can be paid to your Kopi Bank account. You don't need to do anything. If you'd like your money sooner, choose Pay out on the Balance page (Balance and payouts in the simple menu)." },
       { kind: "h", text: "How much you receive" },
       { kind: "list", items: [
         `Our fee is ${F.fee} for each payment you receive. It comes off before the money reaches your balance.`,
@@ -119,10 +109,10 @@ export const HELP_ARTICLES: HelpArticle[] = [
       { kind: "h", text: "Personal sellers wait a little longer" },
       { kind: "p", text: `If you sell as a personal seller, the money from each payment waits ${F.personalWaitDays} days before it can be paid out. This protects you and your shoppers while your account is new. Business sellers have no wait beyond the hold above.` },
       { kind: "h", text: "Where the money goes" },
-      { kind: "p", text: "Payouts go only to your Kopi Bank account, which you add when you go live or on the Balance and payouts page. It must be in your name, or your business's name: open a personal or a business account with Kopi Bank yourself, and we check with Kopi Bank that it's yours. Each payout shows on your Kopi Bank statement with its reference, and the Balance and payouts page lists every payout with the same reference." },
+      { kind: "p", text: "Payouts go only to your Kopi Bank account, which you add when you go live or on the Balance page. It must be in your name, or your business's name: open a personal or a business account with Kopi Bank yourself, and we check with Kopi Bank that it's yours. Each payout shows on your Kopi Bank statement with its reference, and the Balance page lists every payout with the same reference." },
       { kind: "h", text: "A payout hasn't arrived" },
       { kind: "list", items: [
-        "Check the Balance and payouts page. A payout marked On its way to the bank has left your SecurePay balance. It normally reaches Kopi Bank within minutes.",
+        "Check the Balance page (Balance and payouts in the simple menu). A payout marked On its way to the bank has left your SecurePay balance. It normally reaches Kopi Bank within minutes.",
         "Check our [status page](/status). If Kopi Bank or payouts are having problems, it says so there.",
         "Still missing after a few hours? [Contact us](/contact) with the payout reference.",
       ] },
@@ -136,7 +126,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     summary: "Give back all or part of a payment from your dashboard. The shopper gets an email and the money goes back the way they paid.",
     body: [
       { kind: "steps", items: [
-        "Find the payment on Home or the Payments page. You can search by its reference (it starts with SP-), the order or the shopper's email.",
+        "Find the payment on Home (Overview with Developer tools on) or the Payments page. You can search by its reference (it starts with SP-), the order or the shopper's email.",
         "Choose Refund.",
         "Enter the amount. You can refund the whole payment or part of it, and refund again later, up to what the shopper paid.",
         "Confirm. The shopper gets a refund receipt by email with a reference that starts with RF-.",

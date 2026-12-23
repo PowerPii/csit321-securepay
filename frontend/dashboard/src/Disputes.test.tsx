@@ -1,7 +1,8 @@
 // Disputes page (v2 chargebacks, docs/v2/CHARGEBACKS.md).
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
+import { expectAccessible } from "./a11y.testutil";
 
 const json = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });
@@ -70,8 +71,36 @@ describe("disputes", () => {
     });
     at("/disputes");
     fireEvent.click(await screen.findByRole("button", { name: "Open dispute of SP-3DMT-LETM" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Accept" }));
+    const accept = await screen.findByRole("button", { name: "Accept" });
+    // One click only asks: accepting can't be undone.
+    fireEvent.click(accept);
+    expect(screen.getByRole("dialog", { name: "Accept this dispute?" })).toBeTruthy();
+    expect(screen.getByText("Accept and let the shopper keep S$ 45.90? You can't challenge it later.")).toBeTruthy();
+    expect(calls.some((c) => c.key.startsWith("POST"))).toBe(false);
+    const back = screen.getByRole("button", { name: "Back" });
+    expect(document.activeElement).toBe(back);
+    await expectAccessible();
+    fireEvent.click(back);
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Accept" })));
+    expect(calls.some((c) => c.key.startsWith("POST"))).toBe(false);
+
+    fireEvent.click(screen.getByRole("button", { name: "Accept" }));
+    fireEvent.click(screen.getByRole("button", { name: "Accept dispute" }));
     await waitFor(() => expect(calls.some((c) => c.key === `POST /disputes/${dispute.id}/accept`)).toBe(true));
+  });
+
+  it("counts disputes that need an answer in the menu", async () => {
+    const calls = mockFetch({
+      "GET /me": () => json(person("merchant_operator", "Merchant operator")),
+      "GET /alerts/unread": () => json({ unread: 0, latest_at: null }),
+      "GET /disputes": () => json(list([dispute], 2)),
+    });
+    at("/disputes");
+    fireEvent.click(await screen.findByRole("button", { name: "Open menu" }));
+    const nav = await screen.findByRole("navigation", { name: "Main" });
+    expect(await within(nav).findByRole("link", { name: /Disputes.*2 need your answer/ })).toBeTruthy();
+    expect(calls.some((c) => c.key === "GET /disputes" && c.url.includes("status=needs_response")
+      && c.url.includes("mode=test"))).toBe(true);
   });
 
   it("lets an administrator look but not answer", async () => {

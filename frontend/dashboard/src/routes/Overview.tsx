@@ -1,16 +1,22 @@
 // Overview (demo-day polish): today at a glance, 14 days of payments, the screening mix and
 // the latest payments. Same scope as the payments list: operators see their merchant.
 import {
-  Box, Button, Link as MuiLink, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography,
+  Alert, Box, Button, Link as MuiLink, Paper, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography,
+  useMediaQuery, useTheme,
 } from "@mui/material";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
-import { api, type PaymentRow } from "../api/client";
+import { api, query, type PaymentRow } from "../api/client";
 import { useStaff } from "../auth";
+import { useMode } from "../mode";
 import { canOfferRefund, isSimpleView } from "../simple";
-import { Badge, ErrorAlert, PageHeader, Section, SrOnly, Tile, RowAction, visuallyHidden } from "../components/ui";
+import {
+  Badge, ErrorAlert, Loading, PageHeader, ScrollBox, Section, SrOnly, Tile, RowAction, visuallyHidden,
+} from "../components/ui";
 import { GetStarted } from "../components/GetStarted";
-import { money, riskLabel, shortDate, statusLabel, statusTone } from "../format";
+import { PaymentCards } from "../components/PaymentCards";
+import { money, riskLabel, shortDate, simpleStatusLabel, statusLabel, statusTone } from "../format";
+import { useDisputesToAnswer } from "./Disputes";
 
 export interface Overview {
   today: {
@@ -126,79 +132,106 @@ function ScreeningMix({ mix }: { mix: Overview["screening_7d"] }) {
 export default function OverviewPage() {
   const staff = useStaff();
   const navigate = useNavigate();
-  const q = useQuery({ queryKey: ["overview"], queryFn: () => api<Overview>("/overview"), refetchInterval: 15_000 });
+  const theme = useTheme();
+  const phone = useMediaQuery(theme.breakpoints.down("sm"));
+  // v2: Home shows one mode at a time, like the payments list (the switch in the top bar).
+  const { mode } = useMode();
+  const q = useQuery({
+    queryKey: ["overview", mode],
+    queryFn: () => api<Overview>(`/overview${query({ mode })}`),
+    refetchInterval: 15_000,
+  });
   const d = q.data;
   const allMerchants = staff.merchant === null;
   const simple = isSimpleView(staff);
+  const operator = staff.role === "merchant_operator";
+  const toAnswer = useDisputesToAnswer(operator);
+  const status = (p: PaymentRow) => (simple ? simpleStatusLabel : statusLabel)(p.status, p.amount, p.refunded_amount);
+  const scope = allMerchants ? "All merchants" : staff.merchant?.name ?? "Your shop";
   return (
     <>
-      <PageHeader title={simple ? "Home" : "Overview"} subtitle={allMerchants ? "All merchants, Singapore time" : `${staff.merchant?.name ?? "Your shop"}, Singapore time`} />
-      {staff.role === "merchant_operator" && <Box mb={2.5}><GetStarted /></Box>}
+      <PageHeader title={simple ? "Home" : "Overview"}
+        subtitle={`${mode === "live" ? "Live mode" : "Test mode"}. ${scope}, Singapore time`} />
+      {operator && <Box mb={2.5}><GetStarted /></Box>}
+      {operator && toAnswer > 0 && (
+        <Alert severity="warning" sx={{ mb: 2.5 }}
+          action={<Button color="inherit" size="small" component={Link} to="/disputes">Answer</Button>}>
+          {toAnswer === 1 ? "1 dispute needs" : `${toAnswer} disputes need`} your answer before the deadline.
+        </Alert>
+      )}
       <ErrorAlert error={q.error} />
+      {q.isPending && <Loading />}
       {d && (
         <Stack gap={2.5}>
           <Stack direction="row" flexWrap="wrap" gap={2}>
             <Tile label="Payments today" value={d.today.payments} />
-            <Tile label="Approval rate" value={d.today.approval_rate === null ? "–" : `${Math.round(d.today.approval_rate * 100)}%`} />
-            <Tile label="Approved today" value={money(d.today.approved_volume)} />
-            <Tile label="Asked for a code" value={d.today.verification_asked} />
-            <Tile label="Blocked today" value={d.today.blocked} />
+            <Tile label={simple ? "Success rate" : "Approval rate"}
+              value={d.today.approval_rate === null ? "–" : `${Math.round(d.today.approval_rate * 100)}%`} />
+            <Tile label={simple ? "Money in today" : "Approved today"} value={money(d.today.approved_volume)} />
+            {!simple && <Tile label="Asked for a code" value={d.today.verification_asked} />}
+            <Tile label={simple ? "Stopped as risky today" : "Blocked today"} value={d.today.blocked} />
           </Stack>
-          <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "2fr 1fr" }, gap: 2.5 }}>
+          <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: simple ? "minmax(0, 1fr)" : "2fr 1fr" }, gap: 2.5 }}>
             <Section title="Last 14 days">
               <DailyChart daily={d.daily} />
               <DailyTable daily={d.daily} />
               <Legend items={[
-                { label: "Approved", colour: COLOURS.approved },
+                { label: simple ? "Paid" : "Approved", colour: COLOURS.approved },
                 { label: "Declined by the bank", colour: COLOURS.declined },
-                { label: "Blocked by screening", colour: COLOURS.blocked },
+                { label: simple ? "Stopped as risky" : "Blocked by screening", colour: COLOURS.blocked },
               ]} />
             </Section>
-            <Section title="Fraud screening">
-              <ScreeningMix mix={d.screening_7d} />
-            </Section>
+            {!simple && (
+              <Section title="Fraud screening">
+                <ScreeningMix mix={d.screening_7d} />
+              </Section>
+            )}
           </Box>
           <Section title="Latest payments" action={<MuiLink component={Link} to="/payments" variant="body2">See all</MuiLink>}>
             {d.recent.length === 0 ? (
               <Typography color="text.secondary" variant="body2">No payments yet.</Typography>
+            ) : simple && phone ? (
+              <PaymentCards rows={d.recent} label="Latest payments" />
             ) : (
-              <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: 2 }}>
-                <Table size="small" aria-label="Latest payments">
-                  <TableHead>
-                    <TableRow>
-                      <TableCell>Reference</TableCell>
-                      <TableCell>Created</TableCell>
-                      {allMerchants && <TableCell>Merchant</TableCell>}
-                      <TableCell align="right">Amount</TableCell>
-                      <TableCell>Status</TableCell>
-                      <TableCell>Risk decision</TableCell>
-                      {simple && <TableCell><SrOnly>Refund</SrOnly></TableCell>}
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {d.recent.map((p) => (
-                      <TableRow key={p.id} hover sx={{ cursor: "pointer" }} onClick={() => navigate(`/payments/${p.id}`)}>
-                        <TableCell><RowAction onClick={() => navigate(`/payments/${p.id}`)}>{p.reference}</RowAction></TableCell>
-                        <TableCell sx={{ whiteSpace: "nowrap" }}>{shortDate(p.created_at)}</TableCell>
-                        {allMerchants && <TableCell>{p.merchant.name}</TableCell>}
-                        <TableCell align="right">{money(p.amount)}</TableCell>
-                        <TableCell><Badge label={statusLabel(p.status, p.amount, p.refunded_amount)} tone={statusTone(p.status)} /></TableCell>
-                        <TableCell>{riskLabel(p.risk)}</TableCell>
-                        {simple && (
-                          <TableCell>
-                            {canOfferRefund(p) && (
-                              <Button size="small" variant="outlined" aria-label={`Refund ${p.reference}`}
-                                onClick={(e) => { e.stopPropagation(); navigate(`/payments/${p.id}/refund`); }}>
-                                Refund
-                              </Button>
-                            )}
-                          </TableCell>
-                        )}
+              <Paper variant="outlined" sx={{ borderRadius: 2 }}>
+                <ScrollBox label="Latest payments table, scrolls sideways">
+                  <Table size="small" aria-label="Latest payments">
+                    <TableHead>
+                      <TableRow>
+                        <TableCell>Reference</TableCell>
+                        <TableCell>Created</TableCell>
+                        {allMerchants && <TableCell>Merchant</TableCell>}
+                        <TableCell align="right">Amount</TableCell>
+                        <TableCell>Status</TableCell>
+                        {!simple && <TableCell>Risk decision</TableCell>}
+                        {simple && <TableCell><SrOnly>Refund</SrOnly></TableCell>}
                       </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </TableContainer>
+                    </TableHead>
+                    <TableBody>
+                      {d.recent.map((p) => (
+                        <TableRow key={p.id} hover sx={{ cursor: "pointer" }} onClick={() => navigate(`/payments/${p.id}`)}>
+                          <TableCell><RowAction onClick={() => navigate(`/payments/${p.id}`)}>{p.reference}</RowAction></TableCell>
+                          <TableCell sx={{ whiteSpace: "nowrap" }}>{shortDate(p.created_at)}</TableCell>
+                          {allMerchants && <TableCell>{p.merchant.name}</TableCell>}
+                          <TableCell align="right">{money(p.amount)}</TableCell>
+                          <TableCell><Badge label={status(p)} tone={statusTone(p.status)} /></TableCell>
+                          {!simple && <TableCell>{riskLabel(p.risk)}</TableCell>}
+                          {simple && (
+                            <TableCell>
+                              {canOfferRefund(p) && (
+                                <Button size="small" variant="outlined" aria-label={`Refund ${p.reference}`}
+                                  onClick={(e) => { e.stopPropagation(); navigate(`/payments/${p.id}/refund`); }}>
+                                  Refund
+                                </Button>
+                              )}
+                            </TableCell>
+                          )}
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </ScrollBox>
+              </Paper>
             )}
           </Section>
         </Stack>

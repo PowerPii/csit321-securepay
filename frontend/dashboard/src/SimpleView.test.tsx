@@ -7,6 +7,7 @@ import type { Staff } from "./api/client";
 import { menuFor } from "./components/Layout";
 import { DISPUTE_EXPLAINED, timeLeft } from "./routes/Disputes";
 import { canOfferRefund, isSimpleView } from "./simple";
+import { expectAccessible } from "./a11y.testutil";
 
 const json = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });
@@ -208,5 +209,191 @@ describe("disputes in plain words", () => {
     expect(screen.getByText(/\(5 days left\)/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Challenge" }));
     expect(screen.getByText(new RegExp(DISPUTE_EXPLAINED.fraudulent.proof.slice(0, 40)))).toBeTruthy();
+  });
+});
+
+const overview = (recent: unknown[] = []) => ({
+  today: { payments: 3, approved: 2, declined: 1, blocked: 0, verification_asked: 1, approved_volume: 17980, approval_rate: 0.67 },
+  daily: [{ date: "2026-12-10", approved: 2, declined: 1, blocked: 0, volume: 17980 }],
+  screening_7d: { allow: 2, verify: 1, block: 0, not_screened: 0 }, recent,
+});
+const noDisputes = { count: 0, page: 1, page_size: 1, needs_response: 0, data: [] };
+
+describe("Home in the chosen mode", () => {
+  afterEach(() => window.localStorage.clear());
+
+  it("asks the gateway for the mode in the top bar and says which one it shows", async () => {
+    const calls = mockFetch({
+      "GET /me": () => json(operator(true)),
+      "GET /alerts/unread": () => json({ unread: 0, latest_at: null }),
+      "GET /overview": () => json(overview()),
+      "GET /merchant": () => json({ error: { code: "not_found", message: "x" } }, 404),
+      "GET /disputes": () => json(noDisputes),
+    });
+    at("/overview");
+    const urls = () => vi.mocked(fetch).mock.calls.map((c) => String(c[0]));
+    expect(await screen.findByText("Test mode. Demo Shop, Singapore time")).toBeTruthy();
+    expect(calls.some((c) => c.key === "GET /overview")).toBe(true);
+    await waitFor(() => expect(urls().some((u) => u.includes("/overview?mode=test"))).toBe(true));
+    fireEvent.click(screen.getByRole("switch", { name: "Live mode" }));
+    expect(await screen.findByText("Live mode. Demo Shop, Singapore time")).toBeTruthy();
+    await waitFor(() => expect(urls().some((u) => u.includes("/overview?mode=live"))).toBe(true));
+  });
+});
+
+describe("simple seller view: plain words", () => {
+  afterEach(() => { window.localStorage.clear(); Reflect.deleteProperty(window, "matchMedia"); });
+
+  it("shows Home in plain words, without fraud screening, and warns about a dispute to answer", async () => {
+    mockFetch({
+      "GET /me": () => json(operator(false)),
+      "GET /alerts/unread": () => json({ unread: 0, latest_at: null }),
+      "GET /overview": () => json(overview([row("pay_1", "SP-PAID-0001", "captured"), row("pay_3", "SP-DECL-0003", "declined")])),
+      "GET /merchant": () => json({ error: { code: "not_found", message: "x" } }, 404),
+      "GET /disputes": () => json({ ...noDisputes, needs_response: 1 }),
+    });
+    at("/overview");
+    const table = await screen.findByRole("table", { name: "Latest payments" });
+    expect(within(table).getByText("Paid")).toBeTruthy();
+    expect(within(table).getByText("Failed")).toBeTruthy();
+    expect(within(table).queryByText("Risk decision")).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Fraud screening" })).toBeNull();
+    expect(screen.getByText("Money in today")).toBeTruthy();
+    expect(await screen.findByText("1 dispute needs your answer before the deadline.")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Answer" }).getAttribute("href")).toMatch(/\/disputes$/);
+    expect(screen.getByRole("region", { name: "Latest payments table, scrolls sideways" })).toBeTruthy();
+    await expectAccessible();
+  });
+
+  it("lists payments in plain words, without the risk decision", async () => {
+    mockFetch({
+      "GET /me": () => json(operator(false)),
+      "GET /alerts/unread": () => json({ unread: 0, latest_at: null }),
+      "GET /payments": () => json(payments),
+    });
+    at("/payments");
+    const table = await screen.findByRole("table", { name: "Payments" });
+    expect(await within(table).findByText("Paid")).toBeTruthy();
+    expect(within(table).getByText("Refunded")).toBeTruthy();
+    expect(within(table).getByText("Failed")).toBeTruthy();
+    expect(within(table).queryByText("Risk decision")).toBeNull();
+    expect(screen.queryByRole("combobox", { name: "Risk decision" })).toBeNull();
+    expect(screen.getByText("Approved, not charged yet")).toBeTruthy();
+    await expectAccessible();
+  });
+
+  it("keeps the full view's words with developer tools on", async () => {
+    mockFetch({
+      "GET /me": () => json(operator(true)),
+      "GET /alerts/unread": () => json({ unread: 0, latest_at: null }),
+      "GET /payments": () => json(payments),
+    });
+    at("/payments");
+    const table = await screen.findByRole("table", { name: "Payments" });
+    expect(await within(table).findByText("Captured")).toBeTruthy();
+    expect(within(table).getByText("Risk decision")).toBeTruthy();
+  });
+
+  it("says how to see a first payment when there are none yet", async () => {
+    mockFetch({
+      "GET /me": () => json(operator(false)),
+      "GET /alerts/unread": () => json({ unread: 0, latest_at: null }),
+      "GET /payments": () => json({ ...payments, count: 0, data: [] }),
+    });
+    at("/payments");
+    expect(await screen.findByText("No payments yet in test mode. Make a payment link and pay it once to see it here."))
+      .toBeTruthy();
+    expect(screen.getByRole("link", { name: "Make a payment link" }).getAttribute("href")).toMatch(/\/payment-links$/);
+    expect(screen.queryByRole("table", { name: "Payments" })).toBeNull();
+  });
+
+  it("still says no payments match when a filter is on", async () => {
+    mockFetch({
+      "GET /me": () => json(operator(false)),
+      "GET /alerts/unread": () => json({ unread: 0, latest_at: null }),
+      "GET /payments": () => json({ ...payments, count: 0, data: [] }),
+    });
+    at("/payments?status=captured");
+    expect(await screen.findByText("No payments match these filters.")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Make a payment link" })).toBeNull();
+  });
+
+  it("shows payments as cards on a phone", async () => {
+    // Narrower than the sm breakpoint: every max-width query matches, no min-width one does.
+    Object.defineProperty(window, "matchMedia", { configurable: true, writable: true, value: (q: string) => ({
+      matches: q.includes("max-width"), media: q, onchange: null, addListener: () => undefined,
+      removeListener: () => undefined, addEventListener: () => undefined, removeEventListener: () => undefined,
+      dispatchEvent: () => false,
+    }) });
+    mockFetch({
+      "GET /me": () => json(operator(false)),
+      "GET /alerts/unread": () => json({ unread: 0, latest_at: null }),
+      "GET /payments": () => json(payments),
+      "GET /payments/pay_1": () => json({ error: { code: "not_found", message: "No such payment." } }, 404),
+    });
+    at("/payments");
+    const list = await screen.findByRole("list", { name: "Payments" });
+    expect(screen.queryByRole("table", { name: "Payments" })).toBeNull();
+    const cards = within(list).getAllByRole("listitem");
+    expect(cards).toHaveLength(3);
+    expect(within(cards[0]).getByText("S$ 89.90")).toBeTruthy();
+    expect(within(cards[0]).getByText("Paid")).toBeTruthy();
+    expect(within(cards[1]).getByText("Refunded")).toBeTruthy();
+    expect(within(cards[1]).queryByRole("button", { name: /Refund/ })).toBeNull();
+    await expectAccessible();
+    fireEvent.click(within(cards[0]).getByRole("button", { name: "Refund SP-PAID-0001" }));
+    await waitFor(() => expect(window.location.pathname).toMatch(/\/payments\/pay_1\/refund$/));
+  });
+});
+
+describe("simple seller view: one payment", () => {
+  const paid = {
+    ...row("pay_9", "SP-QR00-0009", "captured"), card: null, payment_method: "paynow", order_reference: null,
+    line_items: null, captured_amount: 8990, refundable_amount: 8990, refund_reserved_amount: 0, outcome: null,
+    pending_operation: null, authorisation_expires_at: null, authorised_at: "2026-12-10T06:52:05Z",
+    captured_at: "2026-12-10T06:52:06Z", cancelled_at: null, description: "Pandan chiffon cake", screening: null,
+    screening_decision: null, verification: null, operations: [], refunds: [], webhooks: [],
+    timeline: [{ at: "2026-12-10T06:52:06Z", action: "payment.captured", actor_type: "system", actor: null,
+      target_type: "payment", target_id: "pay_9", details: {} }],
+    correlation_id: "pay_9", trail: [],
+    actions: { capture: false, cancel: false, refund: true, recheck: false, review: false },
+  };
+
+  it("shows the summary and history, with the technical details closed, and PayNow as the way it was paid", async () => {
+    mockFetch({
+      "GET /me": () => json(operator(false)),
+      "GET /alerts/unread": () => json({ unread: 0, latest_at: null }),
+      "GET /payments/pay_9": () => json(paid),
+    });
+    at("/payments/pay_9");
+    expect(await screen.findByRole("heading", { level: 1, name: "S$ 89.90" })).toBeTruthy();
+    expect(screen.getByText("Paid with")).toBeTruthy();
+    expect(screen.getByText("PayNow")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Status history" })).toBeTruthy();
+    expect(screen.queryByText("Payment ID")).toBeNull();
+    const technical = screen.getByRole("button", { name: "Technical details" });
+    expect(technical.getAttribute("aria-expanded")).toBe("false");
+    await expectAccessible();
+    fireEvent.click(technical);
+    expect(await screen.findByText("Payment ID")).toBeTruthy();
+  });
+
+  it("refunds the whole payment by default, back to the shopper's PayNow account", async () => {
+    const calls = mockFetch({
+      "GET /me": () => json(operator(false)),
+      "GET /alerts/unread": () => json({ unread: 0, latest_at: null }),
+      "GET /payments/pay_9": () => json(paid),
+      "POST /payments/pay_9/refunds": () => json({ id: "rfd_1", reference: "RF-AAAA-BBBB", amount: 8990, status: "completed",
+        reason: null, failure_reason: null, created_at: "2026-12-10T07:00:00Z", completed_at: "2026-12-10T07:00:01Z" }, 201),
+    });
+    at("/payments/pay_9/refund");
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText(/The money goes back to the shopper's PayNow account\./)).toBeTruthy();
+    expect(within(dialog).getByText("Paid")).toBeTruthy();
+    expect(within(dialog).getByLabelText("Reason (optional, for your records)")).toBeTruthy();
+    await expectAccessible();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Refund S$ 89.90" }));
+    expect(await within(dialog).findByText(/Refunded S\$ 89.90/)).toBeTruthy();
+    expect(calls.find((c) => c.key === "POST /payments/pay_9/refunds")!.body).toEqual({ amount: 8990 });
   });
 });

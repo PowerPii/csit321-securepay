@@ -116,6 +116,10 @@ describe("Kopi Bank", () => {
     expect(screen.getByText("•••• •••• •••• 4242")).toBeTruthy();
     expect(screen.getByRole("heading", { name: "A checkout is waiting for you" })).toBeTruthy();
     expect(screen.getByLabelText("Code 4 8 2 9 1 3")).toBeTruthy();
+    // The Add money panel reads like a real bank's: no test or pretend wording.
+    const topUp = screen.getByRole("group", { name: "Add money" });
+    expect(topUp.textContent).toContain("Balances stop at S$10,000.");
+    expect(topUp.textContent).not.toMatch(/pretend|test|sandbox|trying payments|not real/i);
     fireEvent.click(screen.getByRole("button", { name: "Show card details" }));
     fireEvent.change(screen.getByLabelText(/Enter your password/), { target: { value: "correct horse battery" } });
     fetchMock.mockImplementationOnce(() =>

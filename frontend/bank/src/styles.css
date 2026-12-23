@@ -76,7 +76,7 @@ p { margin: 0 0 10px; }
 .form { display: flex; flex-direction: column; gap: 14px; }
 .field { display: flex; flex-direction: column; gap: 6px; }
 .field label { font-size: 13px; font-weight: 600; }
-.field input { width: 100%; font: inherit; padding: 10px 12px; border: 1px solid var(--field); border-radius: 10px; background: #fff; }
+.field input { width: 100%; font: inherit; font-size: 16px; padding: 10px 12px; border: 1px solid var(--field); border-radius: 10px; background: #fff; }
 .field input:focus { outline: 2px solid var(--bank); outline-offset: 1px; box-shadow: 0 0 0 4px var(--ice); }
 a:focus-visible, button:focus-visible { outline: 2px solid var(--bank); outline-offset: 2px; }
 .top button:focus-visible { outline-color: var(--ice); }
@@ -276,7 +276,7 @@ main:has(.banking) { max-width: 1160px; }
 .choice input, .field .choice input { flex: none; width: 18px; height: 18px; min-width: 18px; margin: 2px 0 0;
   padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; accent-color: var(--bank); }
 .field .choice { font-size: 14px; font-weight: 500; text-align: left; }
-.dispute-form textarea { width: 100%; font: inherit; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--field); }
+.dispute-form textarea { width: 100%; font: inherit; font-size: 16px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--field); }
 
 
 /* Account type at sign-up */

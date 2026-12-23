@@ -243,15 +243,22 @@ describe("dashboard", () => {
   it("refunds part of a captured payment (D5) and checks the amount", async () => {
     const captured = detail({ status: "captured", captured_amount: 12900, refundable_amount: 10000, refunded_amount: 2900,
       actions: { capture: false, cancel: false, refund: true, recheck: false, review: false } });
+    const keys: string[] = [];
     const calls = mockFetch({
       "GET /me": () => json(operator),
       "GET /payments/pay_1": () => json(captured),
-      "POST /payments/pay_1/refunds": () => json({ id: "rfd_1", reference: "RF-AAAA-BBBB", amount: 3000, status: "completed",
-        reason: "One item", failure_reason: null, created_at: "2026-11-02T07:00:00Z", completed_at: "2026-11-02T07:00:01Z" }, 201),
+      "POST /payments/pay_1/refunds": (init) => {
+        keys.push((init?.headers as Record<string, string>)["Idempotency-Key"]);
+        return json({ id: "rfd_1", reference: "RF-AAAA-BBBB", amount: 3000, status: "completed",
+          reason: "One item", failure_reason: null, created_at: "2026-11-02T07:00:00Z", completed_at: "2026-11-02T07:00:01Z" }, 201);
+      },
     });
     at("/payments/pay_1/refund");
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText("S$ 100.00")).toBeTruthy();
+    // A full refund is the default; a partial one is a choice.
+    expect(within(dialog).getByRole("button", { name: "Refund S$ 100.00" })).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Partial refund" }));
     const amount = within(dialog).getByLabelText(/Amount/);
     fireEvent.change(amount, { target: { value: "101" } });
     expect((within(dialog).getByRole("button", { name: /^Refund/ }) as HTMLButtonElement).disabled).toBe(true);
@@ -260,6 +267,8 @@ describe("dashboard", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Refund S$ 30.00" }));
     expect(await within(dialog).findByText(/Refunded S\$ 30.00/)).toBeTruthy();
     expect(calls.find((c) => c.method === "POST")!.body).toEqual({ amount: 3000, reason: "One item" });
+    expect(keys).toHaveLength(1);
+    expect(keys[0]).toMatch(/^dash-refund-/);
   });
 
   it("hides capture from an analyst and records a finding (D6, D6b)", async () => {

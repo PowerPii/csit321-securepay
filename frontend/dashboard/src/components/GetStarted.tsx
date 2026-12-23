@@ -41,6 +41,7 @@ export function GetStarted() {
     return (
       <Box>
         <Button size="small" onClick={() => mark.mutate("show")} disabled={mark.isPending}>Show getting started</Button>
+        <ErrorAlert error={mark.error} />
       </Box>
     );
   }

@@ -1,10 +1,10 @@
 // v2 simulated PayNow (docs/v2/PAYNOW.md): the shopper scans a QR and pays from their
 // Kopi Bank sandbox account. Nothing here talks to real PayNow or a real bank.
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ApiError, cancelPayNow, checkPayNow, getSession, startPayNow } from "../api";
+import { ApiError, cancelPayNow, checkPayNow, getSession, startPayNow, type Session } from "../api";
 import { countdown, money } from "../format";
 import { ConsentBox } from "../Privacy";
-import { Field } from "../ui";
+import { ErrorSummary, Field, fieldErrorCount } from "../ui";
 import { useSessionExpiry, type SessionFormProps } from "./session";
 
 /** How often the page asks whether the shopper has paid at the bank. */
@@ -19,6 +19,7 @@ export function PayNowStart({ sessionId, session, onUpdate, email, setEmail }: S
 }) {
   const [consent, setConsent] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
 
   async function onSubmit(ev: FormEvent) {
@@ -27,6 +28,7 @@ export function PayNowStart({ sessionId, session, onUpdate, email, setEmail }: S
     if (session.email_required && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) found.email = "Enter a valid email address.";
     if (!consent) found.privacy_consent = "Agree to the privacy notice to pay.";
     setErrors(found);
+    if (fieldErrorCount(found)) setAttempt((n) => n + 1);
     if (Object.keys(found).length || busy) return;
     setBusy(true);
     try {
@@ -52,6 +54,7 @@ export function PayNowStart({ sessionId, session, onUpdate, email, setEmail }: S
     <form className="form" onSubmit={onSubmit} noValidate aria-labelledby="paynow-form-title">
       <h1 id="paynow-form-title" className="sr-only">Pay {money(session.amount, session.currency)} to {session.merchant.name} by PayNow</h1>
       {errors.form && <p className="alert" role="alert">{errors.form}</p>}
+      <ErrorSummary count={fieldErrorCount(errors)} attempt={attempt} />
       <p className="small">
         You'll get a PayNow QR code to scan with Scan and Pay in your Kopi Bank app. This page carries on by itself
         once you have paid.
@@ -76,23 +79,48 @@ export function PayNowStart({ sessionId, session, onUpdate, email, setEmail }: S
   );
 }
 
-/** The QR, asked about every few seconds until the shopper has paid at the bank. */
-export function PayNowWaiting({ sessionId, session, onUpdate }: SessionFormProps) {
-  const now = useSessionExpiry({ sessionId, session, onUpdate });
+/** The QR, asked about every few seconds until the shopper has paid at the bank.
+ *  `onServerUpdate` gets what the page's own checks found (paid, or the code ended);
+ *  "Pay by card instead" goes to `onUpdate`. */
+export function PayNowWaiting({ sessionId, session, onUpdate, onServerUpdate = onUpdate }: SessionFormProps & {
+  onServerUpdate?: (session: Session) => void;
+}) {
+  const now = useSessionExpiry({ sessionId, session, onUpdate: onServerUpdate });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const update = useRef(onUpdate);
-  update.current = onUpdate;
+  const update = useRef(onServerUpdate);
+  update.current = onServerUpdate;
   const qr = session.paynow;
 
   useEffect(() => {
+    // One check at a time: the next starts PAYNOW_POLL_MS after the last reply, so a slow
+    // bank never piles up requests. Coming back to the tab (after paying in the bank app)
+    // checks at once instead of waiting for the timer.
     let live = true;
-    const t = window.setInterval(() => {
+    let asking = false;
+    let timer: number | undefined;
+    const check = () => {
+      if (!live || asking) return;
+      window.clearTimeout(timer);
+      asking = true;
       checkPayNow(sessionId)
         .then((s) => { if (live) update.current(s); })
-        .catch(() => undefined); // the bank was slow: ask again next time
-    }, PAYNOW_POLL_MS);
-    return () => { live = false; window.clearInterval(t); };
+        .catch(() => undefined) // the bank was slow: ask again next time
+        .finally(() => {
+          asking = false;
+          if (live) timer = window.setTimeout(check, PAYNOW_POLL_MS);
+        });
+    };
+    const onVisible = () => { if (document.visibilityState === "visible") check(); };
+    timer = window.setTimeout(check, PAYNOW_POLL_MS);
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", check);
+    return () => {
+      live = false;
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", check);
+    };
   }, [sessionId]);
 
   async function payByCard() {

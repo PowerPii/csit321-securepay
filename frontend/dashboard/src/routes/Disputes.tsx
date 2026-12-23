@@ -7,13 +7,14 @@ import {
   Tab, Table, TableBody, TableCell, TableHead, TableRow, Tabs, TextField, Typography,
 } from "@mui/material";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, post, query, type Dispute } from "../api/client";
 import { useStaff } from "../auth";
 import { useMode } from "../mode";
 import { Pagination } from "../components/Pagination";
-import { Badge, ErrorAlert, PageHeader, Row, RowAction, ScrollBox, Section } from "../components/ui";
+import { Badge, ErrorAlert, Loading, PageHeader, Row, RowAction, ScrollBox, Section } from "../components/ui";
+import { helpUrl } from "../site";
 import { longDate, money, shortDate } from "../format";
 
 interface DisputeList { count: number; page: number; page_size: number; needs_response: number; data: Dispute[] }
@@ -53,6 +54,19 @@ export const DISPUTE_EXPLAINED: Record<Dispute["reason"], { meaning: string; pro
   },
 };
 
+/** Disputes in the chosen mode that wait for the merchant's answer (the menu badge and the
+ *  Home warning). Under ["disputes"], so answering one refreshes the count. */
+export function useDisputesToAnswer(enabled: boolean): number {
+  const { mode } = useMode();
+  const q = useQuery({
+    queryKey: ["disputes", "to-answer", mode],
+    queryFn: () => api<DisputeList>(`/disputes${query({ mode, status: "needs_response", page_size: 1 })}`),
+    enabled,
+    refetchInterval: 30_000,
+  });
+  return q.data?.needs_response ?? 0;
+}
+
 /** How long is left to answer, in words. */
 export function timeLeft(iso: string, now = Date.now()): string {
   const ms = new Date(iso).getTime() - now;
@@ -65,28 +79,45 @@ export function timeLeft(iso: string, now = Date.now()): string {
 function DisputeDialog({ id, operator, onClose }: { id: string | null; operator: boolean; onClose: () => void }) {
   const client = useQueryClient();
   const [challenging, setChallenging] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [evidence, setEvidence] = useState("");
+  const acceptButton = useRef<HTMLButtonElement>(null);
   const q = useQuery({ queryKey: ["dispute", id], queryFn: () => api<Dispute>(`/disputes/${id}`), enabled: !!id,
     refetchInterval: 10_000 });
   const done = () => {
     client.invalidateQueries({ queryKey: ["dispute", id] });
     client.invalidateQueries({ queryKey: ["disputes"] });
+    // The amount and the fee left the balance when the dispute opened; an answer can move it again.
+    client.invalidateQueries({ queryKey: ["balance"] });
+    client.invalidateQueries({ queryKey: ["ledger-entries"] });
     setChallenging(false);
+    setConfirming(false);
   };
   const accept = useMutation({ mutationFn: () => post<Dispute>(`/disputes/${id}/accept`), onSuccess: done });
   const challenge = useMutation({
     mutationFn: () => post<Dispute>(`/disputes/${id}/challenge`, { evidence: evidence.trim() }), onSuccess: done,
   });
-  const close = () => { setChallenging(false); setEvidence(""); accept.reset(); challenge.reset(); onClose(); };
+  const close = () => {
+    setChallenging(false); setConfirming(false); setEvidence(""); accept.reset(); challenge.reset(); onClose();
+  };
+  // Back from the question puts focus where it was, on Accept.
+  const back = () => { setConfirming(false); setTimeout(() => acceptButton.current?.focus(), 0); };
   const d = q.data;
   const open = d?.status === "needs_response";
   const short = evidence.trim().length < EVIDENCE_MIN;
   return (
     <Dialog open={!!id} onClose={close} fullWidth maxWidth="sm" aria-labelledby="dispute-title">
-      <DialogTitle id="dispute-title">{d ? `Dispute of ${d.payment_reference}` : "Dispute"}</DialogTitle>
+      <DialogTitle id="dispute-title">
+        {d && confirming ? "Accept this dispute?" : d ? `Dispute of ${d.payment_reference}` : "Dispute"}
+      </DialogTitle>
       <DialogContent>
         <ErrorAlert error={q.error ?? accept.error ?? challenge.error} />
-        {d && (
+        {d && open && operator && confirming && (
+          <DialogContentText>
+            Accept and let the shopper keep {money(d.amount)}? You can't challenge it later.
+          </DialogContentText>
+        )}
+        {d && !confirming && (
           <Stack gap={2}>
             <Box>
               <Row label="Status" value={<Badge label={DISPUTE_STATUS[d.status]} tone={open ? "dark" : "neutral"} />} />
@@ -120,10 +151,18 @@ function DisputeDialog({ id, operator, onClose }: { id: string | null; operator:
         )}
       </DialogContent>
       <DialogActions>
-        {open && operator && !challenging && (
+        {open && operator && !challenging && !confirming && (
           <>
-            <Button disabled={accept.isPending} onClick={() => accept.mutate()}>Accept</Button>
+            <Button ref={acceptButton} disabled={accept.isPending} onClick={() => setConfirming(true)}>Accept</Button>
             <Button variant="contained" onClick={() => setChallenging(true)}>Challenge</Button>
+          </>
+        )}
+        {open && operator && confirming && (
+          <>
+            <Button onClick={back} autoFocus>Back</Button>
+            <Button variant="contained" color="error" disabled={accept.isPending} onClick={() => accept.mutate()}>
+              {accept.isPending ? "Accepting…" : "Accept dispute"}
+            </Button>
           </>
         )}
         {open && operator && challenging && (
@@ -155,7 +194,7 @@ export function DisputesPage() {
   const d = list.data;
   return (
     <>
-      <PageHeader title="Disputes" subtitle="Payments a shopper's bank charged back" />
+      <PageHeader title="Disputes" subtitle="Payments a shopper's bank charged back" help={helpUrl("disputes")} />
       <Typography variant="body2" color="text.secondary" mb={2} maxWidth={720}>
         A dispute means a shopper asked their bank to take a payment back. The bank takes the amount and a dispute
         fee from your balance straight away. If the shopper is right, accept it. If the sale was fine, send your proof
@@ -163,6 +202,7 @@ export function DisputesPage() {
         If you do nothing by the deadline, the dispute is accepted for you.
       </Typography>
       <ErrorAlert error={list.error} />
+      {list.isPending && <Loading />}
       {operator && d && d.needs_response > 0 && (
         <Alert severity="warning" sx={{ mb: 2 }}>
           {d.needs_response === 1 ? "1 dispute needs" : `${d.needs_response} disputes need`} your answer.

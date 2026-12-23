@@ -59,7 +59,7 @@ dl { margin: 0; }
 .result .box, .result .btn { width: 100%; }
 .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .field label { font-size: 13px; font-weight: 600; }
-.field input { width: 100%; font: inherit; padding: 10px 12px; border: 1px solid var(--field); border-radius: var(--radius); background: #fff; }
+.field input { width: 100%; font: inherit; font-size: 16px; padding: 10px 12px; border: 1px solid var(--field); border-radius: var(--radius); background: #fff; }
 /* Keyboard focus (WCAG 2.4.7, 1.4.11): a navy ring with the brass halo of the brand. The
    brass alone is 3:1 on white, too faint to rely on; navy is 15:1. */
 .field input:focus { outline: 2px solid var(--ink-2); outline-offset: 1px; box-shadow: 0 0 0 4px rgba(176, 138, 62, 0.35); }
@@ -261,7 +261,7 @@ h1[tabindex="-1"]:focus { outline: none; }
 .attempts { list-style: none; padding: 0; margin: 8px 0 0; font-size: 0.8rem; display: flex; flex-direction: column; gap: 2px; }
 .attempts li.paid::before { content: "\2713  "; color: #1b7f4b; }
 .attempts li.refused::before { content: "\2715  "; color: #b42318; }
-.field select { width: 100%; }
+.field select { width: 100%; font-size: 16px; }
 .or-divider { text-align: center; margin: 4px 0; }
 
 /* v2 3-D Secure: the bank's challenge screen (checkout/BankChallenge.tsx) */

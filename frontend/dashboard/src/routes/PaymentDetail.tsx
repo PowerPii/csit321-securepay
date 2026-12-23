@@ -1,11 +1,12 @@
 // D4 Payment detail (summary, status history, refunds, webhook deliveries, processor
 // operations, fraud decision) with capture / cancel, and D5 Refund as a dialog.
 import {
-  Alert, Box, Breadcrumbs, Button, Dialog, DialogActions, DialogContent, DialogTitle, Link as MuiLink, Paper,
-  Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, ToggleButton, ToggleButtonGroup, Typography,
+  Accordion, AccordionDetails, AccordionSummary, Alert, Box, Breadcrumbs, Button, Dialog, DialogActions, DialogContent,
+  DialogTitle, Link as MuiLink, Paper, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, ToggleButton,
+  ToggleButtonGroup, Typography,
 } from "@mui/material";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   api, ApiError, post, type NetworkHop, type Operation, type PaymentDetail as Detail, type PaymentList, type Refund,
@@ -13,9 +14,11 @@ import {
 } from "../api/client";
 import { Badge, ErrorAlert, Row, ScrollBox, Section, SrOnly } from "../components/ui";
 import {
-  actionLabel, actorLabel, cardLabel, longDate, money, parseMoney, riskLabel, statusLabel, statusTone, timeOnly, titleCase,
+  actionLabel, actorLabel, cardLabel, longDate, money, parseMoney, riskLabel, simpleStatusLabel, statusLabel, statusTone,
+  timeOnly, titleCase,
 } from "../format";
 import { useStaff } from "../auth";
+import { isSimpleView } from "../simple";
 import { AddNote, NoteList } from "../components/ReviewNotes";
 import { FraudDecision } from "./FraudDecision";
 import { DISPUTE_REASON, DISPUTE_STATUS } from "./Disputes";
@@ -40,8 +43,8 @@ function lastKnownRow(client: ReturnType<typeof useQueryClient>, id: string) {
   return best;
 }
 
-function subtitle(p: Detail): string {
-  if (p.status === "captured") return `Captured ${longDate(p.captured_at)}`;
+function subtitle(p: Detail, simple = false): string {
+  if (p.status === "captured") return `${simple ? "Paid" : "Captured"} ${longDate(p.captured_at)}`;
   const parts = [`Created ${longDate(p.created_at)}`];
   if (p.authorisation_expires_at) parts.push(`Auto-cancels if not captured by ${longDate(p.authorisation_expires_at)}`);
   return parts.join(" · ");
@@ -383,17 +386,42 @@ function Operations({ p }: { p: Detail }) {
   );
 }
 
-function RefundDialog({ p, open, onClose }: { p: Detail; open: boolean; onClose: () => void }) {
+function refundKey(): string {
+  try {
+    return `dash-refund-${crypto.randomUUID()}`;
+  } catch {
+    return `dash-refund-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  }
+}
+
+/** Where the money goes back to, in words. */
+export function refundDestination(p: Pick<Detail, "card" | "payment_method">): string {
+  if (p.card) return cardLabel(p.card);
+  return p.payment_method === "paynow" ? "the shopper's PayNow account" : "the shopper";
+}
+
+function RefundDialog({ p, open, onClose, simple }: { p: Detail; open: boolean; onClose: () => void; simple: boolean }) {
   const client = useQueryClient();
-  const [mode, setMode] = useState<"full" | "partial">("partial");
+  const [mode, setMode] = useState<"full" | "partial">("full");
   const [amount, setAmount] = useState("");
   const [reason, setReason] = useState("");
+  // Made once each time the dialog opens: a double click sends the same key, so the gateway
+  // refunds once. The dialog is remounted for each opening (its key on the page).
+  const [key] = useState(refundKey);
+  const amountField = useRef<HTMLInputElement>(null);
   const cents = mode === "full" ? p.refundable_amount : parseMoney(amount, p.currency) ?? 0;
   const valid = cents > 0 && cents <= p.refundable_amount;
   const refund = useMutation({
-    mutationFn: () => post<Refund>(`/payments/${p.id}/refunds`, { amount: cents, ...(reason.trim() ? { reason: reason.trim() } : {}) }),
+    mutationFn: () => api<Refund>(`/payments/${p.id}/refunds`, {
+      method: "POST", headers: { "Idempotency-Key": key },
+      body: JSON.stringify({ amount: cents, ...(reason.trim() ? { reason: reason.trim() } : {}) }),
+    }),
     onSuccess: () => client.invalidateQueries({ queryKey: ["payment", p.id] }),
   });
+  // Choosing a partial refund puts the cursor in the amount (the dialog opens on a full refund).
+  useEffect(() => {
+    if (mode === "partial") amountField.current?.focus();
+  }, [mode]);
   const done = refund.data;
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs" aria-labelledby="refund-title">
@@ -408,10 +436,10 @@ function RefundDialog({ p, open, onClose }: { p: Detail; open: boolean; onClose:
         ) : (
           <Stack gap={2}>
             <Paper sx={{ p: 1.5, bgcolor: "#f0f0f0", border: "none" }}>
-              <Row label="Captured" value={money(p.captured_amount, p.currency)} />
+              <Row label={simple ? "Paid" : "Captured"} value={money(p.captured_amount, p.currency)} />
               <Row label="Already refunded" value={money(p.refunded_amount, p.currency)} />
               {p.refund_reserved_amount > 0 && <Row label="Reserved (in progress)" value={money(p.refund_reserved_amount, p.currency)} />}
-              <Row label="Refundable" value={<b>{money(p.refundable_amount, p.currency)}</b>} />
+              <Row label={simple ? "Can still refund" : "Refundable"} value={<b>{money(p.refundable_amount, p.currency)}</b>} />
             </Paper>
             <ToggleButtonGroup exclusive size="small" value={mode} onChange={(_, v) => v && setMode(v)} aria-label="Refund type">
               <ToggleButton value="full">Full refund</ToggleButton>
@@ -419,11 +447,11 @@ function RefundDialog({ p, open, onClose }: { p: Detail; open: boolean; onClose:
             </ToggleButtonGroup>
             <TextField label="Amount (SGD)" value={mode === "full" ? (p.refundable_amount / 100).toFixed(2) : amount}
               onChange={(e) => setAmount(e.target.value)} disabled={mode === "full"} inputProps={{ inputMode: "decimal" }}
-              error={mode === "partial" && amount !== "" && !valid} autoFocus />
-            <TextField label="Reason (shown in audit log)" value={reason} onChange={(e) => setReason(e.target.value)}
-              inputProps={{ maxLength: 200 }} />
+              inputRef={amountField} error={mode === "partial" && amount !== "" && !valid} />
+            <TextField label={simple ? "Reason (optional, for your records)" : "Reason (shown in audit log)"} value={reason}
+              onChange={(e) => setReason(e.target.value)} inputProps={{ maxLength: 200 }} />
             <Typography variant="caption" color="text.secondary">
-              Up to {money(p.refundable_amount, p.currency)}. The money goes back to {cardLabel(p.card)}. This can't be undone.
+              Up to {money(p.refundable_amount, p.currency)}. The money goes back to {refundDestination(p)}. This can't be undone.
             </Typography>
             <ErrorAlert error={refund.error} />
           </Stack>
@@ -465,6 +493,8 @@ export default function PaymentDetail({ refund = false }: { refund?: boolean }) 
   const navigate = useNavigate();
   const client = useQueryClient();
   const payment = usePayment(paymentId);
+  // v2 simple seller view: what a shop owner needs first; the rest in one closed section.
+  const simple = isSimpleView(useStaff());
   const settle = useMutation({
     mutationFn: (action: "capture" | "cancel") => post<Detail>(`/payments/${paymentId}/${action}`),
     onSuccess: (data) => client.setQueryData(["payment", paymentId], data),
@@ -500,7 +530,8 @@ export default function PaymentDetail({ refund = false }: { refund?: boolean }) 
   const p: Detail = stale
     ? { ...loaded, actions: { ...loaded.actions, capture: false, cancel: false, refund: false, recheck: false } }
     : loaded;
-  const label = statusLabel(p.status, p.captured_amount, p.refunded_amount);
+  const label = (simple ? simpleStatusLabel : statusLabel)(p.status, p.captured_amount, p.refunded_amount);
+  const paynow = !p.card && p.payment_method === "paynow";
 
   return (
     <>
@@ -510,8 +541,10 @@ export default function PaymentDetail({ refund = false }: { refund?: boolean }) 
       </Breadcrumbs>
       <Stack direction={{ xs: "column", md: "row" }} justifyContent="space-between" gap={2} mb={3}>
         <Box>
-          <Typography variant="h4" component="h1">{money(p.amount, p.currency)} · Order {p.order_reference}</Typography>
-          <Typography color="text.secondary" variant="body2" mt={0.5}>{subtitle(p)}</Typography>
+          <Typography variant="h4" component="h1">
+            {money(p.amount, p.currency)}{p.order_reference ? ` · Order ${p.order_reference}` : ""}
+          </Typography>
+          <Typography color="text.secondary" variant="body2" mt={0.5}>{subtitle(p, simple)}</Typography>
         </Box>
         <Stack direction="row" gap={1.5} alignItems="center" flexWrap="wrap">
           <Badge label={label} tone={p.refunded_amount ? "dark" : statusTone(p.status)} />
@@ -547,18 +580,16 @@ export default function PaymentDetail({ refund = false }: { refund?: boolean }) 
       )}
       {p.outcome && <Alert severity="info" sx={{ mb: 2 }}>{p.outcome.message}</Alert>}
 
-      <Box sx={{ display: "grid", gap: 2.5, gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "minmax(0, 1.6fr) minmax(0, 1fr)" }, alignItems: "start" }}>
-        <Stack gap={2.5} minWidth={0}>
+      {simple ? (
+        <Stack gap={2.5} minWidth={0} maxWidth={820}>
           <Section title="Summary">
             <Row label="Payment reference" value={p.reference} />
-            <Row label="Merchant" value={p.merchant.name} />
-            {p.card && <Row label="Card" value={cardLabel(p.card)} />}
-            {p.card?.network_token_last4 && <Row label="Paid with" value={`Saved card · network token •••• ${p.card.network_token_last4}`} />}
-            {p.card && <Row label="Card token" value={<Box component="span" sx={{ fontFamily: "monospace", fontSize: 12 }}>{p.card.token}</Box>} />}
-            <Row label="Customer" value={p.customer ? `${p.customer} (guest)` : "guest"} />
+            {p.order_reference && <Row label="Order" value={p.order_reference} />}
+            {p.card && <Row label="Paid with" value={cardLabel(p.card)} />}
+            {paynow && <Row label="Paid with" value="PayNow" />}
+            <Row label="Customer" value={p.customer ?? "Guest"} />
             {p.description && <Row label="Description" value={p.description} />}
-            <Row label="Payment ID" value={<Box component="span" sx={{ fontFamily: "monospace", fontSize: 12 }}>{p.id}</Box>} />
-            <Row label="Captured / refunded" value={`${money(p.captured_amount, p.currency)} / ${money(p.refunded_amount, p.currency)}`} />
+            <Row label="Paid / refunded" value={`${money(p.captured_amount, p.currency)} / ${money(p.refunded_amount, p.currency)}`} />
             {p.settlement?.fx && (
               <Row label="Paid to you in SGD" value={
                 `${money(p.settlement.captured_amount || p.settlement.amount)} at 1 ${p.currency} = S$ ${p.settlement.fx.rate}`
@@ -567,30 +598,83 @@ export default function PaymentDetail({ refund = false }: { refund?: boolean }) 
           </Section>
           <Timeline p={p} />
           {(p.status === "captured" || p.refunds.length > 0) && <Refunds refunds={p.refunds} refundable={p.refundable_amount} currency={p.currency} />}
-          <Operations p={p} />
-          <Network p={p} />
           {p.disputes && p.disputes.length > 0 && <Disputed p={p} />}
-          <Webhooks p={p} />
-          <FullTimeline p={p} />
+          <Accordion disableGutters TransitionProps={{ unmountOnExit: true }} slotProps={{ heading: { component: "h2" } }}
+            sx={{ borderRadius: 2, "&:before": { display: "none" } }}>
+            <AccordionSummary aria-controls="technical-details" id="technical-details-heading"
+              expandIcon={<Box component="span" aria-hidden="true" sx={{ fontSize: 18, lineHeight: 1 }}>▾</Box>}>
+              <Typography variant="h6" component="span">Technical details</Typography>
+            </AccordionSummary>
+            <AccordionDetails>
+              <Stack gap={2.5}>
+                <Typography variant="body2" color="text.secondary">
+                  For a developer or our support team: IDs, fraud screening and the card network.
+                </Typography>
+                <Section title="IDs">
+                  {p.card && <Row label="Card token" value={<Box component="span" sx={{ fontFamily: "monospace", fontSize: 12 }}>{p.card.token}</Box>} />}
+                  <Row label="Payment ID" value={<Box component="span" sx={{ fontFamily: "monospace", fontSize: 12 }}>{p.id}</Box>} />
+                </Section>
+                {p.screening && (
+                  <FraudDecision screening={p.screening} badge={riskLabel({ decision: p.screening.outcome, verification: p.verification })} />
+                )}
+                {p.three_d_secure && <ThreeDS t={p.three_d_secure} />}
+                <Acquirer p={p} />
+                <Agent p={p} />
+                <Operations p={p} />
+                <Network p={p} />
+                <Webhooks p={p} />
+                <FullTimeline p={p} />
+              </Stack>
+            </AccordionDetails>
+          </Accordion>
         </Stack>
-        <Stack gap={2} minWidth={0}>
-          {p.screening ? (
-            <FraudDecision screening={p.screening} badge={riskLabel({ decision: p.screening.outcome, verification: p.verification })} />
-          ) : (
-            <Section title="Fraud decision">
-              <Typography variant="body2" color="text.secondary">Not screened yet: the customer has not paid.</Typography>
+      ) : (
+        <Box sx={{ display: "grid", gap: 2.5, gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "minmax(0, 1.6fr) minmax(0, 1fr)" }, alignItems: "start" }}>
+          <Stack gap={2.5} minWidth={0}>
+            <Section title="Summary">
+              <Row label="Payment reference" value={p.reference} />
+              <Row label="Merchant" value={p.merchant.name} />
+              {p.card && <Row label="Card" value={cardLabel(p.card)} />}
+              {paynow && <Row label="Paid with" value="PayNow" />}
+              {p.card?.network_token_last4 && <Row label="Paid with" value={`Saved card · network token •••• ${p.card.network_token_last4}`} />}
+              {p.card && <Row label="Card token" value={<Box component="span" sx={{ fontFamily: "monospace", fontSize: 12 }}>{p.card.token}</Box>} />}
+              <Row label="Customer" value={p.customer ? `${p.customer} (guest)` : "guest"} />
+              {p.description && <Row label="Description" value={p.description} />}
+              <Row label="Payment ID" value={<Box component="span" sx={{ fontFamily: "monospace", fontSize: 12 }}>{p.id}</Box>} />
+              <Row label="Captured / refunded" value={`${money(p.captured_amount, p.currency)} / ${money(p.refunded_amount, p.currency)}`} />
+              {p.settlement?.fx && (
+                <Row label="Paid to you in SGD" value={
+                  `${money(p.settlement.captured_amount || p.settlement.amount)} at 1 ${p.currency} = S$ ${p.settlement.fx.rate}`
+                  + ` · FX fee ${p.settlement.fx.fee_percent}%`} />
+              )}
             </Section>
-          )}
-          {p.three_d_secure && <ThreeDS t={p.three_d_secure} />}
-          <Acquirer p={p} />
-          <Agent p={p} />
-          {p.actions.review && p.screening && (
-            <Button variant="outlined" size="large" component={Link} to={`/reviews/${p.screening.id}`}>Open in fraud review</Button>
-          )}
-        </Stack>
-      </Box>
+            <Timeline p={p} />
+            {(p.status === "captured" || p.refunds.length > 0) && <Refunds refunds={p.refunds} refundable={p.refundable_amount} currency={p.currency} />}
+            <Operations p={p} />
+            <Network p={p} />
+            {p.disputes && p.disputes.length > 0 && <Disputed p={p} />}
+            <Webhooks p={p} />
+            <FullTimeline p={p} />
+          </Stack>
+          <Stack gap={2} minWidth={0}>
+            {p.screening ? (
+              <FraudDecision screening={p.screening} badge={riskLabel({ decision: p.screening.outcome, verification: p.verification })} />
+            ) : (
+              <Section title="Fraud decision">
+                <Typography variant="body2" color="text.secondary">Not screened yet: the customer has not paid.</Typography>
+              </Section>
+            )}
+            {p.three_d_secure && <ThreeDS t={p.three_d_secure} />}
+            <Acquirer p={p} />
+            <Agent p={p} />
+            {p.actions.review && p.screening && (
+              <Button variant="outlined" size="large" component={Link} to={`/reviews/${p.screening.id}`}>Open in fraud review</Button>
+            )}
+          </Stack>
+        </Box>
+      )}
       {(p.actions.refund || refund) && !stale ? (
-        <RefundDialog key={String(refund)} p={p} open={refund} onClose={() => navigate(`/payments/${p.id}`)} />
+        <RefundDialog key={String(refund)} p={p} open={refund} simple={simple} onClose={() => navigate(`/payments/${p.id}`)} />
       ) : null}
     </>
   );

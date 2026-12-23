@@ -125,7 +125,7 @@ const SECTIONS: LegalSection[] = [
           label="SecurePay fees"
           rows={[
             ["Each payment you receive", `${F.fee}, taken from the payment before it reaches your balance`],
-            ["A payment in a currency other than SGD", "1% of its SGD amount, on top of the payment fee"],
+            ["A payment in a currency other than SGD", `${F.fxFee} of its SGD amount, on top of the payment fee`],
             ["A dispute", `${F.disputeFee}, kept whatever the outcome`],
             ["Refunds, payouts, payment links and the dashboard", "No fee"],
           ]}

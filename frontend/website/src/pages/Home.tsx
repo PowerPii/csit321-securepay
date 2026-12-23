@@ -7,8 +7,9 @@ import { CtaBand } from "../components/CtaBand";
 import { Screenshot } from "../components/Screenshot";
 import { Section, SectionHeading } from "../components/Section";
 import { StatusChip } from "../components/StatusChip";
-import { usePageTitle } from "../components/usePageTitle";
-import { MEASURED, RULES, SCREENS, SDK_PACKAGE, SDK_VERSION, SHOP_URL, TEAM } from "../content/site";
+import { usePageMeta } from "../components/usePageTitle";
+import { HELP_FACTS as F } from "../content/facts";
+import { MEASURED, REGISTER_URL, RULES, SCREENS, SDK_PACKAGE, SDK_VERSION, SHOP_URL, TEAM } from "../content/site";
 import { CREATE_PAYMENT } from "../content/snippets";
 import { brand, fonts, shadows } from "../theme";
 
@@ -45,8 +46,57 @@ const PILLARS = [
   },
 ];
 
+/** For a shop with no IT team (v2 small-merchant revision, docs/v2). */
+const SHOP_POINTS = [
+  {
+    title: "Links and QR codes in minutes",
+    text: "Make a payment link for an item and a price, then share it on WhatsApp or Instagram, or print its QR code for your stall. No website and no code.",
+  },
+  {
+    title: "Card or PayNow",
+    text: "Shoppers pay by card, or by PayNow: they scan the QR code with Scan and Pay in the Kopi Bank app. Every payment is checked for fraud.",
+  },
+  {
+    title: "Paid every morning",
+    text: `Your money goes to your Kopi Bank account every day after ${F.payoutHour}, without you pressing anything. We email you each time you get paid, and a monthly statement lists it all.`,
+  },
+  {
+    title: "No UEN? Sell as yourself",
+    text: `Home bakers, crafters and tutors can go live as personal sellers with Singpass: up to ${F.personalCap} a month, and each payment waits ${F.personalWaitDays} days before it is paid out.`,
+  },
+];
+
+/** Only SecurePay's own facts: the gateway's rules, the seller terms and the v2 docs. */
+const WHY = [
+  {
+    title: "Try it before any paperwork",
+    text: "Sign up with a name, email and password and you are in test mode at once. Going live takes your Kopi Bank account, a UEN or Singpass, and one check.",
+  },
+  {
+    title: "No charge for blocked or declined attempts",
+    text: `The fee of ${F.fee} is taken only from a payment you receive. Refunds, payouts, payment links and the dashboard have no fee.`,
+  },
+  {
+    title: "Every decision explained",
+    text: "Each payment's page says in plain words what fraud screening decided, and the main risk areas behind a check or a stop.",
+  },
+  {
+    title: "Built for sellers without a developer",
+    text: "A simple dashboard view with a Refund button on every paid payment. API keys and webhooks stay out of the way until you turn on Developer tools.",
+  },
+  {
+    title: "Disputes in plain words",
+    text: `The Disputes page says what each reason means, which proof helps, and how many of your ${F.disputeDays} days are left to answer.`,
+  },
+  {
+    title: "Your money, on a schedule",
+    text: `Automatic daily payouts to Kopi Bank, a ${F.reserve} reserve released after ${F.reserveDays} days, and a PDF statement for every month.`,
+  },
+];
+
 const ALSO_RUNNING = [
-  "merchant self-registration with approval",
+  "sign-up straight into test mode, with one check to go live",
+  "monthly PDF statements",
   "customer accounts and payment history",
   "full and partial refunds",
   "receipts and codes emailed to real inboxes",
@@ -72,7 +122,10 @@ const STEPS = [
 ];
 
 export default function Home() {
-  usePageTitle("");
+  usePageMeta(
+    "",
+    "SecurePay, a Singapore payment gateway prototype and university final-year project. Sell with payment links and QR codes, take card and PayNow, get paid to Kopi Bank every day, or build on the API. Simulated payments only.",
+  );
   return (
     <>
       {/* Hero */}
@@ -87,15 +140,18 @@ export default function Home() {
                 Every payment gets a reason before it gets a yes.
               </Typography>
               <Typography sx={{ fontSize: { xs: 18, md: 19 }, color: "text.secondary", lineHeight: 1.6, maxWidth: 540, mb: 4 }}>
-                SecurePay is our CSIT321 final-year project. It takes Singapore dollar card payments through a hosted checkout, screens each one
-                with rules, a model and a policy, and only then asks a bank simulator we wrote ourselves. It is running now, with a demo store you can
-                buy from using test cards.
+                SecurePay is our CSIT321 final-year project: a payment gateway for Singapore shops. Sell with a payment link or QR code, no code
+                needed, or build on the API. Every payment is screened with rules, a model and a policy before a bank simulator we wrote ourselves is
+                asked. It is running now: sign up and you are in test mode at once, or buy from our demo store with test cards.
               </Typography>
-              <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
-                <Button href={SHOP_URL} target="_blank" rel="noopener" variant="contained" size="large" endIcon={<ArrowForwardRoundedIcon />}>
+              <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} useFlexGap flexWrap="wrap">
+                <Button href={REGISTER_URL} target="_blank" rel="noopener" variant="contained" size="large" endIcon={<ArrowForwardRoundedIcon />}>
+                  Start selling
+                </Button>
+                <Button href={SHOP_URL} target="_blank" rel="noopener" variant="contained" color="secondary" size="large">
                   Try the demo store
                 </Button>
-                <Button component={RouterLink} to="/developers" variant="contained" color="secondary" size="large">
+                <Button component={RouterLink} to="/developers" size="large" sx={{ color: brand.navy }}>
                   Read the API docs
                 </Button>
               </Stack>
@@ -106,6 +162,40 @@ export default function Home() {
           </Grid>
         </Container>
       </Box>
+
+      {/* For shops with no IT team */}
+      <Section tone="white" id="shops">
+        <Grid container spacing={{ xs: 5, md: 8 }}>
+          <Grid size={{ xs: 12, md: 4 }}>
+            <SectionHeading
+              overline="For small shops"
+              title="For shops with no IT team"
+              lead="Take payments from your phone or laptop with nothing to install. Most sellers are set up in a few minutes."
+            />
+            <Stack direction={{ xs: "column", sm: "row", md: "column" }} spacing={1.5} alignItems="flex-start">
+              <Button href={REGISTER_URL} target="_blank" rel="noopener" variant="contained" endIcon={<ArrowForwardRoundedIcon />}>
+                Start selling
+              </Button>
+              <Button component={RouterLink} to="/help/getting-started" sx={{ px: 0 }} endIcon={<ArrowForwardRoundedIcon />}>
+                How to get started
+              </Button>
+            </Stack>
+          </Grid>
+          <Grid size={{ xs: 12, md: 8 }}>
+            <PointList points={SHOP_POINTS} />
+          </Grid>
+        </Grid>
+      </Section>
+
+      {/* Why SecurePay */}
+      <Section id="why">
+        <SectionHeading
+          overline="Why SecurePay"
+          title="What you can count on"
+          lead="Only what the gateway does today. Live mode still uses simulated money: SecurePay is a student project, not a licensed payment provider."
+        />
+        <PointList points={WHY} columns={3} />
+      </Section>
 
       {/* Parts */}
       <Section tone="white">
@@ -183,7 +273,7 @@ export default function Home() {
             <SectionHeading
               overline="For developers"
               title="Create a payment with one API call"
-              lead="A REST API with seven endpoints and a typed Node.js SDK. Amounts are whole numbers in cents and the currency is SGD. Every POST takes an idempotency key, and every reply is signed."
+              lead="A REST API for payments, refunds, balance, payouts and issued cards, and a typed Node.js SDK. Amounts are whole numbers in the currency's smallest unit. Every POST takes an idempotency key, and every reply is signed."
             />
             <Stack spacing={1.5} sx={{ mb: 4 }}>
               {[
@@ -237,7 +327,7 @@ export default function Home() {
             <Grid key={s.n} size={{ xs: 12, sm: 6, md: 12 / 5 }}>
               <Box sx={{ height: "100%", p: 3, borderRadius: "14px", bgcolor: brand.mist }}>
                 <Typography sx={{ fontFamily: fonts.heading, fontWeight: 600, color: brand.navy, fontSize: 15, mb: 2, fontVariantNumeric: "tabular-nums" }}>{s.n}</Typography>
-                <Typography variant="h6" sx={{ mb: 1, fontSize: 18 }}>
+                <Typography variant="h6" component="h3" sx={{ mb: 1, fontSize: 18 }}>
                   {s.title}
                 </Typography>
                 <Typography sx={{ color: "text.secondary", fontSize: 15, lineHeight: 1.6 }}>{s.text}</Typography>
@@ -296,6 +386,25 @@ export default function Home() {
 
       <CtaBand />
     </>
+  );
+}
+
+/** Points with a title and a line of text, in a ruled grid like the parts list below. */
+function PointList({ points, columns = 2 }: { points: { title: string; text: string }[]; columns?: 2 | 3 }) {
+  return (
+    <Box
+      component="ul"
+      sx={{ listStyle: "none", m: 0, p: 0, display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr", md: `repeat(${columns}, 1fr)` }, columnGap: 5 }}
+    >
+      {points.map((p) => (
+        <Box component="li" key={p.title} sx={{ borderTop: `1px solid ${brand.line}`, py: 3 }}>
+          <Typography variant="h5" component="h3" sx={{ fontSize: 19, color: brand.navy, mb: 1 }}>
+            {p.title}
+          </Typography>
+          <Typography sx={{ color: "text.secondary", lineHeight: 1.6 }}>{p.text}</Typography>
+        </Box>
+      ))}
+    </Box>
   );
 }
 

@@ -1,9 +1,6 @@
-import { StrictMode } from "react";
+import { StrictMode, Suspense, lazy } from "react";
 import { createRoot } from "react-dom/client";
-import Account from "./Account";
 import App from "./App";
-import GuestStatus from "./GuestStatus";
-import LinkPage from "./LinkPage";
 import { linkTokenFromPath } from "./format";
 import { focusFirstErrorOnSubmit } from "./ui";
 import "@fontsource/schibsted-grotesk/600.css";
@@ -21,10 +18,24 @@ const isStatusPage = path === "/guest/status";
 const isAccount = path === "/account" || path.startsWith("/account/");
 const linkToken = linkTokenFromPath(path);
 
+// The checkout is in the main bundle; the account pages, the status check and payment links
+// load only when their address is opened, so a shopper paying downloads less.
+const Account = lazy(() => import("./Account"));
+const GuestStatus = lazy(() => import("./GuestStatus"));
+const LinkPage = lazy(() => import("./LinkPage"));
+
 focusFirstErrorOnSubmit();
+
+const loading = <p className="muted center" role="status">Loading…</p>;
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    {isAccount ? <Account /> : isStatusPage ? <GuestStatus /> : linkToken ? <LinkPage token={linkToken} /> : <App />}
+    {isAccount || isStatusPage || linkToken ? (
+      <Suspense fallback={loading}>
+        {isAccount ? <Account /> : isStatusPage ? <GuestStatus /> : <LinkPage token={linkToken!} />}
+      </Suspense>
+    ) : (
+      <App />
+    )}
   </StrictMode>,
 );

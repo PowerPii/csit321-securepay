@@ -9,6 +9,9 @@ const COLUMNS = [
   {
     title: "Product",
     links: [
+      { label: "Payment links and QR", to: "/product#links" },
+      { label: "PayNow", to: "/product#paynow" },
+      { label: "Payouts and statements", to: "/product#payouts" },
       { label: "Hosted checkout", to: "/product#checkout" },
       { label: "Card vault", to: "/product#vault" },
       { label: "Fraud screening", to: "/product#fraud" },

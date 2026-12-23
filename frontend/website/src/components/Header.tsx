@@ -4,7 +4,7 @@ import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import GitHubIcon from "@mui/icons-material/GitHub";
 import { useEffect, useState } from "react";
 import { Link as RouterLink, NavLink, useLocation } from "react-router-dom";
-import { NAV, REPO_URL } from "../content/site";
+import { NAV, REGISTER_URL, REPO_URL } from "../content/site";
 import { brand } from "../theme";
 import { Logo } from "./Logo";
 
@@ -71,8 +71,14 @@ export function Header() {
             <IconButton href={REPO_URL} target="_blank" rel="noopener" aria-label="Source code on GitHub" sx={{ color: "text.secondary" }}>
               <GitHubIcon fontSize="small" />
             </IconButton>
-            <Button component={RouterLink} to="/contact" variant="contained">
+            <Button component={RouterLink} to="/contact" variant="outlined" sx={{ display: { xs: "none", lg: "inline-flex" } }}>
               Ask for a demo
+            </Button>
+            <Button href={REGISTER_URL} target="_blank" rel="noopener" variant="contained">
+              Start free
+              <Box component="span" sx={{ display: { md: "none", lg: "inline" } }}>
+                &nbsp;in test mode
+              </Box>
             </Button>
           </Box>
           <Box sx={{ flex: 1, display: { md: "none" } }} />
@@ -101,7 +107,10 @@ export function Header() {
           <Button href={REPO_URL} target="_blank" rel="noopener" variant="outlined" startIcon={<GitHubIcon />}>
             View on GitHub
           </Button>
-          <Button component={RouterLink} to="/contact" variant="contained">
+          <Button href={REGISTER_URL} target="_blank" rel="noopener" variant="contained">
+            Start free in test mode
+          </Button>
+          <Button component={RouterLink} to="/contact" variant="outlined">
             Ask for a demo
           </Button>
         </Box>

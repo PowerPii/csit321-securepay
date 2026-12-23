@@ -4,11 +4,24 @@ A guided tour of the running stack, story by story. It assumes you have followed
 
 ## Staff dashboard
 
-Open https://gateway.localhost/dashboard/. Sign-in is a password and a 6-digit authenticator code; five failures (wrong password or wrong code) lock the account for 15 minutes and email the account holder (Mailpit). Sessions end after 15 idle minutes. Merchant operators see their own merchant's payments and capture, cancel and refund them; fraud analysts work the review queue across all merchants; administrators see every merchant read-only, approve merchants (the API key and signing secret are shown once), read the audit log and re-check escalated operations.
+Open https://gateway.localhost/dashboard/. Sign-in is a password and a 6-digit authenticator code; five failures (wrong password or wrong code) lock the account for 15 minutes and email the account holder (Mailpit). Sessions end after 15 idle minutes. Merchant operators see their own merchant's payments and capture, cancel and refund them; fraud analysts work the review queue across all merchants; administrators see every merchant read-only, approve or reject go-live requests on the Merchants page, read the audit log and re-check escalated operations.
 
 ## Paying in the demo shop
 
 Shop at https://shop.localhost and pay with a test card from `contracts/SIMULATOR-CONTRACT.md` section 5 (4242 4242 4242 4242 approves, 4000 0000 0000 0002 declines, 4000 0000 0000 0119 loses the answer).
+
+## Small shop, no IT team (v2)
+
+The answer to the M4 assessor's question: a home baker with no website and no developer takes payments and gets paid. Each step is in the v2 docs named in brackets.
+
+1. **Sign up.** Open https://gateway.localhost/dashboard/register and give a name, an email address and a password. Open the confirmation link from Mailpit; the account is in test mode straight away, with no administrator to wait for ([`v2/SIGN-UP.md`](v2/SIGN-UP.md)).
+2. **Checklist.** Sign in as for any staff account. Home (the simple view: Home, Payment links, Payments, Balance and payouts, Disputes) shows the getting-started checklist: confirm your email (already ticked), make a payment link, pay it once in test mode, share it, go live ([`v2/SIMPLE-VIEW.md`](v2/SIMPLE-VIEW.md)).
+3. **Make a link.** Payment links, New payment link: an item name and a price, say "Banana cake" at S$18.00. Copy the link or download its QR code ([`v2/PAYMENT-LINKS.md`](v2/PAYMENT-LINKS.md)).
+4. **Pay by card.** Open the link, Continue to payment, and pay with test card 4242 4242 4242 4242. The thank-you page follows, the worker captures the payment for the shop, and a "[Test] You got paid" email arrives in Mailpit.
+5. **Pay by Scan and Pay.** Open https://bank.localhost, **Open an account** (it starts with S$1,000). Open the link again, pick **PayNow** and **Show PayNow QR**. In the Kopi Bank app tap **Pay**, then **Scan and Pay**, and scan the code (or upload a picture of it, or use **Open Kopi Bank** on the same device), check the shop and amount, and tap **Pay**. The checkout shows the result within a few seconds, and the bank's statement shows "PayNow to" the shop ([`v2/PAYNOW.md`](v2/PAYNOW.md), [`v2/BANK.md`](v2/BANK.md)).
+6. **Go live as a personal seller.** In Kopi Bank, open a **Personal** account in the seller's own name. On the dashboard's **Go live** page, choose to sell as yourself, **Continue with Singpass** (simulated: type what Myinfo would return, after the notice and consent), then give the Kopi Bank account, which must be in the same name, and send the request. Sign in as the administrator and approve it on the Merchants page; the seller gets a "you are live" email. A personal seller can take up to S$2,000 a calendar month, sells with links and QR codes only (no API keys or webhooks), and each payment waits 7 days before it can be paid out ([`v2/SIGN-UP.md`](v2/SIGN-UP.md)).
+7. **Automatic payout.** Once a day after 9 am Singapore time the worker pays each seller's available balance to its confirmed Kopi Bank account; `docker compose -f deploy/compose.yaml exec gateway python manage.py auto_payouts --any-hour` makes today's payouts at once. The payout shows on the Balance page with a reference, and the same credit appears in the bank's Activity. Because a personal seller's payments wait 7 days, a payment made today is held back (the Balance page says until when); to show a payout on the day, run steps 1 to 5 as a business seller and add a **Business** Kopi Bank account under **Payouts go to** on the Balance page (**Check and save**); a business seller's money does not wait ([`v2/LEDGER.md`](v2/LEDGER.md)). **Balance > Monthly statements** downloads the month's PDF ([`v2/STATEMENTS.md`](v2/STATEMENTS.md)).
+8. **Refund from the simple view.** On Home or the Payments page, press **Refund** on a paid payment, enter all or part of the amount and confirm. The shopper gets a refund receipt (RF-...) by email; a Scan and Pay refund goes back to the Kopi Bank account as "PayNow refund:" the shop.
 
 ## Fraud screening (stories S2 and S3)
 
@@ -45,9 +58,9 @@ Pay with 4000 0000 0000 0119 (the bank approves but the answer is lost) or 4000 
 
 Every authorised payment gets an emailed receipt (Mailpit) with its reference and a link to https://gateway.localhost/guest/status?ref=SP-.... The link only fills in the reference: the guest also enters the email they paid with, receives a 6-digit code, and then sees that one payment, read-only, for 15 minutes. The reply is the same whether or not the details match, and three wrong codes lock the check for 15 minutes.
 
-## Password reset and merchant sign-up
+## Password reset and developer sign-up
 
-"Forgot your password?" on the dashboard sign-in page emails a reset link (Mailpit) that works once, for 30 minutes; staff confirm the new password with their authenticator code, and every session of the account ends. New merchants register at https://gateway.localhost/dashboard/register (business name, UEN, website, contact, password), verify their email from the link, and wait for an administrator, who is emailed and approves them on the Merchants page. The operator then signs in, generates the API key and webhook signing secret on the API keys page (shown once), and submits a webhook address for the administrator to approve.
+"Forgot your password?" on the dashboard sign-in page emails a reset link (Mailpit) that works once, for 30 minutes; staff confirm the new password with their authenticator code, and every session of the account ends. New merchants sign up at https://gateway.localhost/dashboard/register (name, email and password; a business can add its UEN now or later) and confirm their email from the link; the account is then in test mode at once ([`v2/SIGN-UP.md`](v2/SIGN-UP.md)). A developer turns on Developer tools in the sidebar, generates the test key and webhook signing secret on the API keys page (shown once), and submits a webhook address for an administrator to approve. Live mode waits for one go-live request (Kopi Bank account, and a UEN or Singpass), which an administrator approves or rejects with a reason on the Merchants page; until then every live call answers `409 merchant_not_live`. A sign-up made before v2 that is still pending keeps the old flow, where an administrator approves the account itself.
 
 ## Simulator fault controls
 
@@ -64,7 +77,7 @@ curl -s -X DELETE https://simulator.localhost/sim/faults -H "Authorization: Bear
 
 ## Status page, privacy and terms
 
-https://www.securepaysg.me/status shows each part of the live service (payments API and checkout, database and card vault, worker, card network, demo shop) with 90 days of daily uptime and the incidents of the last two weeks. The data comes from https://gateway.securepaysg.me/status.json, which the worker refreshes every 5 minutes; nobody posts incidents by hand. Locally the data is at https://gateway.localhost/status.json. The privacy policy (/privacy, linked from the checkout's privacy notice) and terms of use (/terms) are in the website footer.
+https://www.securepaysg.me/status shows each part of the live service (payments API and checkout, database and card vault, the worker for webhooks, emails and checks, card network, payouts, Kopi Bank, and the Volt & Co. shop) with 90 days of daily uptime and the incidents of the last two weeks. The data comes from https://gateway.securepaysg.me/status.json, which the worker refreshes every 5 minutes; nobody posts incidents by hand. Locally the data is at https://gateway.localhost/status.json. The privacy policy (/privacy, linked from the checkout's privacy notice) and terms of use (/terms) are in the website footer.
 
 ## API reference and SDK
 

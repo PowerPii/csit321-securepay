@@ -26,6 +26,12 @@ export type Endpoint = {
 
 const json = (v: unknown) => JSON.stringify(v, null, 2);
 
+const WORDS = ["Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen", "Twenty"];
+
+/** A count in words for prose ("Fifteen"), or digits above twenty, so a page can say how many
+ *  endpoints or events there are without a number going stale. */
+export const countWord = (n: number) => WORDS[n] ?? String(n);
+
 // ---------------------------------------------------------------- example objects
 
 const PAY_ID = "pay_4fJ8kQ2mZx7RtL9vNc3bH1sD";

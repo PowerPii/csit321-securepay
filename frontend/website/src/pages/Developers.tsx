@@ -7,23 +7,33 @@ import { CodeBlock } from "../components/CodeBlock";
 import { Callout, DocSection, DOCS_NAV, DocsShell, Inline, P, SimpleTable } from "../components/Docs";
 import { PageHero } from "../components/Section";
 import { StatusChip } from "../components/StatusChip";
-import { usePageTitle } from "../components/usePageTitle";
+import { usePageMeta } from "../components/usePageTitle";
 import { ERRORS, RETRY_SCHEDULE, WEBHOOK_HEADERS } from "../content/apiReference";
 import { API_BASE, DASHBOARD_URL, LIFECYCLE, OPENAPI_YAML, REGISTER_URL, REPO_URL, RULES, SDK_NPM_URL, SDK_PACKAGE, TEST_CARDS, WEBHOOK_EVENTS } from "../content/site";
 import { CAPTURE, CREATE_PAYMENT, EVENT_EXAMPLE, PAYMENT_RESPONSE, SDK_INSTALL, SDK_USAGE, VERIFY_WEBHOOK } from "../content/snippets";
 import { brand, fonts } from "../theme";
 
+// v2 sign-up (docs/v2/SIGN-UP.md): test mode straight after the email check, one check to go live.
 const STEPS: { title: string; text: string }[] = [
-  { title: "Register your business", text: "Fill in the registration form on the gateway: business name, UEN, website and a contact." },
-  { title: "Verify your email", text: "Open the link we email you. It is valid for 24 hours." },
-  { title: "Wait for approval", text: "A SecurePay administrator reviews the registration. No API key is issued before approval, and a suspended account gets `403 merchant_not_active`." },
-  { title: "Generate your keys", text: "Sign in to the dashboard and open API keys. You get a secret API key (`sp_test_…`) and a webhook signing secret (`whsec_…`). Both are shown once, so store them in your server's configuration straight away." },
+  { title: "Sign up", text: "Give your name, email address and a password on the sign-up page. A business can add its UEN now or when it goes live." },
+  { title: "Confirm your email", text: "Open the link we email you within 24 hours. Your account is then open in test mode, with nobody to wait for." },
+  {
+    title: "Generate your test key",
+    text: "In the dashboard, turn on Developer tools at the bottom of the sidebar and open API keys. Generate a test key (`sp_test_…`); you also get the webhook signing secret (`whsec_…`). Both are shown once, so store them in your server's configuration straight away.",
+  },
   { title: "Add your webhook address", text: "Submit an HTTPS address on the same page. An administrator approves it before any event is sent there." },
   { title: "Take a test payment", text: "Create a payment with the Quickstart below and pay on the hosted checkout with test card `4242 4242 4242 4242`." },
+  {
+    title: "Go live",
+    text: "Send the Go live page once: your Kopi Bank account for payouts and your UEN. After one check by our team you can generate a live key (`sp_live_…`). Until then, live calls answer `409 merchant_not_live`.",
+  },
 ];
 
 export default function Developers() {
-  usePageTitle("Developers");
+  usePageMeta(
+    "Developers",
+    "Build against SecurePay: sign up into test mode, take a first payment with the Quickstart or the Node.js SDK, verify signed webhooks, and go live after one check.",
+  );
   return (
     <>
       <PageHero
@@ -44,8 +54,8 @@ export default function Developers() {
       <DocsShell nav={DOCS_NAV}>
         <DocSection id="get-started" title="Get started">
           <P>
-            The SecurePay gateway runs as a live demo. Every payment on it is simulated: test card numbers, a simulated bank and no real money. Here is how to go from nothing to
-            a first test payment.
+            The SecurePay gateway runs as a live demo. Every payment on it is simulated: test card numbers, a simulated bank and no real money, in live mode too. Here is how
+            to go from nothing to a first test payment, and then to live mode.
           </P>
           <Box component="ol" sx={{ listStyle: "none", p: 0, m: 0, mb: 3, display: "grid", gap: 1.25, maxWidth: 760 }}>
             {STEPS.map((step, i) => (
@@ -62,12 +72,18 @@ export default function Developers() {
           </Box>
           <Box sx={{ display: "flex", gap: 1.5, flexWrap: "wrap", mb: 3 }}>
             <Button href={REGISTER_URL} target="_blank" rel="noopener" variant="contained" endIcon={<OpenInNewRoundedIcon />}>
-              Register a merchant account
+              Start free in test mode
             </Button>
             <Button href={DASHBOARD_URL} target="_blank" rel="noopener" variant="outlined" endIcon={<OpenInNewRoundedIcon />}>
               Sign in to the dashboard
             </Button>
           </Box>
+          <Callout tone="info">
+            <Inline text="No developer? Sellers can take payments with payment links and QR codes and write no code at all. Personal sellers (without a UEN) use links and QR codes only: they get no API keys or webhooks (`409 personal_seller_no_api`). Adding a UEN later moves the account up to a business and keeps its history. " />
+            <Link component={RouterLink} to="/help/getting-started" underline="always">
+              Getting started without a developer
+            </Link>
+          </Callout>
           <Box sx={{ p: 2, borderRadius: 3, bgcolor: "#fff", border: `1px solid ${brand.line}`, maxWidth: 760 }}>
             <Typography sx={{ fontSize: 12.5, fontWeight: 600, color: "text.secondary", mb: 0.5 }}>Base URL</Typography>
             <Typography sx={{ fontFamily: fonts.mono, fontSize: 14.5, wordBreak: "break-all" }}>{API_BASE}</Typography>

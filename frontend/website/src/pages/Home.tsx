@@ -144,7 +144,7 @@ export default function Home() {
                 needed, or build on the API. Every payment is screened with rules, a model and a policy before a bank simulator we wrote ourselves is
                 asked. It is running now: sign up and you are in test mode at once, or buy from our demo store with test cards.
               </Typography>
-              <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
+              <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} useFlexGap flexWrap="wrap">
                 <Button href={REGISTER_URL} target="_blank" rel="noopener" variant="contained" size="large" endIcon={<ArrowForwardRoundedIcon />}>
                   Start selling
                 </Button>

@@ -60,7 +60,7 @@ export default function App({ path = window.location.pathname }: { path?: string
   if (view.kind === "loading") {
     return <Shell status="Secure checkout"><p className="muted center">Loading…</p></Shell>;
   }
-  if (view.kind === "failed" && sessionId) {
+  if (view.kind === "failed") {
     return (
       <Shell status="Secure checkout">
         <section className="panel-right only" ref={panel}>

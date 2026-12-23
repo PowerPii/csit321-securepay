@@ -150,6 +150,13 @@ describe("PayNow at the checkout", () => {
     expect(screen.getByLabelText("Card number")).toBeTruthy();
   });
 
+  it("does not say the shopper paid when the checkout ended with the code still open", async () => {
+    mockFetch({ [SID]: () => json({ ...paid, result: "expired", status: "expired" }) });
+    render(<App path={`/pay/${SID}`} />);
+    expect(await screen.findByText(/If you paid this by PayNow, Kopi Bank gives the money back/)).toBeTruthy();
+    expect(screen.queryByText(/Kopi Bank gives the money you paid/)).toBeNull();
+  });
+
   it("says the bank gives the money back when a paid PayNow payment does not go ahead", async () => {
     mockFetch({ [SID]: () => json({ ...paid, result: "not_completed", status: "blocked" }) });
     render(<App path={`/pay/${SID}`} />);

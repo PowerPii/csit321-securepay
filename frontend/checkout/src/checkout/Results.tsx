@@ -150,7 +150,11 @@ export function NotCompleted({ session }: { session: Session }) {
         {v.icon === "cross" ? <CrossIcon /> : v.icon === "warn" ? <WarnIcon /> : <ClockIcon />}
         {v.title}
       </h1>
-      {session.payment_method === "paynow" && session.paynow ? (
+      {session.payment_method === "paynow" && session.paynow && session.result === "expired" ? (
+        // The checkout ended while the code was open and the bank did not answer the stop, so
+        // nobody knows yet whether the shopper paid: never say they did.
+        <p className="muted">If you paid this by PayNow, Kopi Bank gives the money back to your account. Return to {m} to start the payment again.</p>
+      ) : session.payment_method === "paynow" && session.paynow ? (
         // The shopper paid at Kopi Bank, so money did leave their account: the bank gives it back.
         <p className="muted">Kopi Bank gives the money you paid by PayNow back to your account.{session.result === "declined" ? " You can try a card instead." : ""}</p>
       ) : (

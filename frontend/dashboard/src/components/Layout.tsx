@@ -13,6 +13,8 @@ import { CAN, useSignOut, useStaff } from "../auth";
 import { minSec, useIdleSignOut } from "../idle";
 import { ModeProvider, useMode } from "../mode";
 import { DEVELOPER_PAGES, isSimpleView, SIMPLE_LABELS } from "../simple";
+import { useDisputesToAnswer } from "../routes/Disputes";
+import { HELP_HOME } from "../site";
 import { ErrorAlert, SrOnly, visuallyHidden } from "./ui";
 import { Wordmark } from "./Wordmark";
 
@@ -101,8 +103,13 @@ function ModeSwitch() {
       sx={{ m: 0, gap: 0.5, flexShrink: 0, whiteSpace: "nowrap" }}
       title="Live and test keep separate payments, balances and keys."
       control={<Switch size="small" checked={live} inputProps={{ role: "switch", "aria-label": "Live mode" }} onChange={(e) => setMode(e.target.checked ? "live" : "test")} />}
-      label={<Typography variant="body2" fontWeight={600} aria-hidden="true"
-        sx={{ display: { xs: "none", sm: "block" } }}>{live ? "Live mode" : "Test mode"}</Typography>}
+      label={
+        // Short on phones, so the mode is still visible next to the switch.
+        <Typography variant="body2" fontWeight={600} aria-hidden="true" component="span">
+          <Box component="span" sx={{ display: { xs: "inline", sm: "none" } }}>{live ? "Live" : "Test"}</Box>
+          <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>{live ? "Live mode" : "Test mode"}</Box>
+        </Typography>
+      }
     />
   );
 }
@@ -158,6 +165,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const signOut = useSignOut();
   const unread = useUnreadAlerts(CAN.alerts.includes(staff.role));
   const security = useOpenSecurityAlerts(CAN.security.includes(staff.role));
+  const disputes = useDisputesToAnswer(CAN.disputes.includes(staff.role));
   return (
     <Stack component="aside" aria-label="Sidebar" sx={{ width: SIDEBAR, height: "100%", bgcolor: "#ECEFF4", p: 2.5, boxSizing: "border-box" }}>
       <Wordmark />
@@ -184,6 +192,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
               <ListItemText primary={n.label} primaryTypographyProps={{ fontWeight: active ? 600 : 400 }} />
               {n.page === "alerts" && unread > 0 && <><Count n={unread} /><SrOnly>, {unread} unread</SrOnly></>}
               {n.page === "security" && security > 0 && <><Count n={security} /><SrOnly>, {security} open</SrOnly></>}
+              {n.page === "disputes" && disputes > 0 && <><Count n={disputes} /><SrOnly>, {disputes} need{disputes === 1 ? "s" : ""} your answer</SrOnly></>}
             </ListItemButton>
             </Fragment>
           );
@@ -196,6 +205,10 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         <Stack alignItems="flex-start" mt={0.5}>
           <Button size="small" component={Link} to="/two-step" onClick={onNavigate} sx={{ px: 0, minWidth: 0 }}>
             Two-step verification
+          </Button>
+          <Button size="small" component="a" href={HELP_HOME} target="_blank" rel="noopener noreferrer"
+            sx={{ px: 0, minWidth: 0 }}>
+            Help<SrOnly> (opens in a new tab)</SrOnly>
           </Button>
           <Button size="small" onClick={() => signOut()} sx={{ px: 0, minWidth: 0 }}>Sign out</Button>
         </Stack>
@@ -298,6 +311,17 @@ export default function Layout() {
   return <ModeProvider><Shell /></ModeProvider>;
 }
 
+/** v2: a thin bar on every page in test mode, so nobody mistakes test money for real money. */
+function TestModeBar() {
+  const { mode } = useMode();
+  if (mode !== "test") return null;
+  return (
+    <Box sx={{ bgcolor: "#FFF4D6", color: "#5C4300", borderBottom: "1px solid #F0D58A", px: { xs: 2, md: 3.5 }, py: 0.5 }}>
+      <Typography variant="body2" fontWeight={600} fontSize={13}>Test mode: no real money moves</Typography>
+    </Box>
+  );
+}
+
 function Shell() {
   const staff = useStaff();
   const location = useLocation();
@@ -334,26 +358,28 @@ function Shell() {
         </Drawer>
       )}
       <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-        <Stack
-          component="header"
-          direction="row"
-          alignItems="center"
-          gap={2}
-          sx={{ px: { xs: 2, md: 3.5 }, py: 1.5, borderBottom: 1, borderColor: "divider" }}
-        >
-          {!wide && (
-            <IconButton aria-label="Open menu" onClick={() => setOpen(true)} edge="start">
-              <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M3 6h18M3 12h18M3 18h18" stroke="#13243F" strokeWidth="2" strokeLinecap="round" />
-              </svg>
-            </IconButton>
-          )}
-          <SearchBox />
-          <AlertsLink />
-          <SecurityLink />
-          <Typography variant="body2" sx={{ ml: { xs: 0, sm: "auto" }, display: { xs: "none", sm: "block" } }}>{scope}</Typography>
-          <ModeSwitch />
-        </Stack>
+        <Box component="header">
+          <TestModeBar />
+          <Stack
+            direction="row"
+            alignItems="center"
+            gap={2}
+            sx={{ px: { xs: 2, md: 3.5 }, py: 1.5, borderBottom: 1, borderColor: "divider" }}
+          >
+            {!wide && (
+              <IconButton aria-label="Open menu" onClick={() => setOpen(true)} edge="start">
+                <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M3 6h18M3 12h18M3 18h18" stroke="#13243F" strokeWidth="2" strokeLinecap="round" />
+                </svg>
+              </IconButton>
+            )}
+            <SearchBox />
+            <AlertsLink />
+            <SecurityLink />
+            <Typography variant="body2" sx={{ ml: { xs: 0, sm: "auto" }, display: { xs: "none", sm: "block" } }}>{scope}</Typography>
+            <ModeSwitch />
+          </Stack>
+        </Box>
         <Box component="main" id="main" tabIndex={-1} ref={mainRef}
           sx={{ px: { xs: 2, md: 3.5 }, py: 3, maxWidth: 1240, "&:focus": { outline: "none" } }}>
           {staff.merchant?.status === "pending" && (

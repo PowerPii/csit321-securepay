@@ -4,30 +4,53 @@ import CheckRoundedIcon from "@mui/icons-material/CheckRounded";
 import { useMemo, useState } from "react";
 import { Link as RouterLink } from "react-router-dom";
 import { CtaBand } from "../components/CtaBand";
+import { LegalTable } from "../components/Legal";
 import { PageHero, Section, SectionHeading } from "../components/Section";
-import { usePageTitle } from "../components/usePageTitle";
+import { usePageMeta } from "../components/usePageTitle";
+import { HELP_FACTS as F } from "../content/facts";
+import { REGISTER_URL } from "../content/site";
 import { brand, fonts } from "../theme";
 
-/** Illustrative only. SecurePay charges nobody; these numbers show how a gateway might price. */
-const RATE = 0.029;
-const FIXED = 0.3;
+/** Illustrative only. SecurePay charges nobody; these numbers show how a gateway might price.
+ *  They are the gateway's own fee rules (content/facts.ts), the same as the seller terms. */
+const RATE = F.feePercent / 100;
+const FIXED = F.feeFixed;
 
-const PLANS = [
+type Plan = {
+  name: string;
+  price: string;
+  unit: string;
+  blurb: string;
+  features: string[];
+  cta: string;
+  highlight: boolean;
+  /** A page on this site (default /contact), or an address elsewhere such as the sign-up page. */
+  to?: string;
+  href?: string;
+};
+
+const PLANS: Plan[] = [
   {
     name: "Sandbox",
     price: "S$0",
     unit: "always",
-    blurb: "Everything in the demo, against the simulated bank.",
-    features: ["Hosted checkout and card vault", "Fraud screening on every payment", "Signed webhooks and test cards", "Staff dashboard with TOTP"],
-    cta: "Ask for a demo",
+    blurb: "Sign up and use everything in test mode, against the simulated bank.",
+    features: ["Payment links and QR codes", "Card and PayNow (Scan and Pay) checkout", "Fraud screening on every payment", "The API, signed webhooks and test cards"],
+    cta: "Start free in test mode",
     highlight: true,
+    href: REGISTER_URL,
   },
   {
     name: "Standard",
-    price: "2.9% + S$0.30",
-    unit: "per successful card payment",
-    blurb: "How a launched version might charge. No setup or monthly fee.",
-    features: ["Everything in Sandbox", "No charge for blocked or declined attempts", "Refunds at no extra fee", "Email support"],
+    price: F.fee,
+    unit: "per payment you receive",
+    blurb: "How a launched version might charge, using the fee in our seller terms. No setup or monthly fee.",
+    features: [
+      "Everything in Sandbox",
+      "No charge for blocked or declined attempts",
+      "No fee for refunds, payouts or payment links",
+      `Daily payouts to Kopi Bank after ${F.payoutHour}, and monthly statements`,
+    ],
     cta: "Talk to us",
     highlight: false,
   },
@@ -42,6 +65,19 @@ const PLANS = [
   },
 ];
 
+/** What each part costs, from the seller terms (/seller-terms#fees) and the gateway's rules. */
+const FEE_ROWS: string[][] = [
+  ["A card payment", `${F.fee}, taken before the money reaches your balance`],
+  ["A PayNow payment (Scan and Pay)", `${F.fee}, the same as a card`],
+  ["Payment links and QR codes", "No fee to make or share them. Each payment on a link pays the payment fee"],
+  ["A payment in a currency other than SGD", `${F.fxFee} of its SGD amount, on top of the payment fee`],
+  ["A refund", "No fee. The payment fee isn’t returned"],
+  ["A dispute", `${F.disputeFee}, kept whatever the outcome`],
+  ["Payouts to Kopi Bank", `No fee. Every day after ${F.payoutHour} Singapore time, from ${F.payoutMin}`],
+  ["Reserve", `${F.reserve} of each payment, held for ${F.reserveDays} days, then added to your balance`],
+  ["Personal sellers (no UEN)", `Up to ${F.personalCap} a calendar month; each payment waits ${F.personalWaitDays} days before it is paid out`],
+];
+
 const FAQ = [
   {
     q: "Can I pay or get paid with SecurePay today?",
@@ -51,14 +87,32 @@ const FAQ = [
     q: "Why show prices at all?",
     a: "A gateway’s pricing shapes its design: for example, not charging for blocked attempts means fraud screening must be cheap to run. The figures illustrate that; they aren’t an offer.",
   },
-  { q: "Which currencies are supported?", a: "Singapore dollars only, from S$0.50 to S$10,000 per payment." },
-  { q: "Are refunds charged?", a: "In this illustration, no. Full and partial refunds are free, up to the amount captured." },
+  {
+    q: "Which currencies are supported?",
+    a: `Through the API, a payment can be in eight currencies (SGD, USD, EUR, MYR, THB, IDR, PHP and JPY). Each is converted to Singapore dollars at a rate locked when the payment is made, with a ${F.fxFee} FX fee. Payment links and PayNow are in SGD. Every payment is ${F.minAmount} to ${F.maxAmount}, checked on its SGD amount.`,
+  },
+  { q: "Are refunds charged?", a: "There is no refund fee. Full and partial refunds are free, up to what the shopper paid, but the payment fee isn’t returned." },
+  {
+    q: "Can I sell without a registered business?",
+    a: `Yes, as a personal seller: confirm who you are with Singpass and sell with payment links and QR codes, up to ${F.personalCap} a calendar month. Each payment waits ${F.personalWaitDays} days before it is paid out. Add a UEN later to move up to a business account.`,
+  },
 ];
+
+const FEE_TABLE = {
+  color: "text.secondary",
+  "& table": { width: "100%", minWidth: 480, borderCollapse: "collapse", fontSize: 15.5, lineHeight: 1.6 },
+  "& th, & td": { textAlign: "left", verticalAlign: "top", py: 1.5, pr: 2, borderTop: `1px solid ${brand.line}` },
+  "& th": { color: "text.primary", fontWeight: 600 },
+  "& td:first-of-type": { color: "text.primary", fontWeight: 500 },
+};
 
 const fmt = (n: number) => `S$${n.toLocaleString("en-SG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export default function Pricing() {
-  usePageTitle("Pricing");
+  usePageMeta(
+    "Pricing",
+    `Illustrative pricing for SecurePay, a student project that charges nobody: ${F.fee} per payment received, no fee for blocked attempts, refunds, payouts or payment links.`,
+  );
   const [avg, setAvg] = useState(45);
   const [count, setCount] = useState(800);
   const fees = useMemo(() => count * (avg * RATE + FIXED), [avg, count]);
@@ -106,16 +160,22 @@ export default function Pricing() {
                       </Box>
                     ))}
                   </Stack>
-                  <Button
-                    component={RouterLink}
-                    to="/contact"
-                    variant={p.highlight ? "contained" : "outlined"}
-                    color={p.highlight ? "secondary" : "primary"}
-                    size="large"
-                    fullWidth
-                  >
-                    {p.cta}
-                  </Button>
+                  {p.href ? (
+                    <Button href={p.href} target="_blank" rel="noopener" variant={p.highlight ? "contained" : "outlined"} color={p.highlight ? "secondary" : "primary"} size="large" fullWidth>
+                      {p.cta}
+                    </Button>
+                  ) : (
+                    <Button
+                      component={RouterLink}
+                      to={p.to ?? "/contact"}
+                      variant={p.highlight ? "contained" : "outlined"}
+                      color={p.highlight ? "secondary" : "primary"}
+                      size="large"
+                      fullWidth
+                    >
+                      {p.cta}
+                    </Button>
+                  )}
                 </CardContent>
               </Card>
             </Grid>
@@ -123,7 +183,31 @@ export default function Pricing() {
         </Grid>
       </Section>
 
-      <Section tone="white">
+      <Section tone="white" id="fees">
+        <Grid container spacing={{ xs: 4, md: 8 }}>
+          <Grid size={{ xs: 12, md: 5 }}>
+            <SectionHeading
+              overline="What each part costs"
+              title="One fee per payment"
+              lead="The same figures as our seller terms. Nothing is charged for a payment that is blocked, declined or never made."
+            />
+          </Grid>
+          <Grid size={{ xs: 12, md: 7 }} sx={{ minWidth: 0 }}>
+            <Box sx={FEE_TABLE}>
+              <LegalTable head={["What", "Fee"]} label="What each part costs" rows={FEE_ROWS} />
+            </Box>
+            <Typography sx={{ color: "text.secondary", fontSize: 14, mt: 1 }}>
+              Example figures, not an offer. The{" "}
+              <Box component={RouterLink} to="/seller-terms" sx={{ color: brand.navy }}>
+                seller terms
+              </Box>{" "}
+              set out the details.
+            </Typography>
+          </Grid>
+        </Grid>
+      </Section>
+
+      <Section>
         <Grid container spacing={{ xs: 4, md: 8 }} alignItems="center">
           <Grid size={{ xs: 12, md: 5 }}>
             <SectionHeading
@@ -152,7 +236,7 @@ export default function Pricing() {
         </Grid>
       </Section>
 
-      <Section>
+      <Section tone="white">
         <SectionHeading overline="FAQ" title="Questions about pricing" />
         <Grid container spacing={4}>
           {FAQ.map((f) => (

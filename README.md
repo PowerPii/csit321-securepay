@@ -33,8 +33,17 @@ This is the CSIT321 final year project of team FYP-26-S4-36 (University of Wollo
 **For merchants**
 - REST API (`/v1`) to create, capture, cancel and refund payments, with API keys, signed responses and `Idempotency-Key` on every state change, so a retried request never charges twice.
 - Signed webhooks (HMAC, timestamped) for every status change, retried for up to 72 hours, with a delivery log and a resend button in the dashboard.
-- Self-service sign-up: register, verify the email, get approved by an administrator, then generate keys and submit a webhook address.
+- Self-service sign-up: a name, email and password, then the account is in test mode as soon as the email is confirmed (test key, payment links and test payments, no administrator to wait for). Going live is one check of the Kopi Bank payout account and a UEN or Singpass ([`docs/v2/SIGN-UP.md`](docs/v2/SIGN-UP.md)). Webhook addresses are still approved by an administrator.
 - A public OpenAPI 3.1 file with an interactive reference on the website, and a Node.js SDK on npm ([`securepaysg`](https://www.npmjs.com/package/securepaysg), MIT, no dependencies) that adds idempotency keys, retries safely and checks reply and webhook signatures.
+
+**For small sellers** (v2, after the M4 demo: a shop with no IT team)
+- Payment links and QR codes for an item and a price, shared on WhatsApp, Instagram or a printed card, with no code ([`docs/v2/PAYMENT-LINKS.md`](docs/v2/PAYMENT-LINKS.md)).
+- PayNow at checkout as a QR code that shoppers pay with Scan and Pay in the Kopi Bank sandbox app ([`docs/v2/PAYNOW.md`](docs/v2/PAYNOW.md), [`docs/v2/BANK.md`](docs/v2/BANK.md)).
+- Personal sellers without a UEN, confirmed with (simulated) Singpass: links and QR codes only, up to S$2,000 a month, each payment waiting 7 days before payout ([`docs/v2/SIGN-UP.md`](docs/v2/SIGN-UP.md)).
+- Automatic daily payouts to a confirmed Kopi Bank account after 9 am Singapore time, and a "You got paid" email for each payment ([`docs/v2/LEDGER.md`](docs/v2/LEDGER.md)).
+- Monthly PDF statements on the Balance page ([`docs/v2/STATEMENTS.md`](docs/v2/STATEMENTS.md)).
+- A simple dashboard view with Refund buttons, plain-word disputes and a getting-started checklist; API keys and webhooks appear with Developer tools ([`docs/v2/SIMPLE-VIEW.md`](docs/v2/SIMPLE-VIEW.md), [`docs/v2/CHARGEBACKS.md`](docs/v2/CHARGEBACKS.md)).
+- A help centre, seller terms and a refund policy on the website (articles in [`frontend/website/src/content/help.ts`](frontend/website/src/content/help.ts)).
 
 **For customers**
 - Hosted checkout under a strict Content Security Policy. Card details go straight into an encrypted vault (AES-256-GCM) and the merchant never sees them.
@@ -49,7 +58,7 @@ This is the CSIT321 final year project of team FYP-26-S4-36 (University of Wollo
 - State changes and their webhook events are written in the same database transaction (outbox pattern), and a worker delivers them.
 - When the bank's reply is lost, the payment is marked Unresolved and the worker asks the simulator about the same operation ID until it has an answer. Nobody can set an outcome by hand.
 - Refunds reserve their amount under a row lock, so two refunds that together exceed the payment cannot both succeed.
-- A public [status page](https://www.securepaysg.me/status) shows each part of the service (API and checkout, database and vault, worker, card network, demo shop), 90 days of daily uptime and incidents worked out automatically from checks the worker makes every 5 minutes, and what payments experienced over the last 24 hours (checkout time, definite answers, screening outages, oldest unfinished item), each with its count.
+- A public [status page](https://www.securepaysg.me/status) shows each part of the service (payments API and checkout, database and card vault, the worker for webhooks, emails and checks, card network, payouts, Kopi Bank, and the Volt & Co. shop), 90 days of daily uptime and incidents worked out automatically from checks the worker makes every 5 minutes, and what payments experienced over the last 24 hours (checkout time, definite answers, screening outages, oldest unfinished item), each with its count.
 - Nightly backups that never contain card data, a weekly restore check, and scripts to restore a backup and roll back a release ([`docs/RECOVERY.md`](docs/RECOVERY.md)).
 
 **Staff dashboard**

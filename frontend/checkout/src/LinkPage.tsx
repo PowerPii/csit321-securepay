@@ -8,8 +8,9 @@ import { ApiError, getPaymentLink, startPaymentLink, type PaymentLinkPage } from
 import { initials, money } from "./format";
 import { Row, Shell, useFocusHeadingOnChange } from "./ui";
 import { CheckIcon, CrossIcon } from "./checkout/icons";
+import { loadFailure } from "./loadFailure";
 
-type View = { kind: "loading" } | { kind: "missing" } | { kind: "link"; link: PaymentLinkPage };
+type View = { kind: "loading" } | { kind: "missing" } | { kind: "failed" } | { kind: "link"; link: PaymentLinkPage };
 
 export function paymentIdFromSearch(search: string): string | null {
   const id = new URLSearchParams(search).get("payment_id") ?? "";
@@ -21,13 +22,16 @@ export default function LinkPage({ token, search = window.location.search }: { t
   const [view, setView] = useState<View>({ kind: "loading" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
   const panel = useFocusHeadingOnChange(view.kind === "link" ? (view.link.payment ? "result" : "link") : view.kind);
 
   useEffect(() => {
+    let live = true;
     getPaymentLink(token, paymentId)
-      .then((link) => setView({ kind: "link", link }))
-      .catch(() => setView({ kind: "missing" }));
-  }, [token, paymentId]);
+      .then((link) => { if (live) setView({ kind: "link", link }); })
+      .catch((err) => { if (live) setView({ kind: loadFailure(err) }); });
+    return () => { live = false; };
+  }, [token, paymentId, attempt]);
 
   async function pay() {
     if (busy) return;
@@ -48,6 +52,22 @@ export default function LinkPage({ token, search = window.location.search }: { t
 
   if (view.kind === "loading") {
     return <Shell status="Secure payment"><p className="muted center">Loading…</p></Shell>;
+  }
+  if (view.kind === "failed") {
+    return (
+      <Shell status="Secure payment">
+        <section className="panel-right only" ref={panel}>
+          <div className="result">
+            <h1>We couldn't load this payment</h1>
+            <p className="muted">Check your connection, then try again.</p>
+            <button type="button" className="btn primary"
+              onClick={() => { setView({ kind: "loading" }); setAttempt((n) => n + 1); }}>
+              Try again
+            </button>
+          </div>
+        </section>
+      </Shell>
+    );
   }
   if (view.kind === "missing") {
     return (

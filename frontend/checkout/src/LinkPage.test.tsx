@@ -99,6 +99,22 @@ describe("payment link page", () => {
     expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
   });
 
+  it("offers to try again when the link could not be loaded, and calls it invalid only on a 404", async () => {
+    let loads = 0;
+    vi.stubGlobal("fetch", vi.fn(async () => {
+      loads += 1;
+      if (loads === 1) throw new TypeError("offline");
+      return json(link());
+    }));
+    render(<LinkPage token={LINK} search="" />);
+    expect(await screen.findByRole("heading", { name: "We couldn't load this payment" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "This payment link isn't valid" })).toBeNull();
+    expect(await violations()).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("heading", { name: "Pandan chiffon cake" })).toBeTruthy();
+    expect(loads).toBe(2);
+  });
+
   it("says a wrong link isn't valid", async () => {
     mockFetch({ [`/checkout/links/${LINK}`]: () => json({ error: { code: "resource_not_found", message: "No such resource." } }, 404) });
     render(<LinkPage token={LINK} search="" />);

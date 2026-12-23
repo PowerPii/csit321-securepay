@@ -20,10 +20,24 @@ export function Field({ label, error, id, children }: { label: string; error?: s
     <div className={`field${error ? " has-error" : ""}`}>
       <label htmlFor={id}>{label}</label>
       {child}
-      {error && <span className="error" id={errorId(id)} role="alert">{error}</span>}
+      {/* No role="alert" on each message: after a submit, ErrorSummary announces the count
+          once and focus moves to the first field, which reads its own message. */}
+      {error && <span className="error" id={errorId(id)}>{error}</span>}
     </div>
   );
 }
+
+/** One polite announcement after a submit that found field errors ("2 fields need attention"),
+ *  instead of every field's message interrupting at once. `attempt` counts submits, so the
+ *  same count is read again on the next try. */
+export function ErrorSummary({ count, attempt }: { count: number; attempt: number }) {
+  const text = count === 0 ? "" : `${count} ${count === 1 ? "field needs" : "fields need"} attention.`;
+  return <p className="sr-only" role="status">{text && (attempt % 2 ? `${text}\u00a0` : text)}</p>;
+}
+
+/** Field errors only: the form-wide message has its own alert. */
+export const fieldErrorCount = (errors: Record<string, string>) =>
+  Object.keys(errors).filter((k) => k !== "form").length;
 
 /** After a submit with errors, move focus to the first field that has one (WCAG 3.3.1), on
  *  every form of these pages. Runs after React has drawn the errors. */

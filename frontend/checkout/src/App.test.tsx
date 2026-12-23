@@ -126,7 +126,7 @@ describe("checkout page", () => {
     fireEvent.change(await screen.findByLabelText("Card number"), { target: { value: "4242 4242 4242 4242" } });
     fireEvent.change(screen.getByLabelText("Expiry"), { target: { value: "1230" } });
     fireEvent.change(screen.getByLabelText("CVV"), { target: { value: "123" } });
-    fireEvent.change(screen.getByLabelText("Name on card"), { target: { value: "Tan Wei Ming" } });
+    fireEvent.change(screen.getByLabelText("Name on card (optional)"), { target: { value: "Tan Wei Ming" } });
     fireEvent.click(screen.getByRole("button", { name: "Pay S$ 89.90" }));
     // FR-ACC-12: nothing is sent until the privacy notice is agreed to.
     expect(await screen.findByText("Tick the box above to agree to the privacy notice, then press Pay.")).toBeTruthy();
@@ -152,7 +152,6 @@ describe("checkout page", () => {
     fireEvent.change(await screen.findByLabelText("Card number"), { target: { value: "4242 4242 4242 4242" } });
     fireEvent.change(screen.getByLabelText("Expiry"), { target: { value: "1230" } });
     fireEvent.change(screen.getByLabelText("CVV"), { target: { value: "123" } });
-    fireEvent.change(screen.getByLabelText("Name on card"), { target: { value: "Tan Wei Ming" } });
     fireEvent.click(screen.getByRole("checkbox", { name: /I agree that SecurePay uses my details/ }));
     fireEvent.click(screen.getByRole("button", { name: "Pay S$ 89.90" }));
     expect((await screen.findByRole("alert")).textContent).toMatch(/no longer matches the order/);
@@ -169,7 +168,6 @@ describe("checkout page", () => {
     fireEvent.change(await screen.findByLabelText("Card number"), { target: { value: "4242 4242 4242 4242" } });
     fireEvent.change(screen.getByLabelText("Expiry"), { target: { value: "1230" } });
     fireEvent.change(screen.getByLabelText("CVV"), { target: { value: "123" } });
-    fireEvent.change(screen.getByLabelText("Name on card"), { target: { value: "Tan Wei Ming" } });
     fireEvent.click(screen.getByRole("checkbox", { name: /I agree that SecurePay uses my details/ }));
     fireEvent.click(screen.getByRole("button", { name: "Pay S$ 89.90" }));
     const alert = await screen.findByRole("alert");
@@ -397,6 +395,144 @@ describe("checkout page", () => {
     mockFetch({ [SID]: () => json({ error: { code: "resource_not_found" } }, 404) });
     render(<App path={`/pay/${SID}`} />);
     await waitFor(() => expect(screen.getByText("This checkout link isn't valid")).toBeTruthy());
+  });
+
+  it("offers to try again, not \"isn't valid\", when the payment could not be loaded", async () => {
+    let loads = 0;
+    mockFetch({ [SID]: () => {
+      loads += 1;
+      if (loads === 1) throw new TypeError("offline");
+      return loads === 2 ? json({ error: { code: "server_error" } }, 502) : json(session());
+    } });
+    render(<App path={`/pay/${SID}`} />);
+    expect(await screen.findByRole("heading", { name: "We couldn't load this payment" })).toBeTruthy();
+    expect(screen.queryByText("This checkout link isn't valid")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("heading", { name: "We couldn't load this payment" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("button", { name: "Pay S$ 89.90" })).toBeTruthy();
+    expect(loads).toBe(3);
+  });
+
+  it("asks again only every few seconds when the phone's clock runs ahead of the server's", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      // The server still says open, with an expiry the phone thinks has passed.
+      const expiry = new Date(Date.now() + 1000).toISOString();
+      let loads = 0;
+      mockFetch({ [SID]: () => { loads += 1; return json(session({ expires_at: expiry })); } });
+      render(<App path={`/pay/${SID}`} />);
+      await screen.findByRole("button", { name: "Pay S$ 89.90" });
+      await act(() => vi.advanceTimersByTimeAsync(1500));
+      expect(loads).toBe(2); // the first reload at expiry
+      await act(() => vi.advanceTimersByTimeAsync(10_000));
+      // Then about one more every EXPIRY_RETRY_MS (5 s), not one per render.
+      expect(loads).toBeGreaterThanOrEqual(3);
+      expect(loads).toBeLessThanOrEqual(4);
+      expect(screen.getByRole("button", { name: "Pay S$ 89.90" })).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("pays without a name on the card: the name is optional and never sent", async () => {
+    const calls = mockFetch({
+      "/card": () => json(session({ card: { brand: "visa", last4: "4242" } })),
+      "/submit": () => json(session({ status: "authorised", result: "approved", reference: "SP-7Q2K-91XD" })),
+      [SID]: () => json(session()),
+    });
+    render(<App path={`/pay/${SID}`} />);
+    fireEvent.change(await screen.findByLabelText("Card number"), { target: { value: "4242 4242 4242 4242" } });
+    fireEvent.change(screen.getByLabelText("Expiry"), { target: { value: "1230" } });
+    fireEvent.change(screen.getByLabelText("CVV"), { target: { value: "123" } });
+    expect(screen.getByLabelText("Name on card (optional)").getAttribute("autocomplete")).toBe("cc-name");
+    fireEvent.click(screen.getByRole("checkbox", { name: /I agree that SecurePay uses my details/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Pay S$ 89.90" }));
+    expect(await screen.findByText("Payment successful")).toBeTruthy();
+    expect(calls.find((c) => c.url.endsWith("/card"))!.body).not.toHaveProperty("name");
+  });
+
+  it("refuses a card whose expiry month has passed, before sending anything", async () => {
+    const calls = mockFetch({ [SID]: () => json(session()) });
+    render(<App path={`/pay/${SID}`} />);
+    fireEvent.change(await screen.findByLabelText("Card number"), { target: { value: "4242 4242 4242 4242" } });
+    fireEvent.change(screen.getByLabelText("Expiry"), { target: { value: "0120" } });
+    fireEvent.change(screen.getByLabelText("CVV"), { target: { value: "123" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: /I agree that SecurePay uses my details/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Pay S$ 89.90" }));
+    expect(await screen.findByText("This card has expired. Check the expiry date, or use another card.")).toBeTruthy();
+    expect(screen.getByLabelText("Expiry").getAttribute("aria-invalid")).toBe("true");
+    expect(calls).toHaveLength(1);
+  });
+
+  it("keeps the expiry's month and two-digit year when autofill gives a four-digit year", async () => {
+    mockFetch({ [SID]: () => json(session()) });
+    render(<App path={`/pay/${SID}`} />);
+    fireEvent.change(await screen.findByLabelText("Expiry"), { target: { value: "12/2030" } });
+    expect((screen.getByLabelText("Expiry") as HTMLInputElement).value).toBe("12 / 30");
+  });
+
+  it("announces how many fields need attention once, without an alert on each field", async () => {
+    mockFetch({ [SID]: () => json(session()) });
+    render(<App path={`/pay/${SID}`} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Pay S$ 89.90" }));
+    expect(await screen.findByText("Enter a valid card number.")).toBeTruthy();
+    expect(screen.queryAllByRole("alert")).toHaveLength(0);
+    // Card number, expiry, CVV and the privacy box.
+    expect(screen.getAllByRole("status").some((s) => s.textContent?.trim() === "4 fields need attention.")).toBe(true);
+  });
+
+  it("takes only Kopi Bank cards on a live payment and says so as the number is typed", async () => {
+    const calls = mockFetch({ [SID]: () => json(session({ livemode: true })) });
+    render(<App path={`/pay/${SID}`} />);
+    expect(await screen.findByText(/Kopi Bank cards/)).toBeTruthy();
+    expect(screen.queryByText("Mastercard")).toBeNull();
+    const number = screen.getByLabelText("Card number");
+    fireEvent.change(number, { target: { value: "42424" } });
+    expect(screen.queryByText(/can't be used here/)).toBeNull();
+    fireEvent.change(number, { target: { value: "424242" } });
+    expect(screen.getByText("This card can't be used here. Pay with a Kopi Bank card.")).toBeTruthy();
+    expect(number.getAttribute("aria-invalid")).toBe("true");
+    fireEvent.change(number, { target: { value: "4571 3012" } });
+    expect(screen.queryByText(/can't be used here/)).toBeNull();
+    expect(number.getAttribute("aria-invalid")).toBeNull();
+    expect(screen.queryByText(/test mode|test card|sandbox/i)).toBeNull();
+    expect(calls).toHaveLength(1);
+  });
+
+  it("keeps the usual card chips on a payment that is not live", async () => {
+    mockFetch({ [SID]: () => json(session()) });
+    render(<App path={`/pay/${SID}`} />);
+    expect(await screen.findByText("Mastercard")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Card number"), { target: { value: "4242 4242" } });
+    expect(screen.queryByText(/can't be used here/)).toBeNull();
+  });
+
+  it("returns to the shop after 12 seconds, unless the shopper touches the page", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const assign = vi.fn();
+      vi.stubGlobal("location", { ...window.location, assign });
+      const approved = session({ status: "authorised", result: "approved", reference: "SP-7Q2K-91XD" });
+      mockFetch({ [SID]: () => json(approved) });
+      const view = render(<App path={`/pay/${SID}`} />);
+      expect(await screen.findByText(/Returning you automatically in 12 s/)).toBeTruthy();
+      await act(() => vi.advanceTimersByTimeAsync(6000));
+      expect(assign).not.toHaveBeenCalled();
+      await act(() => vi.advanceTimersByTimeAsync(7000));
+      expect(assign).toHaveBeenCalledWith(approved.return_url);
+      view.unmount();
+
+      assign.mockClear();
+      render(<App path={`/pay/${SID}`} />);
+      await screen.findByText(/Returning you automatically/);
+      fireEvent.pointerDown(document.body);
+      expect(screen.getByText("You can stay here as long as you like.")).toBeTruthy();
+      await act(() => vi.advanceTimersByTimeAsync(15_000));
+      expect(assign).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

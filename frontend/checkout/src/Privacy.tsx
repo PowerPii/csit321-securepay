@@ -55,7 +55,7 @@ export function ConsentBox({ id, checked, onChange, error, children }: {
         <span className="agree-box" aria-hidden="true" />
         <span>{children}</span>
       </label>
-      {error && <span className="error" id={errorId(id)} role="alert">{error}</span>}
+      {error && <span className="error" id={errorId(id)}>{error}</span>}
       <PrivacyNotice />
     </div>
   );

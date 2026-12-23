@@ -11,7 +11,8 @@ import { useState, type FormEvent } from "react";
 import { api, post, query } from "../api/client";
 import { useMode } from "../mode";
 import { Pagination } from "../components/Pagination";
-import { Badge, ErrorAlert, PageHeader, RowAction, ScrollBox, Section } from "../components/ui";
+import { Badge, ErrorAlert, Loading, PageHeader, RowAction, ScrollBox, Section } from "../components/ui";
+import { helpUrl } from "../site";
 import { money, parseMoney, shortDate } from "../format";
 
 export interface PaymentLink {
@@ -40,14 +41,20 @@ export function qrFileName(name: string): string {
 }
 
 function Share({ link }: { link: PaymentLink }) {
-  const [copied, setCopied] = useState(false);
+  const [note, setNote] = useState<"" | "copied" | "failed">("");
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(link.url);
-      setCopied(true);
+      setNote("copied");
     } catch {
-      setCopied(false);
+      setNote("failed");
     }
+  };
+  // On a phone, the share sheet sends the link straight to WhatsApp, Telegram or Instagram.
+  const canShare = typeof navigator.share === "function";
+  const share = () => {
+    navigator.share({ title: link.name, text: `${link.name}, ${money(link.amount)}`, url: link.url })
+      .catch(() => undefined); // closed without sharing
   };
   return (
     <Stack gap={2} alignItems="center">
@@ -55,19 +62,23 @@ function Share({ link }: { link: PaymentLink }) {
         <Box component="img" src={link.qr_svg} alt={`QR code for ${link.name}`}
           sx={{ width: 220, height: 220, border: "1px solid #DDE2EA", borderRadius: 1 }} />
       )}
-      <Stack direction="row" gap={1} width="100%">
-        <Paper variant="outlined" sx={{ px: 1.5, py: 1, flexGrow: 1, minWidth: 0 }}>
-          <Typography sx={{ fontFamily: "monospace", fontSize: 14, wordBreak: "break-all" }} data-testid="link-url">
-            {link.url}
-          </Typography>
-        </Paper>
-        <Button variant="outlined" onClick={copy} aria-label="Copy link">{copied ? "Copied" : "Copy"}</Button>
+      <Paper variant="outlined" sx={{ px: 1.5, py: 1, width: "100%", boxSizing: "border-box" }}>
+        <Typography sx={{ fontFamily: "monospace", fontSize: 14, wordBreak: "break-all" }} data-testid="link-url">
+          {link.url}
+        </Typography>
+      </Paper>
+      <Stack direction="row" gap={1} flexWrap="wrap" justifyContent="center">
+        <Button variant="outlined" onClick={copy}>Copy link</Button>
+        {canShare && <Button variant="outlined" onClick={share}>Share</Button>}
+        {link.qr_svg && (
+          <Button component="a" href={link.qr_svg} download={qrFileName(link.name)} variant="outlined">
+            Download QR code
+          </Button>
+        )}
       </Stack>
-      {link.qr_svg && (
-        <Button component="a" href={link.qr_svg} download={qrFileName(link.name)} variant="outlined">
-          Download QR code
-        </Button>
-      )}
+      <Typography role="status" variant="body2" color={note === "failed" ? "error" : "text.secondary"} textAlign="center">
+        {note === "copied" ? "Link copied" : note === "failed" ? "Couldn't copy: press and hold the link to copy it" : ""}
+      </Typography>
     </Stack>
   );
 }
@@ -109,7 +120,7 @@ function CreateDialog({ open, onClose, onMade }: { open: boolean; onClose: () =>
       <form onSubmit={submit} noValidate>
         <DialogContent>
           <DialogContentText mb={2}>
-            Shoppers see the item and the price, and pay by card on SecurePay's checkout. You can share the link as
+            Shoppers see the item and the price, and pay by card or PayNow on SecurePay's checkout. You can share the link as
             often as you like: everyone who opens it pays separately.
           </DialogContentText>
           <Stack gap={2}>
@@ -181,7 +192,10 @@ function LinkDialog({ id, made, onClose }: { id: string | null; made: boolean; o
 
 export function PaymentLinksPage() {
   const { mode } = useMode();
-  const [page, setPage] = useState(1);
+  // The page number belongs to one mode: switching mode starts again at page 1.
+  const [paging, setPaging] = useState({ mode, page: 1 });
+  const page = paging.mode === mode ? paging.page : 1;
+  const setPage = (next: number) => setPaging({ mode, page: next });
   const [creating, setCreating] = useState(false);
   const [open, setOpen] = useState<{ id: string; made: boolean } | null>(null);
   const client = useQueryClient();
@@ -194,9 +208,11 @@ export function PaymentLinksPage() {
   return (
     <>
       <PageHeader title="Payment links"
-        subtitle="Sell without a website: share a link or a QR code, and shoppers pay by card"
+        subtitle="Sell without a website: share a link or a QR code, and shoppers pay by card or PayNow"
+        help={helpUrl("payment-links")}
         action={<Button variant="contained" size="large" onClick={() => setCreating(true)}>New payment link</Button>} />
       <ErrorAlert error={list.error} />
+      {list.isPending && <Loading />}
       <Section title={`Links (${mode} mode)`}>
         {d && d.data.length === 0 ? (
           <Typography color="text.secondary">

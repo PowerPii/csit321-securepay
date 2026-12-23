@@ -10,7 +10,9 @@ import axe from "axe-core";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import App from "./App";
-import { HELP_ARTICLES, HELP_BY_SLUG } from "./content/help";
+import { countWord, ENDPOINTS } from "./content/apiReference";
+import { HELP_ARTICLES, HELP_BY_SLUG, HELP_FACTS } from "./content/help";
+import { REGISTER_URL, SITE_URL } from "./content/site";
 import { headlineFor } from "./pages/Status";
 import { theme } from "./theme";
 
@@ -89,6 +91,99 @@ describe("first-time developer journey", () => {
     fireEvent.click(toReference);
     expect(await screen.findByRole("heading", { level: 1, name: /merchant api v1/i })).toBeTruthy();
     await expectNoAxeViolations();
+  });
+});
+
+// Every route in App.tsx, each with a page heading and an axe scan. The status and contact
+// pages also have their own tests below; the status page is shown here before its first answer.
+const ROUTES = [
+  "/", "/product", "/developers", "/developers/api", "/developers/api/explorer", "/security", "/pricing", "/about",
+  "/project", "/contact", "/status", "/privacy", "/terms", "/seller-terms", "/refund-policy", "/help",
+  `/help/${HELP_ARTICLES[0].slug}`, "/no-such-page",
+];
+
+describe("every page", () => {
+  for (const path of ROUTES) {
+    it(`${path}: has one page heading and passes axe`, async () => {
+      vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {})));
+      visit(path);
+      await screen.findByRole("heading", { level: 1 });
+      expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+      await expectNoAxeViolations();
+    });
+  }
+});
+
+describe("small shop journey", () => {
+  it("goes from the home page's section for shops to the getting-started article and the sign-up page", async () => {
+    visit("/");
+    const heading = await screen.findByRole("heading", { level: 2, name: "For shops with no IT team" });
+    const section = within(heading.closest("section")!);
+    expect(section.getByRole("link", { name: /start selling/i }).getAttribute("href")).toBe(REGISTER_URL);
+    expect(heading.closest("section")!.textContent).toContain(`up to ${HELP_FACTS.personalCap} a month`);
+    // The header's main call to action is the sign-up page; a demo is the second choice. (Some
+    // header buttons are hidden at some widths, so hidden ones are counted too.)
+    const banner = within(screen.getByRole("banner", { hidden: true }));
+    expect(banner.getByRole("link", { name: /start free/i, hidden: true }).getAttribute("href")).toBe(REGISTER_URL);
+    expect(banner.getByRole("link", { name: /ask for a demo/i, hidden: true }).getAttribute("href")).toBe("/contact");
+
+    fireEvent.click(section.getByRole("link", { name: /how to get started/i }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Get started with SecurePay" })).toBeTruthy();
+    expect(within(screen.getByRole("main")).getByRole("link", { name: "Sign up" }).getAttribute("href")).toBe(REGISTER_URL);
+  });
+
+  it("the help centre offers the sign-up page and the getting-started article", async () => {
+    visit("/help");
+    await screen.findByRole("heading", { level: 1, name: "How can we help?" });
+    const main = within(screen.getByRole("main"));
+    expect(main.getByRole("link", { name: /start selling/i }).getAttribute("href")).toBe(REGISTER_URL);
+    expect(main.getByRole("link", { name: "New here? Get started" }).getAttribute("href")).toBe("/help/getting-started");
+  });
+});
+
+describe("pricing", () => {
+  it("quotes the gateway's own figures and starts the free plan at sign-up", async () => {
+    visit("/pricing");
+    await screen.findByRole("heading", { level: 1, name: "Example pricing" });
+    expect(screen.getByText(/Illustrative only\./)).toBeTruthy();
+    const fees = within(screen.getByRole("region", { name: "What each part costs" }));
+    expect(fees.getByText("A card payment").closest("tr")!.textContent).toContain(HELP_FACTS.fee);
+    expect(fees.getByText("A dispute").closest("tr")!.textContent).toContain(HELP_FACTS.disputeFee);
+    expect(fees.getByText(/Personal sellers/).closest("tr")!.textContent).toContain(HELP_FACTS.personalCap);
+    expect(within(screen.getByRole("main")).getByRole("link", { name: "Start free in test mode" }).getAttribute("href")).toBe(REGISTER_URL);
+  });
+});
+
+describe("API reference", () => {
+  it("counts its endpoints from the data and lists every one in the menu", async () => {
+    visit("/developers/api");
+    await screen.findByRole("heading", { level: 1, name: /merchant api v1/i });
+    expect(screen.getByText(new RegExp(`^${countWord(ENDPOINTS.length)} endpoints`))).toBeTruthy();
+    const menu = screen.getByRole("navigation", { name: "Documentation", hidden: true }); // hidden on phones
+    for (const e of ENDPOINTS) expect(menu.querySelector(`a[href="/developers/api#${e.id}"]`)).toBeTruthy();
+  });
+});
+
+describe("page meta", () => {
+  it("sets the description, canonical link and og:url for each page", async () => {
+    visit("/pricing");
+    await screen.findByRole("heading", { level: 1, name: "Example pricing" });
+    expect(document.title).toBe("Pricing · SecurePay");
+    expect(document.querySelector('link[rel="canonical"]')!.getAttribute("href")).toBe(`${SITE_URL}/pricing`);
+    expect(document.querySelector('meta[property="og:url"]')!.getAttribute("content")).toBe(`${SITE_URL}/pricing`);
+    expect(document.querySelector('meta[name="description"]')!.getAttribute("content")).toContain(HELP_FACTS.fee);
+  });
+
+  it("asks search engines not to index a wrong link, and only while it is shown", async () => {
+    visit("/no-such-page");
+    await screen.findByRole("heading", { level: 1, name: /doesn’t exist/ });
+    expect(document.querySelector('meta[name="robots"]')!.getAttribute("content")).toBe("noindex");
+    cleanup();
+    expect(document.querySelector('meta[name="robots"]')).toBeNull();
+    visit("/");
+    await screen.findByRole("heading", { level: 1 });
+    expect(document.querySelector('link[rel="canonical"]')!.getAttribute("href")).toBe(`${SITE_URL}/`);
+    expect(document.querySelector('meta[name="robots"]')).toBeNull();
   });
 });
 

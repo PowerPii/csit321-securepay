@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # One front-end app's CI checks (.github/workflows/ci.yml, job `frontend`): clean install,
 # type check, lint (checkout, dashboard and bank), tests (JUnit for the test report; the website's
-# public-site journey too), the website's build, and the audit.
+# public-site journey too), every app's production build, and the audit.
 # Usage: bash .github/ci-frontend.sh checkout|dashboard|bank|website|sdk
 # `sdk` is the Node.js SDK in sdk/node (published to npm as securepaysg).
 set -euo pipefail
@@ -28,6 +28,9 @@ if [ "$app" = website ]; then
 else
   npm run lint
   npm test -- --passWithNoTests --reporter=default --reporter=junit --outputFile.junit="junit-$app.xml"
+  # The production bundle builds (the Caddy image builds these too, but only when deploy
+  # files change, so a build-only break could otherwise reach dev unseen).
+  npm run build
 fi
 # Audit what ships to the browser. Build tools (vite and its file matchers) never reach the
 # site; an advisory there with no fixed version blocked every merge and deploy (picomatch

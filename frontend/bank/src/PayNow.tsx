@@ -24,6 +24,7 @@ export default function PayNow({
   const [missing, setMissing] = useState(!requestId);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [stillOpen, setStillOpen] = useState(false);
 
   useEffect(() => {
     if (!requestId) return;
@@ -66,6 +67,15 @@ export default function PayNow({
     }
   }
 
+  // The QR opened this page in a new tab: close it so the shop's checkout shows again. A
+  // browser lets a page close only a tab a script opened, so if this one stays, say where to go.
+  function backToShop() {
+    window.close();
+    window.setTimeout(() => {
+      if (!window.closed) setStillOpen(true);
+    }, 300);
+  }
+
   const summary = (
     <dl className="paynow-summary">
       <div>
@@ -86,10 +96,20 @@ export default function PayNow({
   let body;
   if (request.status === "paid") {
     body = request.paid_by_you ? (
-      <p role="status">
-        Paid{request.paid_at ? ` on ${when(request.paid_at)}` : ""}. You can go back to the shop's checkout: it shows
-        the payment within a few seconds.
-      </p>
+      <>
+        <p role="status">
+          Paid{request.paid_at ? ` on ${when(request.paid_at)}` : ""}. You can go back to the shop's checkout: it shows
+          the payment within a few seconds.
+        </p>
+        <button type="button" className="btn primary" onClick={backToShop}>
+          Back to the shop
+        </button>
+        {stillOpen && (
+          <p className="muted small" role="status">
+            Switch back to the shop's checkout tab or app. It shows your payment within a few seconds.
+          </p>
+        )}
+      </>
     ) : (
       <p role="status">This PayNow code has already been paid.</p>
     );

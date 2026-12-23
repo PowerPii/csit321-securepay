@@ -60,6 +60,25 @@ describe("pay by PayNow", () => {
     expect((payCall?.[1] as RequestInit).body).toBe("{}");
   });
 
+  it("offers a way back to the shop after paying, and says where to go if the tab stays open", async () => {
+    const close = vi.spyOn(window, "close").mockImplementation(() => undefined);
+    try {
+      route({
+        "GET /api/account": () => reply(200, account),
+        [`GET /api/paynow/${ID}`]: () => reply(200, open),
+        [`POST /api/paynow/${ID}/pay`]: () => reply(200, { paynow: paid, account: { ...account, balance: 5410, available: 5410 } }),
+      });
+      render(<App />);
+      fireEvent.click(await screen.findByRole("button", { name: "Pay S$45.90" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Back to the shop" }));
+      expect(close).toHaveBeenCalled();
+      expect(await screen.findByText(/Switch back to the shop's checkout tab/)).toBeTruthy();
+      expect(screen.queryByText(/sandbox|pretend|test mode/i)).toBeNull();
+    } finally {
+      close.mockRestore();
+    }
+  });
+
   it("asks a signed-out shopper to sign in first, showing what they will pay", async () => {
     route({
       "GET /api/account": () => reply(401, { error: { code: "not_signed_in", message: "Sign in." } }),

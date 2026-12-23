@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  cardLabel, featureValue, money, orderedFeatures, parseMoney, riskLabel, shortDate, statusLabel,
+  cardLabel, featureValue, money, orderedFeatures, parseMoney, riskLabel, shortDate, simpleStatusLabel, statusLabel,
 } from "./format";
 
 describe("format", () => {
@@ -32,6 +32,16 @@ describe("format", () => {
     expect(statusLabel("captured", 12900, 2900)).toBe("Partially refunded");
     expect(statusLabel("captured", 12900, 12900)).toBe("Refunded");
     expect(statusLabel("verification_required")).toBe("Awaiting code");
+  });
+
+  it("puts statuses in a shop owner's words in the simple view (v2)", () => {
+    expect(simpleStatusLabel("captured", 12900, 0)).toBe("Paid");
+    expect(simpleStatusLabel("captured", 12900, 2900)).toBe("Partly refunded");
+    expect(simpleStatusLabel("captured", 12900, 12900)).toBe("Refunded");
+    expect(simpleStatusLabel("created")).toBe("Waiting for shopper");
+    expect(simpleStatusLabel("verification_required")).toBe("Waiting for shopper");
+    expect(simpleStatusLabel("declined")).toBe("Failed");
+    expect(simpleStatusLabel("blocked")).toBe("Failed");
   });
 
   it("labels risk decisions and cards", () => {

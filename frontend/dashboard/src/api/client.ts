@@ -87,6 +87,8 @@ export interface PaymentRow {
   status: PaymentStatus;
   refunded_amount: number;
   card: Card | null;
+  /** v2 simulated PayNow: "paynow" when the shopper paid by QR (card is then null). */
+  payment_method?: "card" | "paynow";
   risk: { decision: string; verification: string | null } | null;
   customer: string | null;
   outcome_reason: string | null;
@@ -328,6 +330,8 @@ export interface PaymentDetail {
   refund_reserved_amount: number;
   /** v2 network tokens: `network_token_last4` when a saved card's token paid. */
   card: { token: string; brand: string; last4: string; network_token_last4?: string } | null;
+  /** v2 simulated PayNow, as on the payments list. */
+  payment_method?: "card" | "paynow";
   outcome: { reason: string; message: string } | null;
   pending_operation: { type: string; status: string; requested_at: string } | null;
   authorisation_expires_at: string | null;
@@ -747,6 +751,8 @@ export interface MerchantBalance extends MerchantBalanceRow {
   scope: "merchant";
   currency: string;
   next_release: { amount: number; at: string; payment_id: string | null } | null;
+  /** v2 automatic payouts (gateway/apps/ledger/auto_payouts.py). Older gateways leave it out. */
+  auto_payout?: { hour_sgt: number; next_run_at: string; wait_days: number };
   rules: LedgerRules;
 }
 
@@ -803,6 +809,8 @@ export interface Payout {
   arrived_at?: string | null;
   /** v2: the last four digits of the Kopi Bank account it went to. */
   account_last4?: string | null;
+  /** v2: made by the daily automatic payout, not by Pay out. */
+  automatic?: boolean;
   merchant_id: string;
   created_at: string;
 }

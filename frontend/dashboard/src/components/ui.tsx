@@ -1,6 +1,6 @@
 // Small building blocks shared by the screens (wireframe components: Badge, cards, rows).
-import { Alert, Box, Chip, Paper, Stack, Typography } from "@mui/material";
-import type { ReactNode } from "react";
+import { Alert, Box, Chip, CircularProgress, Link as MuiLink, Paper, Stack, Typography } from "@mui/material";
+import { useEffect, type ReactNode } from "react";
 import { ApiError } from "../api/client";
 
 export function Badge({ label, tone = "neutral" }: { label: string; tone?: "dark" | "neutral" }) {
@@ -108,12 +108,40 @@ export function ErrorAlert({ error }: { error: unknown }) {
   return <Alert severity="error" sx={{ my: 1 }}>{message}</Alert>;
 }
 
-export function PageHeader({ title, subtitle, action }: { title: ReactNode; subtitle?: ReactNode; action?: ReactNode }) {
+/** A link to the public help centre, opened in a new tab. */
+export function HelpLink({ href, children = "How this works" }: { href: string; children?: ReactNode }) {
+  return (
+    <MuiLink href={href} target="_blank" rel="noopener noreferrer" variant="body2">
+      {children}<SrOnly> (opens in a new tab)</SrOnly>
+    </MuiLink>
+  );
+}
+
+/** Shown while a page's data is on its way. A polite status, so screen readers hear it too. */
+export function Loading({ label = "Loading…" }: { label?: string }) {
+  return (
+    <Stack role="status" direction="row" alignItems="center" gap={1.5} py={2}>
+      <CircularProgress size={18} aria-hidden="true" />
+      <Typography color="text.secondary" variant="body2">{label}</Typography>
+    </Stack>
+  );
+}
+
+const SITE_NAME = "SecurePay";
+
+export function PageHeader({ title, subtitle, action, help }: {
+  title: ReactNode; subtitle?: ReactNode; action?: ReactNode; help?: string;
+}) {
+  // Each page names itself in the browser tab and history (WCAG 2.4.2).
+  useEffect(() => {
+    if (typeof title === "string") document.title = `${title} · ${SITE_NAME}`;
+  }, [title]);
   return (
     <Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" alignItems={{ sm: "flex-start" }} gap={2} mb={3}>
       <Box>
         <Typography variant="h4" component="h1">{title}</Typography>
         {subtitle && <Typography color="text.secondary" mt={0.5}>{subtitle}</Typography>}
+        {help && <Box mt={0.5}><HelpLink href={help} /></Box>}
       </Box>
       {action}
     </Stack>

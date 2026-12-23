@@ -1,4 +1,4 @@
-import { jsonClient } from "./http";
+import { jsonClient, READ_TIMEOUT_MS, type RequestOptions } from "./http";
 export { ApiError } from "./http";
 
 // The hosted checkout API (gateway/apps/checkout). Same origin, JSON only, session-bound:
@@ -113,7 +113,7 @@ export interface ShownAmount {
 }
 
 const request = jsonClient("/checkout");
-const call = (path: string, init?: RequestInit) => request<Session>(path, init);
+const call = (path: string, init?: RequestOptions) => request<Session>(path, init);
 
 export const getSession = (sessionId: string) => call(encodeURIComponent(sessionId));
 
@@ -129,7 +129,7 @@ export const startPayNow = (sessionId: string, body: ShownAmount & { privacy_con
   call(`${encodeURIComponent(sessionId)}/paynow`, { method: "POST", body: JSON.stringify(body) });
 
 export const checkPayNow = (sessionId: string) =>
-  call(`${encodeURIComponent(sessionId)}/paynow/check`, { method: "POST", body: "{}" });
+  call(`${encodeURIComponent(sessionId)}/paynow/check`, { method: "POST", body: "{}", timeoutMs: READ_TIMEOUT_MS });
 
 export const cancelPayNow = (sessionId: string) =>
   call(`${encodeURIComponent(sessionId)}/paynow/cancel`, { method: "POST", body: "{}" });
@@ -144,7 +144,7 @@ export const verify = (sessionId: string, code: string) =>
 // v2: the shopper may approve the payment in the Kopi Bank app instead of typing the code;
 // asked every few seconds while the bank's challenge shows.
 export const checkBankApproval = (sessionId: string) =>
-  call(`${encodeURIComponent(sessionId)}/verify/check`, { method: "POST", body: "{}" });
+  call(`${encodeURIComponent(sessionId)}/verify/check`, { method: "POST", body: "{}", timeoutMs: READ_TIMEOUT_MS });
 
 export const resendCode = (sessionId: string) =>
   call(`${encodeURIComponent(sessionId)}/verify/resend`, { method: "POST", body: "{}" });

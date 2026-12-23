@@ -29,6 +29,20 @@ describe.each(clients)("JSON API $path", ({ call, path, error }) => {
     expect(failure).toMatchObject({ status: 0, code: "network_error", param: null });
   });
 
+  it("ends a request that timed out like a lost connection (status 0)", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new DOMException("The operation timed out.", "TimeoutError")));
+    const failure = await call().catch((e) => e);
+    expect(failure).toBeInstanceOf(error);
+    expect(failure).toMatchObject({ status: 0, code: "network_error" });
+  });
+
+  it("treats a reply cut off by the timeout as no reply, not as an empty answer", async () => {
+    const cut = { ok: true, status: 200, headers: new Headers(),
+      json: () => Promise.reject(new DOMException("The operation was aborted.", "AbortError")) };
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(cut));
+    await expect(call()).rejects.toMatchObject({ status: 0, code: "network_error" });
+  });
+
   it("handles non-JSON error responses without hiding the HTTP status", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("Bad gateway", { status: 502 })));
     await expect(call()).rejects.toMatchObject({ status: 502, code: "unknown_error" });
@@ -57,4 +71,15 @@ it("preserves account lockout retry information", async () => {
     error: { code: "account_locked", message: "Wait before trying again." },
   }), { status: 429, headers: { "Retry-After": "900" } })));
   await expect(getMe()).rejects.toMatchObject({ code: "account_locked", retryAfter: 900 });
+});
+
+it("gives a poll less time than a step that pays", async () => {
+  const { checkPayNow, submit } = await import("./api");
+  const timeout = vi.spyOn(AbortSignal, "timeout");
+  vi.stubGlobal("fetch", vi.fn(async () => new Response("{}")));
+  await checkPayNow("cs_x");
+  await submit("cs_x", { amount: 100, currency: "SGD" });
+  await getSession("cs_x");
+  expect(timeout.mock.calls.map(([ms]) => ms)).toEqual([10_000, 30_000, 10_000]);
+  timeout.mockRestore();
 });

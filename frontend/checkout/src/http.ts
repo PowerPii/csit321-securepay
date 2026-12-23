@@ -22,8 +22,36 @@ export interface Failure {
 const defaultError = ({ status, code, message, param }: Failure) =>
   new ApiError(status, code, message, param);
 
+/** How long a request may take before the page stops waiting: a read or a poll is asked
+ *  again soon, so it gives up sooner than a step that pays or verifies. */
+export const READ_TIMEOUT_MS = 10_000;
+export const WRITE_TIMEOUT_MS = 30_000;
+
+export type RequestOptions = RequestInit & { timeoutMs?: number };
+
+const NETWORK_FAILURE = {
+  status: 0, code: "network_error",
+  message: "We couldn't reach SecurePay. Check your connection and try again.",
+  param: null, retryAfter: null, attemptsRemaining: null,
+} as const;
+
+const aborted = (e: unknown) => {
+  const name = (e as { name?: unknown } | null)?.name;
+  return name === "AbortError" || name === "TimeoutError";
+};
+
+function timeoutSignal(ms: number): AbortSignal | undefined {
+  return typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
+    ? AbortSignal.timeout(ms) : undefined;
+}
+
 export function jsonClient(base: string, makeError: (failure: Failure) => ApiError = defaultError) {
-  return async function call<T>(path: string, init?: RequestInit): Promise<T> {
+  return async function call<T>(path: string, options?: RequestOptions): Promise<T> {
+    const { timeoutMs, ...init } = options ?? {};
+    const method = (init.method ?? "GET").toUpperCase();
+    // A request that times out ends like a lost connection (status 0), so a pay step that
+    // timed out shows "it may still go through", never "try again".
+    const signal = init.signal ?? timeoutSignal(timeoutMs ?? (method === "GET" ? READ_TIMEOUT_MS : WRITE_TIMEOUT_MS));
     let response: Response;
     try {
       response = await fetch(`${base}/${path}`, {
@@ -31,14 +59,17 @@ export function jsonClient(base: string, makeError: (failure: Failure) => ApiErr
         headers: { Accept: "application/json", "Content-Type": "application/json" },
         credentials: "same-origin",
         cache: "no-store",
+        ...(signal ? { signal } : {}),
       });
     } catch {
-      throw makeError({ status: 0, code: "network_error",
-        message: "We couldn't reach SecurePay. Check your connection and try again.",
-        param: null, retryAfter: null, attemptsRemaining: null });
+      throw makeError({ ...NETWORK_FAILURE });
     }
     if (response.status === 204) return undefined as T;
-    const body = await response.json().catch(() => null);
+    const body = await response.json().catch((e: unknown) => {
+      // Cut off while the reply was arriving: the answer is unknown, as with no reply at all.
+      if (aborted(e)) throw makeError({ ...NETWORK_FAILURE });
+      return null;
+    });
     if (!response.ok) {
       const err = body?.error;
       const retry = Number(response.headers.get("Retry-After"));

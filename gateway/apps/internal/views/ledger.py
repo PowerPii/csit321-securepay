@@ -13,12 +13,14 @@ Every endpoint takes `mode=test|live` (query string, or the body for POST; defau
 Test and live keep separate books, so the two are never added together.
 """
 from django.conf import settings
+from django.core.cache import cache
 from django.db.models import Sum
 from rest_framework import exceptions, status
 from rest_framework.response import Response
 
 from apps.accounts.models import Role
 from apps.common.errors import invalid
+from apps.common.throttling import counter_lock
 from apps.common.timefmt import rfc3339
 from apps.common.views import body_or_empty
 from apps.internal.access import StaffAPIView
@@ -163,11 +165,29 @@ class PayoutListView(StaffAPIView):
             raise exceptions.PermissionDenied("Only the merchant can pay out.",
                                               code="role_not_allowed")
         body = body_or_empty(request)
-        payout = payouts.create(self.staff.merchant, body.get("amount"),
-                                actor_type="staff", actor_id=self.staff.public_id,
-                                request_id=getattr(request, "request_id", ""),
-                                livemode=parse_mode(body.get("mode")))
+        livemode = parse_mode(body.get("mode"))
+        # Optional Idempotency-Key (the dashboard sends one): a double tap on Pay out gets the
+        # first payout back for a day instead of paying out twice.
+        key = (request.headers.get("Idempotency-Key") or "").strip()[:200]
+        if not key:
+            return Response(_payout_row(self._create(request, body, livemode)),
+                            status=status.HTTP_201_CREATED)
+        seen = f"payout-key:{self.staff.merchant.public_id}:{int(livemode)}:{key}"
+        with counter_lock(seen):
+            earlier = cache.get(seen)
+            payout = (Payout.objects.filter(public_id=earlier, merchant=self.staff.merchant)
+                      .first() if earlier else None)
+            if payout is not None:
+                return Response(_payout_row(payout), status=status.HTTP_200_OK)
+            payout = self._create(request, body, livemode)
+            cache.set(seen, payout.public_id, 24 * 3600)
         return Response(_payout_row(payout), status=status.HTTP_201_CREATED)
+
+    def _create(self, request, body, livemode):
+        return payouts.create(self.staff.merchant, body.get("amount"),
+                              actor_type="staff", actor_id=self.staff.public_id,
+                              request_id=getattr(request, "request_id", ""),
+                              livemode=livemode)
 
 
 def _settlement_files(view, request):

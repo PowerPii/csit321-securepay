@@ -22,6 +22,7 @@ from apps.checkout import service as checkout
 from apps.common.errors import ApiError, invalid
 from apps.common.ids import new_id
 from apps.customers.service import current_session
+from apps.merchants import tiers
 from apps.passkeys import rp
 from apps.passkeys.models import WebAuthnChallenge
 from apps.payments.models import OutcomeReason, Payment
@@ -149,6 +150,7 @@ def screen_and_act(payment: Payment, request_id: str, ip: str | None, card: Save
     `approval` says who approved this payment and how (the bound passkey just now, or v2
     agentic payments: a mandate the shopper approved with it); `method` names it in the
     audit trail. A Verify outcome goes on: the shopper has already proved it is them."""
+    tiers.check_paying(payment)  # a personal seller's monthly cap, under a merchant lock
     check_transition(PaymentStatus.CREATED, PaymentStatus.SCREENING)
     payment.status = PaymentStatus.SCREENING
     payment.submitted_at = timezone.now()

@@ -277,14 +277,16 @@ def test_personal_seller_monthly_cap(make_merchant, settings):
     settings.GATEWAY_RULES = {**settings.GATEWAY_RULES,
                               "PERSONAL_SELLER_MONTHLY_CAP_CENTS": 10_000}
     seller = make_merchant(seller_type=Merchant.SellerType.PERSONAL).merchant
-    live_payment(seller, 6000)
+    paid = live_payment(seller, 6000)
+    Payment.objects.filter(pk=paid.pk).update(status="captured")
     declined = live_payment(seller, 3000)
     Payment.objects.filter(pk=declined.pk).update(status="declined")  # does not count
     last_month = live_payment(seller, 3000)
     Payment.objects.filter(pk=last_month.pk).update(
-        created_at=tiers.month_start() - timedelta(minutes=1))
+        status="captured", created_at=tiers.month_start() - timedelta(minutes=1))
     assert tiers.month_total(seller) == 6000
-    live_payment(seller, 4000)  # exactly the cap
+    last = live_payment(seller, 4000)  # exactly the cap
+    Payment.objects.filter(pk=last.pk).update(status="authorised")
     with pytest.raises(ApiError) as err:
         live_payment(seller, 50)
     assert err.value.code == "monthly_limit_reached" and "S$0.00 is left" in err.value.message
@@ -299,7 +301,8 @@ def test_personal_seller_cap_is_two_thousand_dollars(make_merchant):
     seller = make_merchant(seller_type=Merchant.SellerType.PERSONAL).merchant
     assert tiers.monthly_cap() == 200_000
     assert tiers.limits(seller)["monthly_cap"] == 200_000
-    live_payment(seller, 199_950)
+    paid = live_payment(seller, 199_950)
+    Payment.objects.filter(pk=paid.pk).update(status="captured")  # unpaid ones do not count
     with pytest.raises(ApiError) as err:
         live_payment(seller, 100)
     assert err.value.code == "monthly_limit_reached" and "S$0.50 is left" in err.value.message
@@ -511,7 +514,9 @@ def test_a_personal_sellers_live_link_stops_at_the_monthly_limit(shop, staff_cli
     link = PaymentLink.objects.get(public_id=r.json()["id"])
     assert link.livemode
     shop.merchant.refresh_from_db()
-    live_payment(shop.merchant, 199_000)
+    paid = live_payment(shop.merchant, 199_000)
+    Payment.objects.filter(pk=paid.pk).update(status="captured")
     r = APIClient().post(f"/checkout/links/{link.token}/start", {}, format="json")
-    assert r.status_code == 422, r.content
+    assert r.status_code == 409, r.content
     assert r.json()["error"]["code"] == "monthly_limit_reached"
+    assert "S$" not in r.json()["error"]["message"]  # a shopper never sees the seller's takings

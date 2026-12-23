@@ -22,12 +22,14 @@ APPROVED = [S.AUTHORISED, S.CAPTURED]
 SUBMITTED = [S.AUTHORISED, S.CAPTURED, S.DECLINED, S.BLOCKED, S.CANCELLED]
 
 
-def build_overview(staff) -> dict:
+def build_overview(staff, livemode: bool | None = None) -> dict:
     zone = local_zone()
     now = timezone.now().astimezone(zone)
     today = datetime.combine(now.date(), time.min, zone)
     start = today - timedelta(days=DAYS - 1)
     payments = visible_payments(staff)
+    if livemode is not None:  # v2: the dashboard's Test/Live switch; none keeps both modes
+        payments = payments.filter(livemode=livemode)
     approved_now = Q(status__in=APPROVED) | Q(status=S.CANCELLED, authorised_at__isnull=False)
 
     todays = payments.filter(created_at__gte=today)
@@ -81,7 +83,9 @@ def build_overview(staff) -> dict:
 
 
 class OverviewView(StaffAPIView):
-    """GET /internal/overview"""
+    """GET /internal/overview?mode=test|live (no mode: both, as before v2)"""
 
     def get(self, request):
-        return Response(build_overview(self.staff))
+        from apps.internal.views.payments import mode_filter
+
+        return Response(build_overview(self.staff, mode_filter(request.query_params)))

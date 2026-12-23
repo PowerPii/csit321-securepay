@@ -411,3 +411,36 @@ def test_overview_counts_today_and_is_scoped_to_the_operators_merchant(operator,
 
 def test_overview_needs_a_signed_in_staff_member(client):
     assert client.get("/internal/overview").status_code == 401
+
+
+# --- review of 23 Dec 2026: Home by mode, one refund per tap, how it was paid -------------
+
+def test_overview_keeps_test_and_live_money_apart(operator, shop, fake_sim):
+    pay(shop)  # a test payment (the shop's default key is a test key)
+    Payment.objects.update(livemode=False)
+    assert operator.get("/internal/overview?mode=test").json()["today"]["approved"] == 1
+    live = operator.get("/internal/overview?mode=live").json()
+    assert live["today"]["approved"] == 0 and live["recent"] == []
+    assert operator.get("/internal/overview").json()["today"]["approved"] == 1  # both
+    assert operator.get("/internal/overview?mode=dev").status_code == 400
+
+
+def test_a_double_tap_on_refund_makes_one_refund(operator, shop, fake_sim):
+    payment = pay(shop)
+    post(operator, f"/internal/payments/{payment.public_id}/capture")
+    url = f"/internal/payments/{payment.public_id}/refunds"
+    send = lambda: operator.post(url, {"amount": 1000}, content_type="application/json",
+                                 headers={"Idempotency-Key": "dash-refund-abc123"})
+    first, second = send(), send()
+    assert first.status_code == 201 and second.status_code == 201
+    assert first.json()["id"] == second.json()["id"]
+    assert Refund.objects.filter(payment=payment).count() == 1
+    # Without a key each request is its own refund, as before.
+    assert post(operator, url, {"amount": 1000}).status_code == 201
+    assert Refund.objects.filter(payment=payment).count() == 2
+
+
+def test_payment_detail_says_how_it_was_paid(operator, shop, fake_sim):
+    payment = pay(shop)
+    assert operator.get(f"/internal/payments/{payment.public_id}").json()[
+        "payment_method"] == "card"

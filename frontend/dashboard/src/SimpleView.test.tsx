@@ -70,8 +70,8 @@ describe("simple seller view: menu", () => {
   it("puts the developer pages last, under Developers, once turned on", () => {
     const menu = menuFor(operator(true));
     const dev = menu.filter((n) => n.group === "Developers").map((n) => n.to);
-    expect(dev).toEqual(["/api-keys", "/webhooks", "/cards"]);
-    expect(menu.slice(-3).map((n) => n.to)).toEqual(dev);
+    expect(dev).toEqual(["/api-keys", "/webhooks", "/api-requests", "/cards"]);
+    expect(menu.slice(-4).map((n) => n.to)).toEqual(dev);
     expect(menu.map((n) => n.label)).toContain("Overview");
   });
 

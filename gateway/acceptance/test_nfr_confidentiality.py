@@ -283,6 +283,12 @@ MATRIX: dict[tuple[str, str], set[str] | str] = {
     ("internal/overview", "get"): STAFF,
     ("internal/payments", "get"): STAFF,
     ("internal/payments/{id}", "get"): STAFF,
+    # v2 seller upgrade (24 Dec 2026): sales, customers, payments CSV, API request log
+    ("internal/payments/export.csv", "get"): STAFF,
+    ("internal/sales", "get"): {OP, AD},
+    ("internal/customers", "get"): {OP},
+    ("internal/customers/{id}", "get"): {OP},
+    ("internal/api-requests", "get"): {OP, AD},
     ("internal/merchant", "get"): {OP},
     ("internal/merchant/api-key", "post"): {OP},
     ("internal/merchant/api-key/rotate", "post"): {OP},

@@ -70,11 +70,13 @@ INSTALLED_APPS = [
     "apps.agecheck",
     "apps.mandates",
     "apps.links",
+    "apps.apilog",
 ]
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "apps.common.middleware.RequestIdMiddleware",
+    "apps.apilog.middleware.ApiRequestLogMiddleware",  # merchant API request log (v2)
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -523,6 +525,9 @@ MAIL_REAL_RECIPIENTS = env("MAIL_REAL_RECIPIENTS", "")  # optional allowlist (re
 MAIL_SYNTHETIC_RECIPIENTS = env("MAIL_SYNTHETIC_RECIPIENTS", "") or (
     "(?i)@(example\\.(com|org|net)|demoshop\\.sg|securepay\\.sg"
     "|[a-z0-9.-]+\\.(test|invalid|localhost|example))$")
+
+# v2 merchant API request log (apps.apilog): rows are deleted after this many days.
+API_LOG_RETENTION_DAYS = 30
 
 # NFR-PRI-01: every log line goes through a filter that masks email addresses and phone
 # numbers (apps/common/logmask.py). Django's own loggers keep their defaults otherwise.

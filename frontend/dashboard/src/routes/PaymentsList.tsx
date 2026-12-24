@@ -91,6 +91,14 @@ export default function PaymentsList() {
       <PageHeader
         title="Payments"
         subtitle={`${mode === "" ? "Test and live" : mode === "live" ? "Live mode" : "Test mode"}. ${staff.merchant ? `All payments for ${staff.merchant.name}` : "Payments across all merchants (read-only)"}`}
+        action={
+          // v2 seller upgrade: the same rows as the list (its filters, up to 10,000) as a
+          // spreadsheet for the shop's accountant. A plain link: the session cookie goes along.
+          <Button variant="outlined" component="a" download disabled={badRange}
+            href={`/internal/payments/export.csv${query({ ...filters, page: undefined, mode })}`}>
+            Export CSV
+          </Button>
+        }
       />
       {summary && (
         <Stack direction="row" gap={2} flexWrap="wrap" mb={3}>

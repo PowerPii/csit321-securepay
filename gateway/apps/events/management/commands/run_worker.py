@@ -136,6 +136,13 @@ def purge_passkey_challenges():
     WebAuthnChallenge.purge_expired()
 
 
+def purge_api_request_log():
+    """Delete merchant API request log rows past API_LOG_RETENTION_DAYS (apps.apilog)."""
+    from apps.apilog.models import ApiRequest
+
+    ApiRequest.purge_expired()
+
+
 def seal_audit_entries():
     """Chain new audit entries by hash (NFR-INT-02)."""
     from apps.security.maintenance import seal_audit
@@ -218,6 +225,7 @@ JOBS = [
     purge_card_data,
     purge_idempotency_records,
     purge_passkey_challenges,
+    purge_api_request_log,
     seal_audit_entries,
     run_scheduled_checks,
     record_status_sample,

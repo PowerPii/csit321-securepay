@@ -75,6 +75,10 @@ export const CAN: Record<string, Role[]> = {
   cards: ["merchant_operator", "administrator"],
   links: ["merchant_operator"],
   disputes: ["merchant_operator", "administrator"],
+  // v2 seller upgrade (24 Dec 2026)
+  sales: ["merchant_operator", "administrator"],
+  customers: ["merchant_operator"],
+  apirequests: ["merchant_operator", "administrator"],
 };
 
 export function RoleGate({ page, children }: { page: keyof typeof CAN; children: ReactNode }) {

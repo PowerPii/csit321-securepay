@@ -1,12 +1,12 @@
 // v2 simple seller view (small-merchant revision, 17 Dec 2026). A shop owner with no IT team
-// sees Home, Payment links, Payments, Balance and payouts, and Disputes; API keys, webhooks
+// sees Home, Sales, Payments, Customers, Payment links, Balance and payouts, and Disputes; API keys, webhooks
 // and issued cards sit under Developers, which they turn on in the sidebar. The pages stay
 // reachable by address, so a developer can still be sent a link. The gateway keeps the
 // choice per operator (POST /internal/me/developer-tools).
 import type { Staff } from "./api/client";
 
 /** Pages a shop owner without a developer does not need, in their menu order. */
-export const DEVELOPER_PAGES = ["/api-keys", "/webhooks", "/cards"];
+export const DEVELOPER_PAGES = ["/api-keys", "/webhooks", "/api-requests", "/cards"];
 
 /** Plainer menu names in the simple view. */
 export const SIMPLE_LABELS: Record<string, string> = { "/overview": "Home", "/balance": "Balance and payouts" };

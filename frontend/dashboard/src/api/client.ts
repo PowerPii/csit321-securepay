@@ -843,3 +843,70 @@ export interface Statement {
   filename: string;
   pdf_url: string;
 }
+
+// --- v2 seller upgrade (24 Dec 2026): Sales, Customers, API request log -------------------
+
+export interface SalesTotals {
+  orders: number; revenue: number; refunded: number; refunds: number; net: number;
+  average_order: number | null; customers: number;
+}
+
+export interface Sales {
+  range: "7d" | "30d" | "90d";
+  days: number;
+  from: string;
+  totals: SalesTotals & { repeat_customers: number; repeat_rate: number | null; refund_rate: number | null };
+  previous: SalesTotals;
+  change: Record<"revenue" | "orders" | "average_order" | "customers" | "net", number | null>;
+  daily: { date: string; orders: number; revenue: number }[];
+  best_day: { date: string; orders: number; revenue: number } | null;
+  methods: { method: "card" | "saved_card" | "paynow"; orders: number; revenue: number }[];
+  /** 7 rows (Monday first) of 24 hourly order counts, Singapore time. */
+  hours: number[][];
+  top_items: { name: string; quantity: number; revenue: number; orders: number }[];
+  items_limited: boolean;
+  funnel: { started: number; submitted: number; paid: number; abandoned: number; declined: number; conversion: number | null };
+}
+
+export interface Customer {
+  id: string;
+  email: string | null; // masked
+  orders: number;
+  spent: number;
+  refunded: number;
+  disputes: number;
+  average_order: number | null;
+  first_paid_at: string | null;
+  last_paid_at: string | null;
+}
+
+export interface CustomerList {
+  count: number; page: number; page_size: number; data: Customer[];
+  summary: { customers: number; returning: number };
+}
+
+export interface CustomerDetail extends Customer { payments: PaymentRow[] }
+
+export interface ApiRequestRow {
+  id: string; // req_..., the SecurePay-Request-Id header
+  livemode: boolean;
+  method: string;
+  path: string;
+  status: number;
+  duration_ms: number;
+  error_code: string | null;
+  idempotency_key: string | null;
+  replayed: boolean;
+  key_hint: string;
+  user_agent: string | null;
+  created_at: string;
+  merchant?: MerchantRef;
+}
+
+export interface ApiRequestList {
+  count: number; page: number; page_size: number; data: ApiRequestRow[];
+  summary: {
+    requests_24h: number; errors_24h: number; server_errors_24h: number; error_rate_24h: number | null;
+    p50_ms: number | null; p95_ms: number | null; retention_days: number;
+  };
+}

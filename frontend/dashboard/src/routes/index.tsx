@@ -26,3 +26,7 @@ export { LiveRiskPage } from "./LiveRisk";
 export { NetworkPage } from "./Network";
 export { ModelsPage } from "./Models";
 export { GoLivePage } from "./GoLive";
+// v2 seller upgrade (24 Dec 2026)
+export { default as SalesPage } from "./Sales";
+export { CustomersPage, CustomerPage } from "./Customers";
+export { default as ApiRequestsPage } from "./ApiRequests";

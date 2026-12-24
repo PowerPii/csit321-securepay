@@ -4,6 +4,7 @@ from django.urls import path
 from apps.internal.views import (
     accounts,
     admin,
+    apilog,
     auth,
     blocklist,
     disputes,
@@ -23,6 +24,7 @@ from apps.internal.views import (
     reviews,
     routing,
     rules,
+    sales,
     security,
     stream,
     webhooks,
@@ -112,6 +114,14 @@ urlpatterns = [
     path("payment-links/<str:link_id>/active", links.LinkActiveView.as_view(),
          name="staff-payment-link-active"),
     path("payments", payments.PaymentListView.as_view(), name="staff-payments"),
+    # v2 seller upgrade (24 Dec 2026): sales insights, customers, payments CSV, API log.
+    # export.csv before payments/<id>, so "export.csv" is never read as a payment ID.
+    path("payments/export.csv", sales.PaymentExportView.as_view(), name="staff-payments-csv"),
+    path("sales", sales.SalesView.as_view(), name="staff-sales"),
+    path("customers", sales.CustomerListView.as_view(), name="staff-customers"),
+    path("customers/<str:customer_id>", sales.CustomerDetailView.as_view(),
+         name="staff-customer"),
+    path("api-requests", apilog.ApiRequestListView.as_view(), name="staff-api-requests"),
     path("payments/<str:payment_id>", payments.PaymentDetailView.as_view(),
          name="staff-payment-detail"),
     path("payments/<str:payment_id>/refunds", payments.RefundView.as_view(),

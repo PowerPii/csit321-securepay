@@ -10,6 +10,7 @@ import Layout from "./components/Layout";
 import {
   Accounts, ApiKeys, AuditLog, Blocklist, FraudRules, HistorySearchPage, LimitsPage, CaseDetail, ForgotPassword, FraudAlerts, FraudInsights, FraudReports, Merchants, Overview, PaymentDetail, PaymentsList, Register, ResetPassword,
   BalancePage, DisputesPage, GoLivePage, IssuedCardsPage, IntegrityPage, PaymentLinksPage, LiveRiskPage, ModelsPage, NetworkPage, RedTeamPage, ReviewQueue, SecurityAlerts, SignIn, Totp, TwoStep, VerifyEmail, WebhookLog,
+  SalesPage, CustomersPage, CustomerPage, ApiRequestsPage,
 } from "./routes";
 import { theme } from "./theme";
 
@@ -59,6 +60,10 @@ export default function App() {
             <Route element={<RequireStaff><Layout /></RequireStaff>}>
               <Route path="/overview" element={<Overview />} />
               <Route path="/two-step" element={<TwoStep />} />
+              <Route path="/sales" element={<RoleGate page="sales"><SalesPage /></RoleGate>} />
+              <Route path="/customers" element={<RoleGate page="customers"><CustomersPage /></RoleGate>} />
+              <Route path="/customers/:customerId" element={<RoleGate page="customers"><CustomerPage /></RoleGate>} />
+              <Route path="/api-requests" element={<RoleGate page="apirequests"><ApiRequestsPage /></RoleGate>} />
               <Route path="/payments" element={<PaymentsList />} />
               <Route path="/payments/:paymentId" element={<PaymentDetail />} />
               <Route path="/payments/:paymentId/refund" element={<PaymentDetail refund />} />

@@ -16,6 +16,7 @@ import { DEVELOPER_PAGES, isSimpleView, SIMPLE_LABELS } from "../simple";
 import { useDisputesToAnswer } from "../routes/Disputes";
 import { HELP_HOME } from "../site";
 import { ErrorAlert, SrOnly, visuallyHidden } from "./ui";
+import { CommandPalette, isMac, useCommandShortcut } from "./CommandPalette";
 import { Wordmark } from "./Wordmark";
 
 const SIDEBAR = 232;
@@ -26,7 +27,9 @@ interface NavItem { to: string; label: string; page: keyof typeof CAN; group: Gr
 // Grouped so a long menu scans in three short lists (rebrand, 19 Nov 2026).
 const NAV: NavItem[] = [
   { to: "/overview", label: "Overview", page: "payments", group: "Payments" },
+  { to: "/sales", label: "Sales", page: "sales", group: "Payments" },
   { to: "/payments", label: "Payments", page: "payments", group: "Payments" },
+  { to: "/customers", label: "Customers", page: "customers", group: "Payments" },
   { to: "/payment-links", label: "Payment links", page: "links", group: "Payments" },
   { to: "/balance", label: "Balance", page: "balance", group: "Payments" },
   { to: "/disputes", label: "Disputes", page: "disputes", group: "Payments" },
@@ -35,6 +38,7 @@ const NAV: NavItem[] = [
   { to: "/merchants", label: "Merchants", page: "merchants", group: "Payments" },
   { to: "/api-keys", label: "API keys", page: "keys", group: "Payments" },
   { to: "/webhooks", label: "Webhooks", page: "webhooks", group: "Payments" },
+  { to: "/api-requests", label: "API requests", page: "apirequests", group: "Payments" },
   { to: "/go-live", label: "Go live", page: "golive", group: "Payments" },
   { to: "/reviews", label: "Fraud review", page: "reviews", group: "Fraud" },
   { to: "/alerts", label: "Fraud alerts", page: "alerts", group: "Fraud" },
@@ -56,7 +60,7 @@ const NAV: NavItem[] = [
 /** v2: personal sellers take payments with links and QR codes only, so they have no API keys
  * or webhooks pages. */
 function hiddenFor(staff: Staff, page: keyof typeof CAN): boolean {
-  return staff.merchant?.seller_type === "personal" && (page === "keys" || page === "webhooks");
+  return staff.merchant?.seller_type === "personal" && (page === "keys" || page === "webhooks" || page === "apirequests");
 }
 
 /** NFR-PER-03: a new fraud alert shows on the dashboard within 10 seconds (polled every 5). */
@@ -219,22 +223,39 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
 
 function SearchBox() {
   const navigate = useNavigate();
+  const staff = useStaff();
   const [q, setQ] = useState("");
+  const [palette, setPalette] = useState(false);
+  const openPalette = useCallback(() => setPalette(true), []);
+  useCommandShortcut(openPalette);
+  const menu = menuFor(staff);
   const submit = (e: FormEvent) => {
     e.preventDefault();
     navigate(`/payments?q=${encodeURIComponent(q.trim())}`);
   };
   return (
-    <Paper component="form" onSubmit={submit} role="search" sx={{ px: 1.5, py: 0.5, width: { xs: "100%", sm: 360 } }}>
-      <InputBase
-        fullWidth
-        value={q}
-        onChange={(e) => setQ(e.target.value)}
-        placeholder="Search payment reference, order or email"
-        inputProps={{ "aria-label": "Search payments" }}
-        sx={{ fontSize: 14 }}
-      />
-    </Paper>
+    <>
+      <Paper component="form" onSubmit={submit} role="search"
+        sx={{ px: 1.5, py: 0.5, width: { xs: "100%", sm: 360 }, display: "flex", alignItems: "center", gap: 1 }}>
+        <InputBase
+          fullWidth
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Search payment reference, order or email"
+          inputProps={{ "aria-label": "Search payments" }}
+          sx={{ fontSize: 14 }}
+        />
+        {/* v2 UX upgrade: quick jump to any page (Ctrl+K / ⌘K). Hidden on phones, which have no keyboard shortcut. */}
+        <Box component="button" type="button" onClick={openPalette} title="Go to any page"
+          aria-label={`Go to any page (${isMac() ? "Command" : "Control"} K)`}
+          sx={{ display: { xs: "none", sm: "inline-flex" }, flexShrink: 0, alignItems: "center", border: "1px solid #C9D1DC",
+            borderRadius: 1, px: 0.75, py: 0.1, bgcolor: "#F7F9FC", color: "#4A5568", font: "inherit", fontSize: 12,
+            cursor: "pointer", "&:hover": { bgcolor: "#E8ECF2" }, "&:focus-visible": { outline: "2px solid #13243F", outlineOffset: 1 } }}>
+          {isMac() ? "⌘K" : "Ctrl K"}
+        </Box>
+      </Paper>
+      <CommandPalette open={palette} onClose={() => setPalette(false)} staff={staff} menu={menu} />
+    </>
   );
 }
 

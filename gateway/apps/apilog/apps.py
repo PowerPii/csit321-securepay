@@ -1,0 +1,7 @@
+from django.apps import AppConfig
+
+
+class ApiLogConfig(AppConfig):
+    default_auto_field = "django.db.models.BigAutoField"
+    name = "apps.apilog"
+    verbose_name = "Merchant API request log"

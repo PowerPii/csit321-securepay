@@ -182,7 +182,7 @@ Package versions are locked. Python services install `requirements.lock` (the im
 
 ## Deployment
 
-The public demo runs on one VM at `securepaysg.me` (`gateway.`, `shop.` and `mail.`) with Let's Encrypt certificates; the gateway worker sends emails for real addresses straight to Resend (sender `no-reply@securepaysg.me`, SPF, DKIM and DMARC set up; a signed Resend webhook reports delivered and bounced emails once it is set up, RUNBOOK 13b step 5), never copied into Mailpit, while made-up demo addresses go only to Mailpit and never leave it. The marketing website is at [securepaysg.me](https://securepaysg.me/) on Vercel (the old `csit321-secure-pay.vercel.app` address still works); its [status page](https://www.securepaysg.me/status) reads `gateway.securepaysg.me/status.json`, and its [privacy policy](https://www.securepaysg.me/privacy) and [terms of use](https://www.securepaysg.me/terms) describe what the demo keeps and for how long. The server stays on Google Cloud through M6 on paid billing. Setup, updates, backups and recovery are in [`deploy/RUNBOOK.md`](deploy/RUNBOOK.md); the checklist for a live demo is [`docs/DEMO-DAY.md`](docs/DEMO-DAY.md).
+The public demo runs on one VM at `securepaysg.me` (`gateway.`, `shop.` and `mail.`) with Let's Encrypt certificates; the gateway worker sends emails for real addresses straight to Resend (sender `no-reply@securepaysg.me`, SPF, DKIM and DMARC set up; a signed Resend webhook reports delivered and bounced emails once it is set up, RUNBOOK 13b step 5), never copied into Mailpit, while made-up demo addresses go only to Mailpit and never leave it. The marketing website is at [www.securepaysg.me](https://www.securepaysg.me/), served by the same server's Caddy image since 2 Dec 2026 (it was on Vercel before; `deploy/RUNBOOK.md` section 15); its [status page](https://www.securepaysg.me/status) reads `gateway.securepaysg.me/status.json`, and its [privacy policy](https://www.securepaysg.me/privacy) and [terms of use](https://www.securepaysg.me/terms) describe what the demo keeps and for how long. The server stays on Google Cloud through M6 on paid billing. Setup, updates, backups and recovery are in [`deploy/RUNBOOK.md`](deploy/RUNBOOK.md); the checklist for a live demo is [`docs/DEMO-DAY.md`](docs/DEMO-DAY.md).
 
 ## Engineering rules
 
@@ -192,7 +192,7 @@ The public demo runs on one VM at `securepaysg.me` (`gateway.`, `shop.` and `mai
 - Business numbers (SGD only, S$0.50 to S$10,000, 24 h idempotency, 7-day authorisation expiry, 10-minute verification code, 500 ms screening timeout, and so on) live in one place: `GATEWAY_RULES` in `gateway/config/settings.py`.
 - Python 3.12 everywhere; scikit-learn is pinned to the same version in `gateway/` and `research/`.
 
-See [`CONTRIBUTING.md`](CONTRIBUTING.md) for branches, pull requests and review rules, and [`docs/MVP-SCOPE.md`](docs/MVP-SCOPE.md) for scope and the six demo stories.
+New here? [`CLAUDE.md`](CLAUDE.md) is a one-page map of the repo and [`docs/README.md`](docs/README.md) lists every document. See [`CONTRIBUTING.md`](CONTRIBUTING.md) for branches, pull requests and review rules, and [`docs/MVP-SCOPE.md`](docs/MVP-SCOPE.md) for scope and the six demo stories.
 
 ## Team
 

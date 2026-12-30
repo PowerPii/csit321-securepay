@@ -260,6 +260,9 @@ GATEWAY_RULES = {
     # personal e-wallet limits, enough for a home baker, and a reason to register a business).
     # Its payout wait is PAYOUT_WAIT_DAYS["personal"] below, which is still a placeholder.
     "PERSONAL_SELLER_MONTHLY_CAP_CENTS": 200_000,
+    # v2 Take payment (docs/v2/TAKE-PAYMENT.md), my default: how long a counter sale's QR can
+    # be scanned, and how long the shopper who scanned it then has to pay.
+    "COUNTER_SALE_MINUTES": 15,
     # v2 automatic payouts (docs/v2/LEDGER.md, "Automatic payouts"), my defaults: once a day,
     # after this hour in Singapore, the worker pays each merchant's available balance to the
     # bank, so a seller never has to press Pay out (they still can, for an early payout).

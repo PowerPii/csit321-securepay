@@ -30,6 +30,7 @@ const NAV: NavItem[] = [
   { to: "/sales", label: "Sales", page: "sales", group: "Payments" },
   { to: "/payments", label: "Payments", page: "payments", group: "Payments" },
   { to: "/customers", label: "Customers", page: "customers", group: "Payments" },
+  { to: "/take-payment", label: "Take payment", page: "links", group: "Payments" },
   { to: "/payment-links", label: "Payment links", page: "links", group: "Payments" },
   { to: "/balance", label: "Balance", page: "balance", group: "Payments" },
   { to: "/disputes", label: "Disputes", page: "disputes", group: "Payments" },

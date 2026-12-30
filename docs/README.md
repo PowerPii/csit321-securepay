@@ -22,7 +22,7 @@ their code (see the repo map in [`CLAUDE.md`](../CLAUDE.md)); server operations 
 | Sprint 2 | [FX](v2/FX.md) · [ISSUING](v2/ISSUING.md) · [LEARNING-LOOP](v2/LEARNING-LOOP.md) · [PASSKEYS](v2/PASSKEYS.md) · [RED-TEAM](v2/RED-TEAM.md) |
 | Sprint 3 | [THREE-DS](v2/THREE-DS.md) · [BANK](v2/BANK.md) (Kopi Bank) · [CHARGEBACKS](v2/CHARGEBACKS.md) · [NETWORK-TOKENS](v2/NETWORK-TOKENS.md) · [ROUTING](v2/ROUTING.md) · [SELF-HEALING](v2/SELF-HEALING.md) · [ZK-AGE](v2/ZK-AGE.md) · [AGENTIC](v2/AGENTIC.md) |
 | Coulds | [SETTLEMENT-FILES](v2/SETTLEMENT-FILES.md) · [STREAMING-RISK](v2/STREAMING-RISK.md) · [CONFIDENTIAL-COMPUTING](v2/CONFIDENTIAL-COMPUTING.md) (design note) |
-| Small-merchant revision | [SIGN-UP](v2/SIGN-UP.md) · [SIMPLE-VIEW](v2/SIMPLE-VIEW.md) · [PAYMENT-LINKS](v2/PAYMENT-LINKS.md) · [STATEMENTS](v2/STATEMENTS.md) · [PAYNOW](v2/PAYNOW.md) (simulated) |
+| Small-merchant revision | [SIGN-UP](v2/SIGN-UP.md) · [SIMPLE-VIEW](v2/SIMPLE-VIEW.md) · [PAYMENT-LINKS](v2/PAYMENT-LINKS.md) · [TAKE-PAYMENT](v2/TAKE-PAYMENT.md) · [STATEMENTS](v2/STATEMENTS.md) · [PAYNOW](v2/PAYNOW.md) (simulated) |
 
 ## Demos and operations
 

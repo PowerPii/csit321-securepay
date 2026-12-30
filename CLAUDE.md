@@ -49,7 +49,7 @@ data) · `risk` (rules -> model -> policy) · `events` (outbox, webhooks) · `re
 dashboard endpoints, sales, export) · `audit` · `security` · `status` · `common` · `apilog`
 (merchant API request log). v2: `disputes` (CHARGEBACKS) · `tokens` (NETWORK-TOKENS) · `routing`
 (ROUTING) · `resilience` (SELF-HEALING) · `agecheck` (ZK-AGE) · `mandates` (AGENTIC) · `passkeys`
-(PASSKEYS) · `issuing` (ISSUING) · `ledger` (LEDGER) · `links` (PAYMENT-LINKS) · `fx` (FX) ·
+(PASSKEYS) · `issuing` (ISSUING) · `ledger` (LEDGER) · `links` (PAYMENT-LINKS, TAKE-PAYMENT) · `fx` (FX) ·
 `redteam` (RED-TEAM). Docs are `docs/v2/<NAME>.md`.
 
 ## Rules that reviewers and tests enforce (CONTRIBUTING.md)

@@ -20,6 +20,7 @@ export { WebhookLog } from "./Webhooks";
 export { BalancePage } from "./Balance";
 export { IssuedCardsPage } from "./IssuedCards";
 export { PaymentLinksPage } from "./PaymentLinks";
+export { TakePaymentPage } from "./TakePayment";
 export { DisputesPage } from "./Disputes";
 export { RedTeamPage } from "./RedTeam";
 export { LiveRiskPage } from "./LiveRisk";

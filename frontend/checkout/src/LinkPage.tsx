@@ -129,7 +129,7 @@ export default function LinkPage({ token, search = window.location.search }: { t
             <button className="btn primary" type="button" onClick={pay} disabled={busy}>
               {busy ? "Opening checkout…" : "Continue to payment"}
             </button>
-            <p className="muted small">You pay {link.merchant.name} by card on SecurePay's secure checkout.</p>
+            <p className="muted small">You pay {link.merchant.name} on SecurePay's secure checkout.</p>
           </>
         ) : (
           <p className="box grey" role="status">{link.merchant.name} isn't taking payments on this link right now.</p>

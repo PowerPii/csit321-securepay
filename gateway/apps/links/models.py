@@ -13,10 +13,15 @@ from apps.payments.models import Payment
 
 
 class PaymentLink(models.Model):
+    class Kind(models.TextChoices):
+        LINK = "link"  # shared anywhere, paid any number of times
+        COUNTER = "counter"  # one sale in person: paid once, then done (apps/links/counter.py)
+
     public_id = models.CharField(max_length=32, unique=True, editable=False)  # plink_...
     # In the shared address (/pay/l/<token>): short enough to type, long enough not to guess.
     token = models.CharField(max_length=16, unique=True, editable=False)
     merchant = models.ForeignKey(Merchant, on_delete=models.PROTECT, related_name="payment_links")
+    kind = models.CharField(max_length=8, choices=Kind.choices, default=Kind.LINK, editable=False)
     livemode = models.BooleanField(default=False, editable=False)
     # SHA-256 of the merchant, mode and Idempotency-Key: a retried create finds the same link.
     request_hash = models.CharField(max_length=64, unique=True, editable=False)
@@ -25,6 +30,7 @@ class PaymentLink(models.Model):
     amount = models.PositiveIntegerField()  # SGD cents
     currency = models.CharField(max_length=3, default="SGD", editable=False)
     active = models.BooleanField(default=True)
+    expires_at = models.DateTimeField(null=True, blank=True)  # counter sales only
     created_by = models.CharField(max_length=40, blank=True)  # stf_...
     created_at = models.DateTimeField(default=timezone.now, editable=False)
 

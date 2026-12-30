@@ -29,7 +29,7 @@ class _Base(StaffAPIView):
 
     def links(self):
         return PaymentLink.objects.select_related("merchant").filter(
-            merchant_id=self.staff.merchant_id)
+            merchant_id=self.staff.merchant_id, kind=PaymentLink.Kind.LINK)
 
     def link(self, link_id: str) -> PaymentLink:
         link = service.with_totals(self.links()).filter(public_id=link_id[:32]).first()

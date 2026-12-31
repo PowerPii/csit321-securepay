@@ -5,7 +5,7 @@ const configured = import.meta.env.VITE_WEBSITE_URL as string | undefined;
 export const WEBSITE_URL = (configured || "https://www.securepaysg.me").replace(/\/+$/, "");
 
 /** Help articles the dashboard links to (frontend/website/src/content/help.ts). */
-export type HelpSlug = "getting-started" | "payment-links" | "getting-paid" | "refunds" | "disputes" | "personal-sellers";
+export type HelpSlug = "getting-started" | "payment-links" | "take-payment" | "getting-paid" | "refunds" | "disputes" | "personal-sellers";
 
 export const HELP_HOME = `${WEBSITE_URL}/help`;
 

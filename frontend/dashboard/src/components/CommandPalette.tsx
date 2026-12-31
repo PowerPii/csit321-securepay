@@ -11,6 +11,7 @@ export interface Command { id: string; label: string; hint: string; to: string }
 
 /** Extra shortcuts, by the page they need (the same keys as the menu's `page`). */
 const ACTIONS: { label: string; to: string; needs: string }[] = [
+  { label: "Take a payment in person", to: "/take-payment", needs: "/take-payment" },
   { label: "Make a payment link", to: "/payment-links", needs: "/payment-links" },
   { label: "Payments waiting to be charged", to: "/payments?status=authorised", needs: "/payments" },
   { label: "Failed payments", to: "/payments?status=declined,blocked", needs: "/payments" },

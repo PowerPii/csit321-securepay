@@ -151,7 +151,8 @@ export default function OverviewPage() {
   return (
     <>
       <PageHeader title={simple ? "Home" : "Overview"}
-        subtitle={`${mode === "live" ? "Live mode" : "Test mode"}. ${scope}, Singapore time`} />
+        subtitle={`${mode === "live" ? "Live mode" : "Test mode"}. ${scope}, Singapore time`}
+        action={operator && <Button component={Link} to="/take-payment" variant="contained" size="large">Take payment</Button>} />
       {operator && <Box mb={2.5}><GetStarted /></Box>}
       {operator && toAnswer > 0 && (
         <Alert severity="warning" sx={{ mb: 2.5 }}

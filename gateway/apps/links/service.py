@@ -100,17 +100,20 @@ def _new_token() -> str:
 
 
 def create(merchant: Merchant, data: dict, *, key: str, livemode: bool, actor_id: str,
-           request_id: str = "") -> tuple[PaymentLink, bool]:
+           request_id: str = "", kind: str = PaymentLink.Kind.LINK, expires_at=None,
+           ) -> tuple[PaymentLink, bool]:
     """(link, created). Only an approved merchant can take payments, test or live."""
     if not merchant.is_active_merchant:
         raise ApiError(status.HTTP_409_CONFLICT, "merchant_not_approved",
-                       "Payment links can be made once an administrator has approved the "
+                       "Payments can be taken once an administrator has approved the "
                        "merchant.")
     if livemode and not merchant.can_go_live:
         # A live link would only show shoppers an error; make test links until go-live.
         raise tiers.not_live()
+    # A counter sale and a link never share a key's row; links keep the hash they always had.
+    scope = "" if kind == PaymentLink.Kind.LINK else f"{kind}|"
     request_hash = hashlib.sha256(
-        f"{merchant.public_id}|{int(livemode)}|{key}".encode()).hexdigest()
+        f"{scope}{merchant.public_id}|{int(livemode)}|{key}".encode()).hexdigest()
     existing = PaymentLink.objects.filter(request_hash=request_hash).first()
     if existing is not None:
         if (existing.name, existing.description, existing.amount) != (
@@ -123,12 +126,14 @@ def create(merchant: Merchant, data: dict, *, key: str, livemode: bool, actor_id
             with transaction.atomic():
                 link = PaymentLink.objects.create(
                     public_id=new_id("plink"), token=_new_token(), merchant=merchant,
-                    livemode=livemode, request_hash=request_hash, created_by=actor_id, **data)
+                    livemode=livemode, request_hash=request_hash, created_by=actor_id,
+                    kind=kind, expires_at=expires_at, **data)
                 record("payment_link.created", actor_type=AuditEvent.ActorType.STAFF,
                        actor_id=actor_id, merchant_id=merchant.public_id,
                        target_type="payment_link", target_id=link.public_id,
                        request_id=request_id,
-                       details={"amount": link.amount, "livemode": livemode})
+                       details={"amount": link.amount, "livemode": livemode,
+                                "kind": link.kind})
             return link, True
         except IntegrityError:
             existing = PaymentLink.objects.filter(request_hash=request_hash).first()
@@ -163,7 +168,13 @@ def load(token: str) -> PaymentLink:
 
 
 def _can_pay(link: PaymentLink) -> bool:
-    return link.active and link.merchant.is_active_merchant
+    if not (link.active and link.merchant.is_active_merchant):
+        return False
+    if link.kind == PaymentLink.Kind.COUNTER:
+        from apps.links import counter
+
+        return counter.can_pay(link)
+    return True
 
 
 def summary(link: PaymentLink, payment_id: str | None = None) -> dict:
@@ -187,11 +198,32 @@ def summary(link: PaymentLink, payment_id: str | None = None) -> dict:
 
 def start(link: PaymentLink, request_id: str = "") -> Payment:
     """A new payment for one shopper, through the merchant API's own checks."""
-    from apps.payments.views import validate_create
+    if link.kind == PaymentLink.Kind.COUNTER:
+        from apps.links import counter
 
+        return counter.start(link, request_id)
     if not _can_pay(link):
         raise ApiError(status.HTTP_409_CONFLICT, "payment_link_inactive",
                        "This payment link is no longer taking payments.")
+    fields = payment_fields(link)
+    try:
+        with transaction.atomic():
+            payment = create_link_payment(link, fields, request_id)
+    except ApiError as err:
+        raise for_shopper(err) from None
+    return payment
+
+
+def for_shopper(err: ApiError) -> ApiError:
+    """The seller's takings are not the shopper's business."""
+    if err.code == "monthly_limit_reached":
+        return ApiError(status.HTTP_409_CONFLICT, err.code, tiers.SHOPPER_LIMIT_MESSAGE)
+    return err
+
+
+def payment_fields(link: PaymentLink) -> dict:
+    from apps.payments.views import validate_create
+
     body = {
         "amount": link.amount, "currency": link.currency,
         "order_reference": link.public_id,
@@ -201,19 +233,10 @@ def start(link: PaymentLink, request_id: str = "") -> Payment:
     }
     if link.description:
         body["description"] = link.description
-    fields = validate_create(body, link.merchant)
-    try:
-        with transaction.atomic():
-            payment = _create_link_payment(link, fields, request_id)
-    except ApiError as err:
-        if err.code == "monthly_limit_reached":  # the seller's takings are not the shopper's
-            raise ApiError(status.HTTP_409_CONFLICT, err.code, tiers.SHOPPER_LIMIT_MESSAGE
-                           ) from None
-        raise
-    return payment
+    return validate_create(body, link.merchant)
 
 
-def _create_link_payment(link: PaymentLink, fields: dict, request_id: str) -> Payment:
+def create_link_payment(link: PaymentLink, fields: dict, request_id: str) -> Payment:
     payment = Payment.create_for_merchant(link.merchant, livemode=link.livemode, **fields)
     LinkPayment.objects.create(link=link, payment=payment)
     record("payment.created", actor_type=AuditEvent.ActorType.SYSTEM,

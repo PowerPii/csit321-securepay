@@ -561,7 +561,7 @@ def _has_links(merchant: Merchant) -> bool | None:
         model = apps.get_model("links", "PaymentLink")
     except LookupError:
         return None
-    return model.objects.filter(merchant=merchant).exists()
+    return model.objects.filter(merchant=merchant, kind="link").exists()
 
 
 def checklist(merchant: Merchant) -> dict:

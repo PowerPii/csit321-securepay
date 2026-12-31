@@ -38,6 +38,7 @@ This is the CSIT321 final year project of team FYP-26-S4-36 (University of Wollo
 
 **For small sellers** (v2, after the M4 demo: a shop with no IT team)
 - Payment links and QR codes for an item and a price, shared on WhatsApp, Instagram or a printed card, with no code ([`docs/v2/PAYMENT-LINKS.md`](docs/v2/PAYMENT-LINKS.md)).
+- Take payment: type an amount on a phone, the shopper scans the QR code, and the screen turns to Paid. No card machine ([`docs/v2/TAKE-PAYMENT.md`](docs/v2/TAKE-PAYMENT.md)).
 - PayNow at checkout as a QR code that shoppers pay with Scan and Pay in the Kopi Bank sandbox app ([`docs/v2/PAYNOW.md`](docs/v2/PAYNOW.md), [`docs/v2/BANK.md`](docs/v2/BANK.md)).
 - Personal sellers without a UEN, confirmed with (simulated) Singpass: links and QR codes only, up to S$2,000 a month, each payment waiting 7 days before payout ([`docs/v2/SIGN-UP.md`](docs/v2/SIGN-UP.md)).
 - Automatic daily payouts to a confirmed Kopi Bank account after 9 am Singapore time, and a "You got paid" email for each payment ([`docs/v2/LEDGER.md`](docs/v2/LEDGER.md)).

@@ -7,6 +7,7 @@ from apps.internal.views import (
     apilog,
     auth,
     blocklist,
+    counter,
     disputes,
     fraud,
     insights,
@@ -113,6 +114,12 @@ urlpatterns = [
          name="staff-payment-link"),
     path("payment-links/<str:link_id>/active", links.LinkActiveView.as_view(),
          name="staff-payment-link-active"),
+    # v2 Take payment (docs/v2/TAKE-PAYMENT.md)
+    path("counter-sales", counter.CounterSaleListView.as_view(), name="staff-counter-sales"),
+    path("counter-sales/<str:link_id>", counter.CounterSaleView.as_view(),
+         name="staff-counter-sale"),
+    path("counter-sales/<str:link_id>/cancel", counter.CounterSaleCancelView.as_view(),
+         name="staff-counter-sale-cancel"),
     path("payments", payments.PaymentListView.as_view(), name="staff-payments"),
     # v2 seller upgrade (24 Dec 2026): sales insights, customers, payments CSV, API log.
     # export.csv before payments/<id>, so "export.csv" is never read as a payment ID.
